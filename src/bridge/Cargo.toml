@@ -29,4 +29,4 @@ serde_json = { workspace = true }
 # v4.7.1.stable.official, ...)" (2026-11-02). No cargo command reports that
 # number: after every bump, read the startup line in Godot and keep
 # compatibility_minimum in src/game/rpg.gdextension equal to it.
-godot = "=0.5.5"
+godot = "=0.5.6"
