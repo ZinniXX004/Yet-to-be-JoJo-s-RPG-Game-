@@ -42,10 +42,11 @@ with Godot 4 doing nothing but showing you what happened.**
 </div>
 
 > [!NOTE]
-> **Status: `0.5.0` released (scorer and schema). Next: `1.0.0` (M4, polish).**
+> **Status: `0.5.0` released (scorer and schema). Next: `0.6.0` (M4, a build you can play).**
 > `0.5.0` put the AI's scoring back on one unit (#63) and made the loader
-> refuse content keys it does not read (#65). `1.0.0` is about a stranger being
-> able to play it: a standalone export, audio and art. Plan in
+> refuse content keys it does not read (#65). `0.6.0` is about a stranger being
+> able to play it: a desktop export, a title screen and a battle screen with its
+> own look. `1.0.0` adds sound. Plan in
 > [ROADMAP.md](docs/ROADMAP.md), reporting rules in [TRIAGE.md](docs/TRIAGE.md),
 > evidence in [BALANCE-LOG.md](docs/BALANCE-LOG.md).
 
@@ -253,7 +254,7 @@ tag, then open the project.
 
 > [!IMPORTANT]
 > A release archive is a library and its content, not a standalone game. That
-> arrives with `1.0.0`.
+> arrives with `0.6.0`.
 
 <p align="right"><sub><a href="#top">Back to top</a></sub></p>
 

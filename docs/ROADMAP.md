@@ -14,7 +14,8 @@ checked against each other.
 | M2 Balance harness | `0.3.0` | Headless mass simulation reporting win rates | Released |
 | M3 Content depth | `0.4.0` | Full roster, statuses and elemental resistances | Released |
 | Scorer and schema | `0.5.0` | `score_action` in one unit; unknown content keys fail the load | Released |
-| M4 Portfolio polish | `1.0.0` | A stranger can play it in under 60 seconds | Next |
+| M4 Playable build | `0.6.0` | A stranger can play it in under 60 seconds | Next |
+| M5 Polish | `1.0.0` | Sound, a stable content schema and a written account of the design | Planned |
 
 ## M0 - Foundation (done)
 
@@ -836,15 +837,31 @@ a patch (`docs/RELEASING.md` section 1).
 
 ---
 
-## M4 - Portfolio polish (`1.0.0`)
+## M4 - Playable build (`0.6.0`)
 
-**Exit criterion:** a stranger can play it in under 60 seconds from the repo.
+**Exit criterion:** a stranger downloads a release, opens it and finishes a
+battle in under 60 seconds, with no Rust toolchain and no Godot editor.
 
-- [ ] Headless Godot export in `release.yml`, so a release contains a runnable
-      game and not only a library
-- [ ] Web export playable in-browser, linked from the README
-- [ ] 30-second gameplay GIF in the README
+Until this ships, the rules in `rpg-core` and the numbers in `data/` do not
+change, so the balance report stays the same.
+
+- [ ] `docs/DESIGN.md`: palette, fonts, panel rules, one accent per combatant
+- [ ] Skill and encounter descriptions written for the player
+- [ ] Battle screen: its own theme, party and foes on opposite sides, usable
+      from the keyboard alone
+- [ ] Title screen that starts any encounter, and a way back after the result
+- [ ] Original names and Stands for the six regular foes
+- [ ] Headless Godot export for Windows and Linux in `release.yml`
+- [ ] README pictures retaken from the new screen
+
+## M5 - Polish (`1.0.0`)
+
+**Exit criterion:** every item below is done or struck out with a reason.
+
 - [ ] Audio: SFX per event type, one battle track
+- [ ] Web export, tried once; godot-rust calls its web support experimental
+- [ ] An AI scorer that sees active statuses, then #85 and #82
+- [ ] `matchup.thug_solo`'s report pinned byte for byte in a test (#84)
 - [ ] Write-up of the determinism design with a replay demo
 - [ ] `v1.0.0-rc.1` published as a pre-release before the final tag
 

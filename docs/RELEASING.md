@@ -16,7 +16,7 @@ with the pre-1.0 reading spelled out so it is not ambiguous:
 | `0.MINOR.PATCH` | Pre-1.0. The public Rust API and the JSON schemas may change in any minor bump |
 | MINOR | A milestone is complete, or a JSON schema or FFI method signature changed |
 | PATCH | Bug fixes, balance numbers, docs, CI; no schema or API change |
-| `1.0.0` | Reserved for a playable vertical slice with a stable content schema |
+| `1.0.0` | Reserved for a playable game with sound and a stable content schema |
 | `-rc.N` suffix | Published as a GitHub pre-release automatically |
 
 Milestone mapping, from [ROADMAP.md](ROADMAP.md):
@@ -28,7 +28,8 @@ Milestone mapping, from [ROADMAP.md](ROADMAP.md):
 | M2 balance harness | `0.3.0` | Headless mass simulation reporting win rates | Released |
 | M3 content pass | `0.4.0` | Full roster, statuses, elemental resistances | Released |
 | Scorer and schema | `0.5.0` | One unit in `score_action`; the loader refuses unknown keys | Released |
-| M4 polish | `1.0.0` | Exportable build with audio, art and UX | Next |
+| M4 playable build | `0.6.0` | A desktop build a stranger can open and play | Next |
+| M5 polish | `1.0.0` | Sound, a stable content schema, the design written up | Planned |
 
 **One tag per fixation.** If work is not worth a changelog entry, it is not worth
 a tag.
@@ -243,7 +244,7 @@ An archive is a library and its content, not a game. Its `bin/` and `data/` go
 into `src/game/` of a checkout of the same tag, and its descriptor is the same
 file as `src/game/rpg.gdextension`. Shipping something a non-developer can
 double-click needs a headless Godot export, and that is M4 work scheduled for
-`1.0.0`.
+`0.6.0`.
 
 The release job re-runs `cargo test -p rpg-core --release` before packaging.
 Release-profile builds enable LTO, which changes optimisation; testing only debug

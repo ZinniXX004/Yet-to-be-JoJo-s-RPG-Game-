@@ -12,6 +12,12 @@ with prebuilt libraries. A section here without a tag is not a release.
 
 ## [Unreleased]
 
+### Changed
+
+- **The last milestone is split in two.** M4 is now `0.6.0`, a desktop build a
+  stranger can open and play. M5 is `1.0.0`, which adds sound, a stable content
+  schema and the design write-up.
+
 ## [0.5.0] - 2026-11-03
 
 Scorer and schema. The two defects M3 left behind are fixed, and each changes
