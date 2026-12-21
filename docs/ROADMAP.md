@@ -846,7 +846,7 @@ Until this ships, the rules in `rpg-core` and the numbers in `data/` do not
 change, so the balance report stays the same.
 
 - [ ] `docs/DESIGN.md`: palette, fonts, panel rules, one accent per combatant
-- [ ] Skill and encounter descriptions written for the player
+- [x] Skill and encounter descriptions written for the player
 - [ ] Battle screen: its own theme, party and foes on opposite sides, usable
       from the keyboard alone
 - [ ] Title screen that starts any encounter, and a way back after the result
