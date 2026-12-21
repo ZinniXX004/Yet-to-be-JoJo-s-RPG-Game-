@@ -17,6 +17,15 @@ with prebuilt libraries. A section here without a tag is not a release.
 - **The last milestone is split in two.** M4 is now `0.6.0`, a desktop build a
   stranger can open and play. M5 is `1.0.0`, which adds sound, a stable content
   schema and the design write-up.
+- **Comments and docs point at the version pins instead of repeating them.** A
+  Dependabot bump of godot-rust or typos no longer needs a second pull request.
+
+### Fixed
+
+- **Three README statements.** The bridge has six methods, not five, and the
+  diagram no longer counts them. "Seven of nine predictions were wrong"
+  described `0.3.0` only. `rpg-core` does contain character names, in comments
+  and test fixtures; no rule depends on one.
 
 ## [0.5.0] - 2026-11-03
 

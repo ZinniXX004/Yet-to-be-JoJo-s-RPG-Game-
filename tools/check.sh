@@ -76,7 +76,7 @@ run_py() {
 
 # The typos version CI uses is read from ci.yml, so this script never needs
 # editing when Dependabot bumps the pin. The hint says +stable because
-# typos-cli 1.51.1 needs rustc 1.95, newer than rust-toolchain.toml's 1.94.1.
+# typos-cli needs a newer rustc than rust-toolchain.toml pins.
 typos_check() {
   if ! command -v typos > /dev/null 2>&1; then
     echo "error: typos not installed. CI pins crate-ci/typos@v$typos_pin:" >&2

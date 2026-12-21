@@ -8,12 +8,8 @@ numbers at once and the result is uninterpretable, because either change could
 have produced it. This is slower and it is the only version that produces
 knowledge rather than opinion.
 
-Predictions are written before the run, not after. A prediction recorded after
-the fact is a rationalisation, and the running record through the #63 entry is
-**one hundred and seventy-two predictions, ninety-two of them wrong**. The
-scorecards are kept per entry so the rate is visible rather than asserted. That
-is the argument for the harness, not against it: the same wrong guesses shipped
-as content, unmeasured, would have been indistinguishable from design.
+Predictions are written before the run. Each entry scores its own, the wrong
+ones included; there is no running total here, because it went stale.
 
 All numbers come from:
 
