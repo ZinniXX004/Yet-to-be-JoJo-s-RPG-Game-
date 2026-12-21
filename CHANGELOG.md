@@ -12,6 +12,12 @@ with prebuilt libraries. A section here without a tag is not a release.
 
 ## [Unreleased]
 
+### Added
+
+- **`docs/DESIGN.md`: how the game should look.** Ink-on-paper panels, colour
+  only on the fighter who acts and the one aimed at, two open-licensed fonts,
+  and what stays out of bounds.
+
 ### Changed
 
 - **The last milestone is split in two.** M4 is now `0.6.0`, a desktop build a
