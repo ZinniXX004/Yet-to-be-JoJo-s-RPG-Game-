@@ -215,7 +215,7 @@ jobs:
           the changelog. The `.sha256` file beside an archive is its checksum.
 
           An archive is a library and its content, not a game to double-click; a
-          standalone build is planned for `1.0.0`. To run it, take `src/game/`
+          standalone build is planned for `0.6.0`. To run it, take `src/game/`
           from this tag's source code, copy the archive's `bin/` and `data/`
           folders into it, and open `project.godot` in Godot 4.7 (tested on
           4.7.1).

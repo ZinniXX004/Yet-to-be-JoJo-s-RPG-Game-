@@ -98,8 +98,8 @@ const SUPPORT_HEAL_THRESHOLD_PERCENT: i32 = 55;
 /// of 12 boss battles because every hostile actor converged on him the instant
 /// he became the softest target.
 ///
-/// Mixing in random targets keeps finishing blows the common case — a
-/// wounded enemy still dies soon — without letting either side's advantage
+/// Mixing in random targets keeps finishing blows the common case (a
+/// wounded enemy still dies soon) without letting either side's advantage
 /// snowball, and it stops the squishiest party member from being a guaranteed
 /// casualty rather than a likely one.
 const FOCUS_FIRE_CHANCE: i32 = 55;

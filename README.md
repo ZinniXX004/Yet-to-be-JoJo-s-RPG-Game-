@@ -17,7 +17,6 @@ with Godot 4 doing nothing but showing you what happened.**
 
 [![Rust](https://img.shields.io/badge/Rust-1.94.1-000000?logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![Godot](https://img.shields.io/badge/Godot-4.7-478CBF?logo=godotengine&logoColor=white)](https://godotengine.org)
-[![godot-rust](https://img.shields.io/badge/godot--rust-0.5.5-8B4513?logo=rust&logoColor=white)](https://github.com/godot-rust/gdext)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](docs/DEVELOPMENT.md)
 
@@ -42,10 +41,11 @@ with Godot 4 doing nothing but showing you what happened.**
 </div>
 
 > [!NOTE]
-> **Status: `0.5.0` released (scorer and schema). Next: `1.0.0` (M4, polish).**
+> **Status: `0.5.0` released (scorer and schema). Next: `0.6.0` (M4, a build you can play).**
 > `0.5.0` put the AI's scoring back on one unit (#63) and made the loader
-> refuse content keys it does not read (#65). `1.0.0` is about a stranger being
-> able to play it: a standalone export, audio and art. Plan in
+> refuse content keys it does not read (#65). `0.6.0` is about a stranger being
+> able to play it: a desktop export, a title screen and a battle screen with its
+> own look. `1.0.0` adds sound. Plan in
 > [ROADMAP.md](docs/ROADMAP.md), reporting rules in [TRIAGE.md](docs/TRIAGE.md),
 > evidence in [BALANCE-LOG.md](docs/BALANCE-LOG.md).
 
@@ -181,7 +181,7 @@ that has already rejected the content this repository shipped in `0.2.0`.
 ```mermaid
 flowchart TB
     game["<b>src/game</b><br/>Godot 4 · GDScript<br/>scenes, UI, animation<br/><i>presentation only:<br/>computes nothing</i>"]
-    bridge["<b>src/bridge</b><br/>rpg-bridge · Rust cdylib<br/>5 methods<br/>JSON in, JSON out<br/><i>translation only:<br/>no game rules</i>"]
+    bridge["<b>src/bridge</b><br/>rpg-bridge · Rust cdylib<br/>JSON in, JSON out<br/><i>translation only:<br/>no game rules</i>"]
     core["<b>src/core</b><br/>rpg-core · Rust library<br/>tempo scheduler<br/>resolution, statuses<br/>AI, seeded RNG<br/><i>every rule lives here:<br/>deterministic<br/>and engine-free</i>"]
     data["<b>data/*.json</b><br/>skills, stands,<br/>combatants, matchups<br/>and their win-rate bands<br/><i>content, not code</i>"]
     validator["<b>src/data-pipeline</b><br/>stdlib-only validator<br/><i>runs in CI</i>"]
@@ -253,7 +253,7 @@ tag, then open the project.
 
 > [!IMPORTANT]
 > A release archive is a library and its content, not a standalone game. That
-> arrives with `1.0.0`.
+> arrives with `0.6.0`.
 
 <p align="right"><sub><a href="#top">Back to top</a></sub></p>
 
@@ -307,8 +307,8 @@ Two documents carry the reasoning, and they are the interesting part of this
 repository rather than an appendix to it:
 
 - **[docs/BALANCE-LOG.md](docs/BALANCE-LOG.md)**: one entry per change, each
-  with the prediction written *before* the run. Seven of nine predictions were
-  wrong, which is the argument for measuring rather than against it.
+  with the prediction written *before* the run and scored after it, the wrong
+  ones included.
 - **[docs/BALANCE-CURVE.md](docs/BALANCE-CURVE.md)**: how much win rate a point
   of enemy damage actually bought, measured under the rules of July 2026: 96%
   at an exchange ratio of 0.61, 53% at 0.92, 12% at 1.36, a smooth decline
@@ -433,9 +433,9 @@ Code is [MIT](LICENSE) licensed.
 
 Character and ability names reference *JoJo's Bizarre Adventure* by Hirohiko
 Araki (Shueisha). This is an unaffiliated, non-commercial fan project; no
-official assets are included. `rpg-core` contains **no** character names: the
-engine is IP-agnostic, so swapping `data/*.json` produces an original game
-without touching a line of code. See
+official assets are included. No rule in `rpg-core` depends on a character:
+names appear there only in comments and test fixtures, so swapping
+`data/*.json` produces an original game without touching a rule. See
 [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md#4-intellectual-property-notice).
 
 The README artwork is original. Its lettering is set in
