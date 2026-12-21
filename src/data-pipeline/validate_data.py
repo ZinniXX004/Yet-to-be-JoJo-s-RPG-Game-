@@ -17,7 +17,9 @@ Checks performed:
   6. Soft balance warnings (unreachable skills, resistances to elements nothing
      deals, zero-cost nukes, encounters whose seed list is too small to support
      the band declared against it).
-  7. With `--mirror`, every combatant that also exists in a reference directory
+  7. Every skill and every shipped encounter has a one-sentence description of
+     at most MAX_DESCRIPTION_WORDS words, because the player reads it.
+  8. With `--mirror`, every combatant that also exists in a reference directory
      is identical to the entry there, field for field.
 
 `tools/probe/` holds files of the same shape that are deliberately absurd and are
@@ -28,10 +30,10 @@ borrows the shipped ones. An earlier version of this docstring claimed a bare
 directory argument was "how tools/probe/ is checked by hand"; that never worked,
 and the run died on four missing files before checking anything.
 
-Checks 1 to 6 look at one set of files in isolation. That is not enough for a
+Checks 1 to 7 look at one set of files in isolation. That is not enough for a
 hand-maintained copy: an entry can satisfy every one of them and still have
 stopped describing the game, which is exactly what happened in issue #14. Check
-7 is the only one that can notice, because the information it needs is in
+8 is the only one that can notice, because the information it needs is in
 another directory.
 
 Usage:
@@ -56,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -149,6 +152,9 @@ MAX_RESISTANCE = 100
 # matchups use 300 (+/-6) and are unaffected, so nothing warns today -- this
 # exists for the next encounter someone declares.
 MIN_SEEDS_FOR_A_BAND = 100
+
+# The screen shows a description beside the focused command, so it stays short.
+MAX_DESCRIPTION_WORDS = 25
 
 # Fields that must agree when a combatant is mirrored from another directory.
 # `id` is excluded because it is the key the two entries are matched on.
@@ -288,6 +294,21 @@ def check_keys(row: dict[str, Any], allowed: set[str], where: str,
                             f" them (allowed: {sorted(allowed)})")
 
 
+def check_description(row: dict[str, Any], where: str, report: Report) -> None:
+    """Requires one sentence, short enough for the player to read at a glance."""
+    text = row.get("description")
+    if not isinstance(text, str) or not text.strip():
+        report.error(where, "missing or empty 'description'")
+        return
+    words = len(text.split())
+    if words > MAX_DESCRIPTION_WORDS:
+        report.error(where, f"'description' has {words} words, more than"
+                            f" {MAX_DESCRIPTION_WORDS}")
+    if not re.fullmatch(r"[^.!?]+[.!?]", text.strip()):
+        report.error(where, "'description' must be one sentence ending in"
+                            " '.', '!' or '?'")
+
+
 def check_provenance(row: dict[str, Any], where: str, report: Report) -> None:
     """Validates the optional `provenance` block of a skill, stand or combatant.
 
@@ -372,6 +393,7 @@ def validate_skills(rows: list[dict[str, Any]], filename: str,
         check_provenance(row, where, report)
         if not isinstance(row.get("name"), str):
             report.error(where, "missing or non-string 'name'")
+        check_description(row, where, report)
         check_int(row, "sp_cost", where, report, required=False, low=0)
         check_int(row, "accuracy", where, report, required=False, low=1, high=100)
         check_int(row, "tempo_cost", where, report, required=False, low=1)
@@ -556,7 +578,10 @@ def validate_matchups(rows: list[dict[str, Any]], filename: str,
         check_keys(row, ALLOWED_KEYS["matchups"], where, report)
         if not isinstance(row.get("name"), str):
             report.error(where, "missing or non-string 'name'")
-        if not isinstance(row.get("description", ""), str):
+        # Probe encounters never reach a player, so theirs stay free-form notes.
+        if not str(row.get("id", "")).startswith("probe."):
+            check_description(row, where, report)
+        elif not isinstance(row.get("description", ""), str):
             report.error(where, "'description' must be a string when present")
 
         party = check_side(row, "party", "party", team_of, where, report)
