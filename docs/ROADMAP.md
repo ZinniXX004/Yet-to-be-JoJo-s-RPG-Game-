@@ -511,8 +511,9 @@ interval exists to stop. The step whose entire subject was sampling error was
 scored worst of the four.
 
 Running total **as of step 4**: forty-five predictions, twenty-eight wrong. The
-current figure is at the end of step 5 below; this line is left in place rather
-than overwritten, because it is what the record said when step 5 was planned.
+milestone's later totals are at the end of step 5 below; this line is left in
+place rather than overwritten, because it is what the record said when step 5 was
+planned.
 
 #### Three smaller things the sample size exposed
 
