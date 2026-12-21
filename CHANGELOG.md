@@ -17,6 +17,9 @@ with prebuilt libraries. A section here without a tag is not a release.
 - **`docs/DESIGN.md`: how the game should look.** Ink-on-paper panels, colour
   only on the fighter who acts and the one aimed at, two open-licensed fonts,
   and what stays out of bounds.
+- **`matchup.thug_solo`'s report is locked byte for byte in a test** (#84). An
+  intended change to that fight, its names or the report format updates the
+  recorded report in the same commit.
 
 ### Changed
 
