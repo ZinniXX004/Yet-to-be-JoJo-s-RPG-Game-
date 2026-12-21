@@ -16,6 +16,7 @@ the question it answers. Start with the [README](../README.md) for the overview.
 | Document | What it answers |
 | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The layer rules, the simulation model, the FFI contract between Rust and Godot, and how the build is wired |
+| [DESIGN.md](DESIGN.md) | How every game screen should look: colour, type, panels, motion, input, and what is out of bounds |
 | [ENGINE-DECISION.md](ENGINE-DECISION.md) | ADR-0001: why Godot 4 presents and Rust simulates, and what the alternatives were |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Setting up on Windows first, the local gate that mirrors CI, recording a playthrough, and every failure met so far |
 
