@@ -20,6 +20,12 @@ with prebuilt libraries. A section here without a tag is not a release.
 - **Comments and docs point at the version pins instead of repeating them.** A
   Dependabot bump of godot-rust or typos no longer needs a second pull request.
 
+### Removed
+
+- **Five public `rpg-core` functions that nothing called:** `Battle::database`,
+  `Battle::outcome`, `CombatantDef::resistance`, `Combatant::status` and
+  `Rng::state`. `Phase::Finished` still carries the outcome.
+
 ### Fixed
 
 - **Three README statements.** The bridge has six methods, not five, and the

@@ -62,10 +62,6 @@ impl Combatant {
         self.statuses.iter().any(|status| status.kind == kind)
     }
 
-    pub fn status(&self, kind: StatusKind) -> Option<&Status> {
-        self.statuses.iter().find(|status| status.kind == kind)
-    }
-
     /// Resistance to `element` in percent: positive removes damage, negative
     /// adds it, zero when the table says nothing.
     ///

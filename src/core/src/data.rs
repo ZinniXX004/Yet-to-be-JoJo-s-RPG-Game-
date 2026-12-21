@@ -274,16 +274,6 @@ pub struct CombatantDef {
     pub provenance: Option<Provenance>,
 }
 
-impl CombatantDef {
-    /// Resistance to `element` in percent, zero when the table says nothing.
-    ///
-    /// Reading through an accessor rather than the map keeps "absent means
-    /// neutral" in one place; the resolver never sees an `Option`.
-    pub fn resistance(&self, element: Element) -> i32 {
-        self.resist.get(&element).copied().unwrap_or(0)
-    }
-}
-
 #[derive(Debug)]
 pub enum DataError {
     Parse(String),

@@ -97,10 +97,6 @@ impl Battle {
         &self.state
     }
 
-    pub fn database(&self) -> &Database {
-        &self.db
-    }
-
     pub fn log(&self) -> &[Event] {
         &self.log
     }
@@ -109,10 +105,6 @@ impl Battle {
     /// calling twice without consuming the first batch loses it.
     pub fn take_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.log)
-    }
-
-    pub fn outcome(&self) -> Option<BattleOutcome> {
-        self.finished
     }
 
     /// Runs the scheduler until a command is required or the battle ends.
