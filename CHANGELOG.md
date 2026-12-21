@@ -17,6 +17,10 @@ with prebuilt libraries. A section here without a tag is not a release.
 - **`docs/DESIGN.md`: how the game should look.** Ink-on-paper panels, colour
   only on the fighter who acts and the one aimed at, two open-licensed fonts,
   and what stays out of bounds.
+- **Playable Windows and Linux builds in every release.** `release.yml` exports
+  the game and plays every encounter in both builds before publishing. They
+  replace the library archives of those two platforms.
+- **CI exports the Linux build** and plays every encounter in it.
 
 ### Changed
 
@@ -34,6 +38,8 @@ with prebuilt libraries. A section here without a tag is not a release.
 
 ### Fixed
 
+- **The Windows library no longer needs the Visual C++ runtime,** which a clean
+  Windows does not have.
 - **Three README statements.** The bridge has six methods, not five, and the
   diagram no longer counts them. "Seven of nine predictions were wrong"
   described `0.3.0` only. `rpg-core` does contain character names, in comments

@@ -1,0 +1,31 @@
+name: Install Godot
+description: Pinned Godot editor and its Windows and Linux export templates, checksum-verified.
+
+runs:
+  using: composite
+  steps:
+    - name: Download Godot and its export templates
+      shell: bash
+      env:
+        # tools/godot_smoke.py reads this line; bump the version and both sums together.
+        GODOT_VERSION: "4.7.1-stable"
+        # Both sums come from SHA512-SUMS.txt of the same Godot release.
+        GODOT_SHA512: "4ccdab7a48eeccbe8819a2fc1f6262f8d72065d98601bcb3743fcbd7ebd39f373758a788ee3293a05ec5b2c48538266c437404312e372225cd2df273945a2de9"
+        TEMPLATES_SHA512: "afcc83d8d3d298038f19c58744a0d660fa75dd4baa33cb55d1011bb2565a2a8c2381728924564cb909e37c205a23f21b521b23bd057993afd43ae4da0b2f9d47"
+      run: |
+        base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+        editor="Godot_v${GODOT_VERSION}_linux.x86_64"
+        templates="Godot_v${GODOT_VERSION}_export_templates.tpz"
+        cd "$RUNNER_TEMP"
+        curl -sSfL --retry 3 -O "$base/$editor.zip" -O "$base/$templates"
+        echo "${GODOT_SHA512}  $editor.zip" | sha512sum -c -
+        echo "${TEMPLATES_SHA512}  $templates" | sha512sum -c -
+        unzip -q "$editor.zip" -d godot
+        # Godot looks for templates under "4.7.1.stable", with a dot.
+        destination="$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}"
+        mkdir -p "$destination"
+        unzip -qj "$templates" templates/version.txt 'templates/linux_release.x86_64' \
+          'templates/windows_release_x86_64*' -d "$destination"
+        rm "$templates"
+        echo "GODOT=$RUNNER_TEMP/godot/$editor" >> "$GITHUB_ENV"
+        echo "GODOT_TAG=$GODOT_VERSION" >> "$GITHUB_ENV"

@@ -156,7 +156,7 @@ git switch -c chore/release-0.5.0 origin/development
    on `main`.
 
 8. **Verify the published release.** Confirm three archives (Windows, Linux,
-   macOS), a `.sha256` beside each, and release notes matching the changelog
+   macOS), start a battle from the Windows one, a `.sha256` beside each, and release notes matching the changelog
    section. To check a download on Windows, run
    `certutil -hashfile <archive> SHA256` and compare the hash it prints with
    the one in the archive's `.sha256` file.
@@ -224,27 +224,33 @@ Built by [`.github/workflows/release.yml`](../.github/workflows/release.yml) on
 every `v*.*.*` tag:
 
 ```text
-jojo-rpg-v0.5.0-x86_64-pc-windows-msvc.zip
-├── bin/rpg_bridge.dll        # release build, LTO enabled
-├── data/*.json               # the exact content the build was tested against
-├── rpg.gdextension           # descriptor, so the library is usable immediately
+jojo-rpg-v0.6.0-windows-x86_64.zip
+├── jojo-rpg.exe              # Godot with the project's settings
+├── jojo-rpg.pck              # scenes, scripts and the content of data/
+├── rpg_bridge.dll            # release build, LTO enabled
+├── GODOT-LICENSE.txt, GODOT-COPYRIGHT.txt, GODOT-RUST.txt
 ├── LICENSE
 ├── README.md
 └── CHANGELOG.md
 ```
 
-Plus `librpg_bridge.so` (Linux, `x86_64-unknown-linux-gnu`) and
-`librpg_bridge.dylib` (macOS, `aarch64-apple-darwin`) archives, each with a
-SHA-256 checksum file beside it. There is no Intel macOS build. The macOS
-library is not signed with a Developer ID or notarised, so macOS may refuse a
-copy downloaded through a browser until its quarantine flag is cleared with
-`xattr -dr com.apple.quarantine bin`; the release notes say so.
+The Linux archive (`linux-x86_64.tar.gz`) holds `jojo-rpg.x86_64` and
+`librpg_bridge.so` instead. Both are exported from
+[`export_presets.cfg`](../src/game/export_presets.cfg), and nothing is published
+until every encounter has played to an outcome in both. The three files sit side
+by side: the game does not start without the other two. The builds are not
+signed, so Windows SmartScreen may warn before the first start.
 
-An archive is a library and its content, not a game. Its `bin/` and `data/` go
-into `src/game/` of a checkout of the same tag, and its descriptor is the same
-file as `src/game/rpg.gdextension`. Shipping something a non-developer can
-double-click needs a headless Godot export, and that is M4 work scheduled for
-`0.6.0`.
+The Windows library links the C runtime statically (`crt-static`). The default
+needs `VCRUNTIME140.dll`, which a clean Windows does not have, and the workflow
+fails if that import comes back.
+
+The macOS archive (`aarch64-apple-darwin`) is still a library and its content.
+Its `bin/` and `data/` go into `src/game/` of a checkout of the same tag. There
+is no Intel macOS build. The library is not signed with a Developer ID or
+notarised, so macOS may refuse a copy downloaded through a browser until its
+quarantine flag is cleared with `xattr -dr com.apple.quarantine bin`; the release
+notes say so. Each archive has a SHA-256 checksum file beside it.
 
 The release job re-runs `cargo test -p rpg-core --release` before packaging.
 Release-profile builds enable LTO, which changes optimisation; testing only debug
