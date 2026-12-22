@@ -1,26 +1,10 @@
-//! Headless batch simulation -- the balance harness, as library code.
+//! The balance harness as library code: [`run_batch`] plays each [`Matchup`] over its seeds.
 //!
-//! A single battle is already deterministic; this module turns that into
-//! evidence. A [`Matchup`] names two sides and a fixed list of seeds, and
-//! [`run_batch`] plays every one of them to completion with no player and no
-//! engine, producing a [`BatchReport`].
+//! 1. No I/O: files, tables and exit codes belong to `src/bin/balance.rs`.
+//! 2. No rules: the harness counts skill ids and never knows what a skill does.
 //!
-//! Two rules keep this honest:
-//!
-//! 1. **No I/O.** Reading files, printing tables and choosing exit codes belong
-//!    to `src/bin/balance.rs`. Statistics are a property of the simulation, so
-//!    they live in the library where they can be unit-tested.
-//! 2. **No rules.** The harness never knows what a skill does. If it ever needs
-//!    to, the logic is in the wrong layer.
-//!
-//! Rule 2 is why the per-skill breakdown counts *ids* and nothing else. Naming
-//! which skills are offensive, or which ones a designer considers a mistake, is
-//! a judgement; counting what was used is a measurement.
-//!
-//! The seed list is fixed rather than sampled. Comparability between two commits
-//! matters more than statistical purity: a win rate that moves must move because
-//! the content changed, not because the sample did. Widen the list deliberately,
-//! in a commit that says so.
+//! The seed list is fixed, so a win rate moves only when the content does.
+//! Change the list only in a commit that says so.
 
 use serde::{Deserialize, Serialize};
 
@@ -29,19 +13,13 @@ use crate::data::{DataError, Database, Id};
 use crate::event::Event;
 use crate::report::{percent, BatchReport, CombatantStats, MatchupReport, WinRateBand};
 
-/// Turn budget per battle. Generous: the point of the bound is to turn a
-/// scheduler stall into a reported stalemate, not to cut fights short.
+/// Turn budget per battle. Turns a stall into a reported stalemate; it is not there to cut fights.
 fn default_max_turns() -> u64 {
     500
 }
 
-/// One declared encounter: who fights, on which seeds, and what win rate is
-/// considered acceptable.
-///
-/// This is content, not code. Adding an encounter must never require a
-/// recompile, so the whole struct is deserialized from `data/matchups.json`,
-/// and an unknown key fails the parse rather than being dropped, as on every
-/// struct in [`crate::data`].
+/// One declared encounter: who fights, on which seeds, and the acceptable win rate.
+/// Content from `data/matchups.json`; an unknown key fails the parse.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Matchup {
@@ -59,12 +37,7 @@ pub struct Matchup {
 }
 
 impl Matchup {
-    /// Everything wrong with this declaration, as human-readable lines.
-    ///
-    /// Reported rather than returned as a single error so a content author sees
-    /// all the problems at once instead of fixing them one run at a time.
-    /// Combatant ids are checked against `db`, so a typo fails here rather than
-    /// as a confusing failure deep inside a battle.
+    /// Everything wrong with this declaration, so an author sees every problem at once.
     pub fn issues(&self, db: &Database) -> Vec<String> {
         let mut issues = Vec::new();
         let label = &self.id;
@@ -94,8 +67,7 @@ impl Matchup {
             issues.push(format!("matchup '{label}' band: {issue}"));
         }
 
-        // A repeated seed is a silently doubled data point: it skews the win
-        // rate without changing the battle count in any visible way.
+        // A repeated seed counts one battle twice and skews the win rate.
         let mut seen: Vec<u64> = Vec::with_capacity(self.seeds.len());
         for &seed in &self.seeds {
             if seen.contains(&seed) {
@@ -136,8 +108,7 @@ pub fn run_matchup(db: &Database, matchup: &Matchup) -> Result<MatchupReport, Da
     let mut combatants: Vec<CombatantStats> = Vec::new();
 
     for &seed in &matchup.seeds {
-        // `Battle` owns its database, and a batch must not let one battle
-        // observe another's state, so each run gets its own clone.
+        // Each run gets its own clone, so no battle can observe another's state.
         let mut battle = Battle::new(db.clone(), &matchup.party, &matchup.foes, seed)?;
 
         if combatants.is_empty() {
@@ -199,39 +170,8 @@ pub fn run_batch(db: &Database, matchups: &[Matchup]) -> Result<BatchReport, Dat
     Ok(BatchReport { matchups: reports })
 }
 
-/// Attributes each event to the combatants involved.
-///
-/// Status damage is counted into `damage_received` *and* kept separately. A
-/// character dying to bleed and a character dying to a boss are the same number
-/// in an aggregate and completely different balance problems.
-///
-/// Accuracy rolls are counted per *target*, not per action: an attack against
-/// three foes performs three checks, each producing either a [`Event::Damaged`]
-/// or a [`Event::Missed`]. Counting both is what makes `miss_percent` a share of
-/// something rather than a ratio of two different units.
-///
-/// [`Event::StatusDamaged`] is deliberately excluded from that count. A status
-/// tick rolls nothing and has no attacker, which is exactly why it is a separate
-/// variant; folding it in would deflate every miss rate by the amount of bleed
-/// in the fight.
-///
-/// [`Event::ActionUsed`] increments the action count *and* credits the skill id
-/// it carries, in the same arm and from the same event. Deriving one of those
-/// two numbers anywhere else would allow them to disagree, which is precisely
-/// the class of defect that made `miss_percent` wrong for two releases.
-///
-/// [`Event::Healed`] credits the healer and nobody else. There is no
-/// `healing_received` counterpart, and that is a choice rather than an
-/// omission: the report exists to attribute *contribution*, and HP arriving is
-/// not something the recipient did. It also makes the self-heal case fall out
-/// for free -- `blood_drain` emits one event whose actor and target are the
-/// same combatant, and following the actor counts it once, where crediting both
-/// fields would count it twice.
-///
-/// [`Event::StatusHealed`] is excluded for the same reason
-/// [`Event::StatusDamaged`] is excluded from the roll count: it has no actor,
-/// so there is nobody to credit. Regeneration is real recovery and it is
-/// nobody's contribution.
+/// Attributes each event to the combatants involved. Healing credits the healer only.
+/// A status tick has no actor and rolls nothing, so it credits nobody and is not a roll.
 fn accumulate(stats: &mut [CombatantStats], events: &[Event]) {
     for event in events {
         match event {
@@ -287,12 +227,7 @@ fn accumulate(stats: &mut [CombatantStats], events: &[Event]) {
     }
 }
 
-/// Lower median of an already sorted slice.
-///
-/// Lower rather than the mean of the two middle values, because averaging would
-/// introduce a half-turn that no battle ever took, and because integer division
-/// of an even-length sample is exactly the kind of detail that quietly differs
-/// between implementations.
+/// Lower median of a sorted slice: a mean could be half a turn that no battle took.
 fn median(sorted: &[u64]) -> u64 {
     if sorted.is_empty() {
         return 0;
@@ -345,10 +280,7 @@ mod tests {
             stand: None,
             skills: vec![STRIKE.to_string()],
             ai: AiProfile::Aggressive,
-            // Empty on purpose. The assertions below pin that damage dealt
-            // equals damage received and that a hopeless matchup reports zero;
-            // a resistance here would change those figures without changing
-            // anything the tests claim to measure.
+            // Empty on purpose: a resistance would change the damage figures asserted below.
             resist: Resistances::new(),
             provenance: None,
         }
@@ -387,8 +319,7 @@ mod tests {
         }
     }
 
-    /// `max_turn` for `max_turns` used to load as a 500-turn default without a
-    /// word; the encounter would run, under a budget nobody chose.
+    /// A dropped `max_turn` would run the encounter on a budget nobody chose.
     #[test]
     fn a_misspelled_matchup_key_fails_the_parse_and_names_the_key() {
         let json = r#"[{
@@ -409,8 +340,7 @@ mod tests {
         }
     }
 
-    /// The last #65 gap: `deny_unknown_fields` on `Matchup` does not reach the
-    /// band nested inside it, so `target` used to load and vanish.
+    /// `deny_unknown_fields` on `Matchup` does not reach the band nested inside it.
     #[test]
     fn an_unknown_key_inside_a_band_fails_the_parse_and_names_the_key() {
         let json = r#"[{
@@ -451,10 +381,7 @@ mod tests {
         assert_eq!(declared.label(), "Weakling");
     }
 
-    /// Wins, losses and stalemates each counted where they happen, and
-    /// survival per combatant. The stalemate case is the one the shipped
-    /// encounters never produce, so without it `no_encounter_stalls` could
-    /// not tell a stall from a counter that never moves.
+    /// Shipped encounters never stall, so only this shows that the stalemate counter moves.
     #[test]
     fn every_outcome_and_every_survivor_is_counted() {
         let db = db();
@@ -485,8 +412,7 @@ mod tests {
         assert!(!stalled.is_healthy());
     }
 
-    /// Status damage, SP spent and misses, credited from the event stream
-    /// to the combatant each one belongs to.
+    /// Each is credited to the combatant it belongs to.
     #[test]
     fn status_damage_spending_and_misses_are_credited_to_their_owner() {
         let mut stats = vec![
@@ -548,8 +474,7 @@ mod tests {
         assert!(report.within_band());
     }
 
-    /// The whole purpose of the harness: a guaranteed outcome must be visible as
-    /// a band violation rather than as a passing test.
+    /// The purpose of the harness: a guaranteed outcome must show as a band violation.
     #[test]
     fn a_guaranteed_outcome_falls_outside_a_meaningful_band() {
         let band = WinRateBand {
@@ -589,8 +514,7 @@ mod tests {
             "every point dealt must land on someone"
         );
         assert_eq!(hero.battles, 4);
-        // Statistics accumulate over the whole seed list, so a hopeless matchup
-        // downs the hero once per battle rather than once in total.
+        // Totals cover the whole seed list, so the hero is downed once per battle.
         assert_eq!(
             hero.times_downed, 4,
             "the hero cannot survive this matchup, on any seed"
@@ -598,15 +522,7 @@ mod tests {
         assert_eq!(hero.survived, 0, "no seed may leave the hero standing");
     }
 
-    /// The healing-side mirror of
-    /// [`damage_is_attributed_to_both_sides_of_every_hit`], driven through
-    /// `accumulate` directly.
-    ///
-    /// Deliberately not run through a matchup. Whether the AI ever *chooses* to
-    /// heal is a question about `ai::choose`, and answering it here would make
-    /// this test fail for a reason that has nothing to do with attribution.
-    /// Building the event slice by hand also lets it state the self-heal case
-    /// outright, which no seed is guaranteed to produce.
+    /// Events are built by hand: whether the AI chooses to heal is a question for `ai::choose`.
     #[test]
     fn healing_is_credited_to_the_healer_and_a_self_heal_counts_once() {
         let mut stats = vec![
@@ -623,9 +539,7 @@ mod tests {
                     target: 1,
                     amount: 30,
                 },
-                // A drain's self-heal: one event naming the same combatant
-                // twice. Following the actor counts it once; crediting both
-                // fields would count it twice.
+                // A drain's self-heal: one event that names the same combatant twice, counted once.
                 Event::Healed {
                     actor: 0,
                     target: 0,
@@ -650,11 +564,7 @@ mod tests {
         );
     }
 
-    /// Every skill in this fixture hits one target with perfect accuracy, so
-    /// rolls, actions and landed hits must all agree. That equality is the
-    /// reason the old `misses / actions` formula went unnoticed for two
-    /// releases, and pinning it here means the next area skill breaks a test
-    /// instead of a report.
+    /// Every skill here hits one target with perfect accuracy, so rolls, actions and hits must agree.
     #[test]
     fn an_accuracy_roll_is_counted_for_every_target_of_every_attack() {
         let report = run_matchup(&db(), &matchup("m.titan", "titan", wide_band()))
@@ -685,12 +595,7 @@ mod tests {
         );
     }
 
-    /// The breakdown must account for every turn, or a behavioural claim read
-    /// off it is describing a different set of turns than the totals are.
-    ///
-    /// Asserts the invariant, not the repertoire: which id a plain attack is
-    /// recorded under is a fact to read off a report, not an expectation to
-    /// bake into a test before anyone has read one.
+    /// Every turn must be accounted for. Asserts the sum, not which ids were used.
     #[test]
     fn every_action_is_attributed_to_the_skill_that_produced_it() {
         let report = run_matchup(&db(), &matchup("m.titan", "titan", wide_band()))

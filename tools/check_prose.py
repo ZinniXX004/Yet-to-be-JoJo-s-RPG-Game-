@@ -1,35 +1,13 @@
 #!/usr/bin/env python3
 """Report dashes used as punctuation in the repository's Markdown prose.
 
-The project's prose rule: no em dash (U+2014), no en dash (U+2013) and no
-double hyphen used as punctuation. A comma, a colon, a semicolon, parentheses
-or a full stop says the same thing. This script keeps the rule true: it runs
-in the fast gate (tools/check.sh, tools/check.ps1) and in the spelling job of
-.github/workflows/ci.yml.
+The rule: no em dash (U+2014), no en dash (U+2013) and no double hyphen as punctuation.
+Skips code, HTML comments, link destinations, URLs, table separators, thematic breaks and
+flags such as --fast, where a hyphen is syntax.
 
-What it reads: every tracked Markdown file (`git ls-files "*.md"`), or the
-paths given on the command line.
+    python3 tools/check_prose.py [--summary] [FILE...]    every tracked .md file by default
 
-What it ignores, because there a hyphen is syntax rather than punctuation:
-
-- fenced code blocks (``` or ~~~) and inline code spans, including spans
-  that wrap onto the next line of a paragraph;
-- HTML comments, including ones that span lines;
-- link destinations, reference definitions and bare URLs (an anchor such as
-  #section--name is generated from a heading);
-- table separator rows (| --- | :---: |) and thematic breaks (---);
-- command-line flags written in prose without backticks: a double hyphen
-  that starts a word and is followed by a letter or a digit, as in --fast.
-
-Everything else is reported as path:line:column with the kind of dash. The
-exit code is 1 when anything is found, 0 when the prose is clean and 2 when
-the files cannot be listed or read.
-
-    python3 tools/check_prose.py              check every tracked .md file
-    python3 tools/check_prose.py FILE...      check only these files
-    python3 tools/check_prose.py --summary    also print a count per file
-
-Standard library only, so CI and the gate need nothing installed.
+Exit codes: 0 clean, 1 dashes found, 2 files cannot be listed or read. Standard library only.
 """
 
 from __future__ import annotations
@@ -44,9 +22,8 @@ from pathlib import Path
 EM_DASH = "—"
 EN_DASH = "–"
 
-# An opening or closing code fence. CommonMark allows three spaces of
-# indentation, but a fence inside a list item is indented further, so any
-# indentation is accepted. Group 1 is the fence, group 2 the info string.
+# A code fence: group 1 is the fence, group 2 the info string.
+# Any indentation is accepted, because a fence inside a list item is indented further.
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 
 # | --- | :---: | ---: |, with or without the outer pipes.
@@ -115,9 +92,7 @@ def blank_fences(lines: list[str]) -> list[str]:
 def blank_code_spans(text: str) -> str:
     """Blank out inline code spans in one block of text.
 
-    CommonMark: a run of N backticks opens a span that the next run of exactly
-    N backticks closes, possibly on a later line of the same paragraph; a run
-    with no matching closer is literal text.
+    A run of N backticks closes at the next run of exactly N; without one it is literal text.
     """
     result = text
     position = 0
@@ -136,11 +111,7 @@ def blank_code_spans(text: str) -> str:
 
 
 def blocks(lines: list[str]) -> list[tuple[int, int]]:
-    """Split lines into the ranges a code span cannot cross.
-
-    A code span stays inside one paragraph, and inside one row of a table, so
-    a blank line ends a block and every table row is a block of its own.
-    """
+    """Split lines into the ranges a code span cannot cross: paragraphs and table rows."""
     ranges: list[tuple[int, int]] = []
     start: int | None = None
     for index, line in enumerate(lines):
@@ -171,11 +142,9 @@ def blank_links(line: str) -> str:
 
 
 def is_flag(text: str, start: int, end: int) -> bool:
-    """True for a command-line flag such as --fast or --no-fail.
+    """True for a command-line flag such as --fast.
 
-    The run must be exactly two hyphens, start a word (line start, whitespace,
-    an opening bracket, a quote, a slash or an equals sign before it) and be
-    followed by a letter or a digit.
+    Exactly two hyphens that start a word and are followed by a letter or a digit.
     """
     if end - start != 2:
         return False

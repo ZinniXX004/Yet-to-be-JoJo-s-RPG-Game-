@@ -1,42 +1,13 @@
-//! JSON compatibility helpers for hosts whose JSON has no integer type.
+//! Turns whole floats back into integers, once, before deserialization.
 //!
-//! Godot is one of them. GDScript's `JSON.parse_string` represents every number
-//! as a `float`, and `JSON.stringify` then writes it back as `95.0`. Content
-//! that leaves `data/*.json` as `95`, is parsed by GDScript and forwarded to the
-//! simulation therefore arrives with a decimal point, and `serde` correctly
-//! refuses it:
-//!
-//! ```text
-//! invalid type: floating point `95.0`, expected i32
-//! ```
-//!
-//! Three ways to respond, and only one of them is right:
-//!
-//! 1. Change the schema to `f32`. Rejected outright. Float arithmetic is not
-//!    bit-reproducible across compilers and platforms, so this would destroy
-//!    determinism -- the single property the whole architecture is built on.
-//! 2. Annotate every integer field with `deserialize_with`. Dozens of fields
-//!    across [`Stats`](crate::Stats), [`SkillDef`](crate::SkillDef),
-//!    [`Effect`](crate::Effect) and [`CombatantDef`](crate::CombatantDef), and
-//!    every field added later is a fresh opportunity to forget.
-//! 3. Normalize once, at the boundary, before deserialization. One function,
-//!    total coverage, no schema compromise. This module.
-//!
-//! Note on the crate's "no float math" invariant: nothing here computes with
-//! floats. The only inspection is whether a number that already exists in the
-//! input has a zero fractional part. No simulation value is ever a float, and
-//! this code runs strictly before any state exists.
+//! Godot's JSON has no integer type: `95` returns as `95.0`, which `serde` refuses for an `i32`.
+//! Do not change the schema to floats instead: float arithmetic differs between platforms and
+//! would break determinism. Nothing here computes with floats, and it runs before any state exists.
 
 use serde_json::Value;
 
-/// Recursively demotes every float with a zero fractional part to an integer.
-///
-/// Left untouched: numbers that are already integers, numbers with a real
-/// fractional part, values outside `i64` range, and every non-numeric value --
-/// notably strings, so `"95.0"` stays a string and a malformed id is still
-/// reported as a type error rather than being silently coerced.
-///
-/// # Examples
+/// Recursively turns every float without a fractional part into an integer.
+/// Strings, real fractions and values outside `i64` stay as they are.
 ///
 /// ```
 /// use rpg_core::json_compat::normalize_integral_floats;
@@ -68,16 +39,8 @@ pub fn normalize_integral_floats(value: &mut Value) {
     }
 }
 
-/// Parses `json`, normalizes it with [`normalize_integral_floats`], and returns
-/// it serialized again.
-///
-/// Intended for FFI entry points: normalize the incoming text, then deserialize
-/// the result into the real type so that schema errors are still reported
-/// against the schema.
-///
-/// # Errors
-///
-/// Returns the underlying [`serde_json::Error`] if `json` is not valid JSON.
+/// Parses `json`, applies [`normalize_integral_floats`] and serializes it again.
+/// The only error is invalid JSON; schema errors come later, from the real type.
 pub fn normalize_json_str(json: &str) -> Result<String, serde_json::Error> {
     let mut value: Value = serde_json::from_str(json)?;
     normalize_integral_floats(&mut value);
@@ -159,10 +122,7 @@ mod tests {
         assert!(normalize_json_str("{ not json").is_err());
     }
 
-    /// The two edges the doc comment promises: an integer an f64 cannot hold
-    /// exactly stays as it is (a round trip through f64 would move it by
-    /// one), and a whole float outside i64 stays a float rather than
-    /// saturating to `i64::MAX`.
+    /// An integer an f64 cannot hold exactly and a whole float outside i64 both stay as they are.
     #[test]
     fn integers_beyond_f64_precision_and_floats_beyond_i64_are_untouched() {
         let precise = -9_007_199_254_740_993_i64; // -(2^53 + 1)

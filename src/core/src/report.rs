@@ -1,34 +1,15 @@
-//! Aggregated results of a headless batch run.
+//! Results of a headless batch run: plain data that can judge itself against a declared band.
+//! Printing, files and exit codes belong to the binary.
 //!
-//! These types are plain data: they hold numbers and know how to judge
-//! themselves against a declared band, and nothing else. Formatting a table,
-//! writing a file and choosing an exit code all belong to the binary, so the
-//! same report can be asserted on in a test, serialized as a CI artefact, or
-//! rendered by a future frontend without any of them agreeing on presentation.
-//!
-//! Every figure is an integer. Percentages are whole percent, rounded half up,
-//! because `rpg-core` has no float math anywhere and a balance number that
-//! differs in the last decimal between two machines would defeat the point of
-//! the harness.
+//! Every figure is an integer, and percentages are rounded half up. A float could differ in the
+//! last decimal between two machines.
 
 use serde::{Deserialize, Serialize};
 
 use crate::data::{Id, Team};
 
-/// Acceptable win-rate interval for a matchup, in whole percent, inclusive at
-/// both ends.
-///
-/// A band rather than a target on purpose. Asserting an exact win rate makes the
-/// test fragile and the encounter boring; what actually matters is that the
-/// fight is neither a guaranteed win nor a guaranteed loss, and that is an
-/// interval.
-///
-/// An unknown key fails the parse, as on [`crate::sim::Matchup`] that holds
-/// the band (#65). Before 0.5.0 a band such as `{"min_percent": 45,
-/// "max_percent": 90, "target": 70}` loaded and `target` vanished, so an
-/// author could believe the harness checked a number it never read. A report
-/// only ever serializes the two declared fields, so this refuses nothing a
-/// release has written.
+/// Acceptable win rate in whole percent, inclusive at both ends.
+/// An unknown key fails the parse, so nobody relies on a limit the harness never reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WinRateBand {
@@ -41,9 +22,7 @@ impl WinRateBand {
         percent >= self.min_percent && percent <= self.max_percent
     }
 
-    /// Structural problems with the band itself, as opposed to a matchup that
-    /// misses it. Reported by the content validator so a typo fails loudly
-    /// instead of silently accepting every result.
+    /// Problems with the band itself, so a typo fails instead of accepting every result.
     pub fn issues(&self) -> Vec<String> {
         let mut issues = Vec::new();
         if !(0..=100).contains(&self.min_percent) {
@@ -68,22 +47,16 @@ impl WinRateBand {
     }
 }
 
-/// How many times one combatant used one skill across a whole batch.
-///
-/// A list rather than a map, and ordered by first use rather than by name: the
-/// JSON artefact and the printed table must be byte-identical between two runs
-/// and two machines, and hash iteration order is neither.
+/// How often one combatant used one skill across a batch.
+/// A list in first-use order, because the JSON must be byte-identical between runs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillUse {
     pub skill: Id,
     pub uses: u32,
 }
 
-/// Per-combatant totals accumulated across every battle in a matchup.
-///
-/// Aggregate win rate hides the two failure modes that matter most: a party
-/// member who absorbs everything, and an enemy the AI never gets around to
-/// attacking. Both are visible here and nowhere else.
+/// Per-combatant totals over every battle in a matchup.
+/// They show what a win rate hides, such as an enemy the AI never attacks.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CombatantStats {
     pub id: Id,
@@ -92,30 +65,15 @@ pub struct CombatantStats {
     pub battles: u32,
     pub survived: u32,
     pub times_downed: u32,
-    /// Skills used. One per turn spent acting, regardless of how many
-    /// combatants the skill touched.
+    /// Skills used: one per turn spent acting, however many combatants it touched.
     pub actions: u32,
-    /// Accuracy checks made. One per *target*, so a single area skill against
-    /// three foes contributes three.
-    ///
-    /// Separate from `actions` because these two numbers answer different
-    /// questions -- "how often did this combatant get to act" versus "how often
-    /// did it try to hit something" -- and conflating them is what made
-    /// `miss_percent` wrong before `0.4.0`.
+    /// Accuracy checks made: one per target, so an area skill against three foes adds three.
     #[serde(default)]
     pub attack_rolls: u32,
     /// Accuracy checks that failed. Always a subset of `attack_rolls`.
     pub misses: u32,
-    /// `actions`, broken down by which skill produced them, in first-use order.
-    ///
-    /// Exists because no other column can answer *what a combatant did*. Damage
-    /// dealt, rolls and SP spent are all consistent with several completely
-    /// different repertoires, so every behavioural claim about the AI was an
-    /// inference until this field existed -- and the two most recent inferences
-    /// were both wrong.
-    ///
-    /// The sum over skills must equal `actions`; see
-    /// [`MatchupReport::unattributed_combatants`].
+    /// `actions` by skill, in first-use order. The sum must equal `actions`.
+    /// See [`MatchupReport::unattributed_combatants`].
     #[serde(default)]
     pub skill_uses: Vec<SkillUse>,
     pub damage_dealt: i64,
@@ -123,27 +81,8 @@ pub struct CombatantStats {
     /// Part of `damage_received` that came from statuses rather than attacks.
     pub status_damage_received: i64,
     pub sp_spent: i64,
-    /// HP this combatant restored, to allies or to itself, through actions it
-    /// took.
-    ///
-    /// Credited to the healer, which makes it the mirror of `damage_dealt`
-    /// rather than of `damage_received`. Without it every column in the report
-    /// measures harm, and a combatant whose entire job is keeping someone else
-    /// standing is indistinguishable from one the AI never lets act --
-    /// [`MatchupReport::inert_combatants`] would flag a working healer as a
-    /// targeting bug.
-    ///
-    /// A self-heal counts once. `blood_drain` emits a single
-    /// [`crate::event::Event::Healed`] naming the drainer as both healer and
-    /// healed, and this field follows the healer, so there is no double count
-    /// to avoid.
-    ///
-    /// Regeneration is deliberately absent: it arrives as
-    /// [`crate::event::Event::StatusHealed`], which has no actor, so there is
-    /// nobody to credit. That recovery is real but it is not anyone's
-    /// contribution.
-    ///
-    /// `serde(default)` because reports written before `0.4.0` do not carry it.
+    /// HP this combatant restored through its own actions. A self-heal counts once.
+    /// Regeneration is absent, because [`crate::event::Event::StatusHealed`] has no actor.
     #[serde(default)]
     pub healing_done: i64,
 }
@@ -169,9 +108,7 @@ impl CombatantStats {
         }
     }
 
-    /// Damage dealt per battle, rounded half up. Zero here for a combatant that
-    /// is supposed to be a threat means the AI never targeted it or it never
-    /// got a turn.
+    /// Damage dealt per battle, rounded half up.
     pub fn damage_dealt_per_battle(&self) -> i64 {
         divide_rounded(self.damage_dealt, i64::from(self.battles))
     }
@@ -180,17 +117,12 @@ impl CombatantStats {
         divide_rounded(self.damage_received, i64::from(self.battles))
     }
 
-    /// Healing done per battle, rounded half up, on the same basis as
-    /// [`Self::damage_dealt_per_battle`] so the two columns can be read against
-    /// each other.
+    /// Healing done per battle, on the same basis as [`Self::damage_dealt_per_battle`].
     pub fn healing_done_per_battle(&self) -> i64 {
         divide_rounded(self.healing_done, i64::from(self.battles))
     }
 
-    /// SP spent per battle, rounded half up like every other per-battle
-    /// column. The harness binary used to divide this one itself with integer
-    /// division, which truncated where its neighbours rounded and broke the
-    /// binary's own rule that it derives no statistics (#25).
+    /// SP spent per battle, rounded half up like every other per-battle column.
     pub fn sp_spent_per_battle(&self) -> i64 {
         divide_rounded(self.sp_spent, i64::from(self.battles))
     }
@@ -199,26 +131,13 @@ impl CombatantStats {
         percent(self.survived, self.battles)
     }
 
-    /// Share of accuracy checks that failed, in whole percent.
-    ///
-    /// Divided by `attack_rolls` rather than by `actions`, and it must stay that
-    /// way: an area skill rolls once per target, so dividing by actions cannot
-    /// be bounded by 100 and stops describing anything once the AI can reach
-    /// `all_enemies` skills.
-    ///
-    /// A combatant that never attacked -- a healer, or an enemy that only ever
-    /// buffs -- reports 0% rather than dividing by zero. That is a deliberate
-    /// reading of "missed nothing", and it is why the column is worth reading
-    /// next to `dealt/b` instead of on its own.
+    /// Share of accuracy checks that failed, in whole percent; 0 for one that never attacked.
+    /// Divide by `attack_rolls`, not `actions`: an area skill rolls per target and could pass 100%.
     pub fn miss_percent(&self) -> i32 {
         percent(self.misses, self.attack_rolls)
     }
 
-    /// Credits one action to one skill id.
-    ///
-    /// Called once per [`crate::event::Event::ActionUsed`], from the same arm
-    /// that increments `actions`, so the two can only disagree if the event
-    /// stream itself does.
+    /// Credits one action to one skill id. Call it only where `actions` grows, so the two agree.
     pub fn record_skill_use(&mut self, skill: &str) {
         if let Some(entry) = self
             .skill_uses
@@ -234,25 +153,19 @@ impl CombatantStats {
         });
     }
 
-    /// Actions accounted for by the breakdown. Equals `actions` unless the
-    /// accounting drifted.
+    /// Actions the breakdown accounts for. Equals `actions` unless the accounting is wrong.
     pub fn counted_skill_uses(&self) -> u32 {
         self.skill_uses.iter().map(|entry| entry.uses).sum()
     }
 
-    /// The breakdown, most used first, ties broken by skill id.
-    ///
-    /// Sorted for reading; the stored order stays first-use so the serialized
-    /// artefact does not reshuffle when a count changes by one.
+    /// The breakdown, most used first, ties broken by skill id. The stored order stays first-use.
     pub fn skill_uses_ranked(&self) -> Vec<&SkillUse> {
         let mut ranked: Vec<&SkillUse> = self.skill_uses.iter().collect();
         ranked.sort_by(|a, b| b.uses.cmp(&a.uses).then_with(|| a.skill.cmp(&b.skill)));
         ranked
     }
 
-    /// Share of this combatant's own actions spent on one skill, in whole
-    /// percent. Relative to `actions`, so the shares of all its skills sum to
-    /// 100 whenever the accounting is intact.
+    /// Share of this combatant's own actions spent on one skill, in whole percent.
     pub fn skill_use_percent(&self, skill: &str) -> i32 {
         let uses = self
             .skill_uses
@@ -286,21 +199,12 @@ impl MatchupReport {
         self.band.contains(self.win_rate_percent)
     }
 
-    /// A stalemate is never acceptable: it means the scheduler ran out of turns
-    /// with both sides standing, which is a content or rules defect rather than
-    /// a balance opinion.
+    /// A stalemate is never acceptable: it is a content or rules defect, not a balance opinion.
     pub fn is_healthy(&self) -> bool {
         self.within_band() && self.stalemates == 0
     }
 
-    /// Combatants that contributed nothing across every battle -- no damage and
-    /// no healing. Almost always a targeting bug or an unreachable enemy, not a
-    /// design choice.
-    ///
-    /// Healing is part of the test because otherwise a working support
-    /// character reports as inert. Before `healing_done` existed there was no
-    /// number that could tell the two apart, so the check could only have been
-    /// right by accident.
+    /// Combatants that neither dealt damage nor healed in any battle. Almost always a targeting bug.
     pub fn inert_combatants(&self) -> Vec<&CombatantStats> {
         self.combatants
             .iter()
@@ -308,13 +212,7 @@ impl MatchupReport {
             .collect()
     }
 
-    /// Combatants whose miss count exceeds the rolls they made, which is
-    /// arithmetically impossible and therefore an accounting defect rather than
-    /// a balance finding.
-    ///
-    /// Cheap to check and worth checking: the accounting this method guards was
-    /// wrong for two releases without producing a single visibly wrong table,
-    /// because no reachable skill hit more than one target.
+    /// Combatants with more misses than rolls, which only an accounting defect can produce.
     pub fn miscounted_combatants(&self) -> Vec<&CombatantStats> {
         self.combatants
             .iter()
@@ -323,11 +221,7 @@ impl MatchupReport {
     }
 
     /// Combatants whose per-skill breakdown does not sum to their action count.
-    ///
-    /// Exact equality, not a tolerance: one action emits exactly one
-    /// `ActionUsed`, so any difference means the breakdown is describing a
-    /// different set of turns than the totals are. A behavioural claim read off
-    /// a breakdown that does not add up is worth less than no claim at all.
+    /// Exact equality, because one action emits exactly one `ActionUsed`.
     pub fn unattributed_combatants(&self) -> Vec<&CombatantStats> {
         self.combatants
             .iter()
@@ -359,8 +253,7 @@ impl BatchReport {
     }
 }
 
-/// Whole percent of `part` in `total`, rounded half up. Returns 0 for an empty
-/// total rather than panicking: an empty run is a reportable fact, not a crash.
+/// Whole percent of `part` in `total`, rounded half up. An empty total gives 0 instead of a panic.
 pub fn percent(part: u32, total: u32) -> i32 {
     if total == 0 {
         return 0;
@@ -413,9 +306,7 @@ mod tests {
         assert_eq!(percent(0, 0), 0, "an empty run must not divide by zero");
     }
 
-    /// The rounding the band verdict reads, on an even battle count where
-    /// truncation and rounding disagree: 170 wins in 300 is 56.67%, so 57,
-    /// and one in eight is 12.5%, so 13. The class of defect #25 fixed.
+    /// Rounding and truncation disagree here: 170 of 300 is 57, and one in eight is 13.
     #[test]
     fn a_win_rate_rounds_up_from_a_half_rather_than_truncating() {
         assert_eq!(percent(170, 300), 57);
@@ -445,8 +336,7 @@ mod tests {
         assert_eq!(fighter.survival_percent(), 75);
     }
 
-    /// The verdict the balance binary turns into its exit code: inside the
-    /// band and no stalemate, both.
+    /// The verdict behind the binary's exit code: inside the band and no stalemate.
     #[test]
     fn a_matchup_is_healthy_only_inside_its_band_and_without_a_stalemate() {
         let healthy = report(Vec::new());
@@ -496,8 +386,7 @@ mod tests {
         assert!(report(vec![wild]).miscounted_combatants().is_empty());
     }
 
-    /// `tools/balance_diff.py` reads this JSON in CI, so it must carry the
-    /// whole report and read back as the same one.
+    /// `tools/balance_diff.py` reads this JSON in CI, so it must read back as the same report.
     #[test]
     fn the_json_report_reads_back_as_the_same_report() {
         let mut fighter = stats();
@@ -546,8 +435,7 @@ mod tests {
         assert!(sane.issues().is_empty());
     }
 
-    /// The defect this field exists to fix: one area skill, three targets, two
-    /// of them missed. Dividing by `actions` would report 200%.
+    /// One area skill, three targets, two missed: dividing by `actions` would report 200%.
     #[test]
     fn a_miss_rate_is_a_share_of_rolls_not_of_actions() {
         let mut area = stats();
@@ -588,8 +476,7 @@ mod tests {
         assert_eq!(report(vec![broken]).miscounted_combatants().len(), 1);
     }
 
-    /// Healing averages on the same basis as damage, so the two columns are
-    /// comparable at a glance.
+    /// The same basis as damage, so the two columns can be compared.
     #[test]
     fn healing_is_averaged_per_battle_and_rounds_half_up() {
         let mut healer = stats();
@@ -605,8 +492,7 @@ mod tests {
         );
     }
 
-    /// #25: `sp/b` rounds like `dealt/b`, `taken/b` and `heal/b` beside it.
-    /// 1250 SP over 4 battles is 312.5, which truncation reported as 312.
+    /// 1250 SP over 4 battles is 312.5, which truncation would report as 312.
     #[test]
     fn sp_is_averaged_per_battle_and_rounds_half_up_like_its_neighbours() {
         let mut spender = stats();
@@ -625,9 +511,7 @@ mod tests {
         );
     }
 
-    /// The reason the field exists. A support character deals nothing and is
-    /// still working; before healing was counted, the inert check could not
-    /// tell it apart from a combatant the AI never lets act.
+    /// A support character deals nothing and is still working.
     #[test]
     fn a_healer_that_deals_no_damage_is_not_reported_as_inert() {
         let mut healer = stats();
@@ -647,8 +531,7 @@ mod tests {
         assert_eq!(inert[0].healing_done, 0);
     }
 
-    /// The breakdown must be readable as "what did this combatant spend its
-    /// turns on", which means shares of its own actions and a stable order.
+    /// Shares are of the combatant's own actions, in a stable order.
     #[test]
     fn a_breakdown_ranks_by_use_and_reports_shares_of_the_actors_own_actions() {
         let mut jotaro = stats();
@@ -662,8 +545,7 @@ mod tests {
         let ranked = jotaro.skill_uses_ranked();
         assert_eq!(ranked[0].skill, "skill.rush_barrage");
         assert_eq!(ranked[0].uses, 2);
-        // A tie on uses resolves by id, so the order cannot depend on which
-        // seed happened to run first.
+        // A tie resolves by id, so the order cannot depend on which seed ran first.
         assert_eq!(ranked[1].skill, "skill.strike");
         assert_eq!(ranked[2].skill, "skill.tempo_halt");
 
@@ -677,9 +559,7 @@ mod tests {
         );
     }
 
-    /// A breakdown that does not sum to the action count describes a different
-    /// set of turns than the totals do, so it must be reported rather than
-    /// read.
+    /// Such a breakdown describes other turns than the totals, so it must be reported.
     #[test]
     fn a_breakdown_that_does_not_add_up_is_an_accounting_defect() {
         let mut honest = stats();
@@ -697,8 +577,7 @@ mod tests {
         assert_eq!(unattributed[0].actions, 9);
     }
 
-    /// A report written before `attack_rolls`, `skill_uses` and `healing_done`
-    /// existed must still load.
+    /// A report without `attack_rolls`, `skill_uses` and `healing_done` must still load.
     #[test]
     fn a_report_from_an_older_release_still_deserializes() {
         let json = r#"{
@@ -730,8 +609,7 @@ mod tests {
             stats.skill_uses.is_empty(),
             "an older report has no breakdown, and must not invent one"
         );
-        // And it must be reported as unattributed rather than quietly read as
-        // "this combatant used no skills".
+        // It must be reported as unattributed, not read as "used no skills".
         assert_eq!(report(vec![stats]).unattributed_combatants().len(), 1);
     }
 }

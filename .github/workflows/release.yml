@@ -1,22 +1,9 @@
-# Release automation.
+# Pushing a tag such as v0.3.0 releases it: playable Windows and Linux builds, the macOS library
+# with its content, a .sha256 file for each, and notes from CHANGELOG.md.
 #
-# Trigger: pushing a tag shaped v0.3.0. The tag is the single source of truth for
-# a release; nothing is published from a branch. That means a release is always
-# reproducible from an immutable ref. Tags are cut from main, never from
-# development -- see docs/RELEASING.md section 2 -- and the verify job refuses
-# a tag whose commit is not on main.
-#
-# There is also a manual trigger, which takes an existing tag. By default it does
-# everything except publish, so the packaging and artefact steps can be exercised
-# without cutting a release. Set dry_run to false only to re-publish a tag.
-#
-# Output: one archive per platform containing the GDExtension library, the
-# content data, the .gdextension descriptor and the licence, a .sha256 file
-# beside each archive, and release notes extracted from CHANGELOG.md.
-#
-# Deliberately NOT published to crates.io: rpg-core is a game's internal crate,
-# not a library anyone should depend on. Publishing it would create a support
-# obligation for no benefit.
+# Nothing is published from a branch. Tags are cut from main, see docs/RELEASING.md section 2.
+# A manual run takes an existing tag and publishes nothing unless dry_run is false.
+# Never publish rpg-core to crates.io: it is a game's internal crate.
 
 name: Release
 
@@ -39,9 +26,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  # The one place the release tag is decided. On a tag push it is the tag; on a
-  # manual run it is the tag typed into the form. Every job below reads this and
-  # never GITHUB_REF_NAME, which on a manual run is a branch name.
+  # The only place the release tag is decided.
+  # Never read GITHUB_REF_NAME instead: on a manual run it is a branch name.
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
 
 jobs:
@@ -52,11 +38,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.RELEASE_TAG }}
-          # Full history: the last step walks from main back to the tagged
-          # commit, and a depth-1 clone holds nothing but the tagged commit.
+          # Full history, because the last step walks from main back to the tagged commit.
           fetch-depth: 0
-      # A tag whose version does not match Cargo.toml is the classic release
-      # mistake. Catch it before any artefact exists.
+      # Caught here, before any artefact exists.
       - name: Tag must match workspace version
         run: |
           tag="${RELEASE_TAG#v}"
@@ -73,12 +57,7 @@ jobs:
             echo "::error::CHANGELOG.md has no section for $tag"
             exit 1
           }
-      # Tags are cut from main (docs/RELEASING.md section 2), the branch whose
-      # ruleset requires ci and takes pull requests from development only. A tag
-      # push is not a pull request, so neither branch ruleset applies to it: a
-      # tag on a topic branch, or on development before its pull request into
-      # main has merged, would publish code main has never seen. Refuse it here,
-      # before any artefact exists.
+      # No branch ruleset applies to a tag push, so a tag elsewhere would publish code main never saw.
       - name: Tag must point at a commit on main
         run: |
           git fetch --no-tags origin main
@@ -122,61 +101,153 @@ jobs:
           workspaces: src
           key: release-${{ matrix.target }}
 
+      # crt-static: the default DLL needs VCRUNTIME140.dll, which a clean Windows lacks.
       - name: Build release library
         working-directory: src
+        env:
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo build -p rpg-bridge --release --target ${{ matrix.target }}
+
+      # The runner has the Visual C++ runtime installed, so no later step would notice.
+      - name: The Windows library must not need the Visual C++ runtime
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if grep -aqi vcruntime140 "src/target/${{ matrix.target }}/release/${{ matrix.artifact }}"; then
+            echo "::error::${{ matrix.artifact }} imports VCRUNTIME140.dll"
+            exit 1
+          fi
 
       - name: Verify the simulation before shipping it
         working-directory: src
         run: cargo test -p rpg-core --release
 
-      - name: Stage package
-        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: runner.os != 'macOS'
+        with:
+          name: library-${{ matrix.target }}
+          path: src/target/${{ matrix.target }}/release/${{ matrix.artifact }}
+          if-no-files-found: error
+
+      - name: Package the macOS library
+        if: runner.os == 'macOS'
         run: |
           name="jojo-rpg-${RELEASE_TAG}-${{ matrix.target }}"
           mkdir -p "dist/$name/bin" "dist/$name/data"
           cp "src/target/${{ matrix.target }}/release/${{ matrix.artifact }}" "dist/$name/bin/"
           cp data/*.json "dist/$name/data/"
-          cp src/game/rpg.gdextension "dist/$name/"
-          cp LICENSE README.md CHANGELOG.md "dist/$name/"
-          echo "$name" > dist/name.txt
-
-      - name: Archive
-        shell: bash
-        run: |
-          name=$(cat dist/name.txt)
+          cp src/game/rpg.gdextension LICENSE README.md CHANGELOG.md "dist/$name/"
           cd dist
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            7z a "$name.zip" "$name" > /dev/null
-          else
-            tar czf "$name.tar.gz" "$name"
-          fi
+          tar czf "$name.tar.gz" "$name"
+          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
 
-      - name: Checksums
-        shell: bash
-        working-directory: dist
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'macOS'
+        with:
+          name: package-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+
+  export:
+    name: export playable builds
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          # The fonts are in Git LFS; without this the build gets pointer files.
+          lfs: true
+
+      - uses: ./.github/actions/godot
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: library-*
+          merge-multiple: true
+          path: src/game/bin
+
+      # The first import can abort after it has finished; tools/godot_smoke.py explains.
+      - name: Import the project
         run: |
+          sh tools/sync_data.sh
+          "$GODOT" --headless --path src/game --import || "$GODOT" --headless --path src/game --import
+
+      - name: Export
+        run: |
+          windows="dist/jojo-rpg-${RELEASE_TAG}-windows-x86_64"
+          linux="dist/jojo-rpg-${RELEASE_TAG}-linux-x86_64"
+          mkdir -p "$windows" "$linux"
+          "$GODOT" --headless --path src/game --export-release Windows "$PWD/$windows/jojo-rpg.exe"
+          "$GODOT" --headless --path src/game --export-release Linux "$PWD/$linux/jojo-rpg.x86_64"
+
+      - name: Every encounter plays in the Linux build
+        run: python3 tools/godot_smoke.py --exported "dist/jojo-rpg-${RELEASE_TAG}-linux-x86_64/jojo-rpg.x86_64"
+
+      # A playable build contains Godot and godot-rust, so their licences travel with it, as do the fonts'.
+      - name: Archive
+        run: |
+          raw="https://raw.githubusercontent.com/godotengine/godot/${GODOT_TAG}"
+          curl -sSfL --retry 3 "$raw/LICENSE.txt" -o GODOT-LICENSE.txt
+          curl -sSfL --retry 3 "$raw/COPYRIGHT.txt" -o GODOT-COPYRIGHT.txt
+          echo "librpg_bridge and rpg_bridge contain godot-rust, under MPL-2.0. Source: https://github.com/godot-rust/gdext" > GODOT-RUST.txt
+          for folder in dist/*/; do
+            cp LICENSE README.md CHANGELOG.md GODOT-LICENSE.txt GODOT-COPYRIGHT.txt GODOT-RUST.txt src/game/fonts/*-OFL.txt "$folder"
+          done
+          cd dist
+          # The console wrapper is for the Windows check below, not for players.
+          mkdir ../console
+          mv "jojo-rpg-${RELEASE_TAG}-windows-x86_64/jojo-rpg.console.exe" ../console/
+          zip -qr "jojo-rpg-${RELEASE_TAG}-windows-x86_64.zip" "jojo-rpg-${RELEASE_TAG}-windows-x86_64"
+          tar czf "jojo-rpg-${RELEASE_TAG}-linux-x86_64.tar.gz" "jojo-rpg-${RELEASE_TAG}-linux-x86_64"
           for file in *.zip *.tar.gz; do
-            [ -e "$file" ] || continue
-            if command -v sha256sum > /dev/null; then
-              sha256sum "$file" > "$file.sha256"
-            else
-              shasum -a 256 "$file" > "$file.sha256"
-            fi
+            sha256sum "$file" > "$file.sha256"
           done
 
       - uses: actions/upload-artifact@v7
         with:
-          name: package-${{ matrix.target }}
+          name: package-playable
           path: |
             dist/*.zip
             dist/*.tar.gz
             dist/*.sha256
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-console
+          path: console/jojo-rpg.console.exe
+          if-no-files-found: error
+
+  windows:
+    name: play the Windows build
+    needs: export
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-playable
+          path: dist
+      - name: Extract the Windows build
+        shell: bash
+        run: |
+          7z x "dist/jojo-rpg-${RELEASE_TAG}-windows-x86_64.zip" -oplay > /dev/null
+          mv "play/jojo-rpg-${RELEASE_TAG}-windows-x86_64" play/game
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-console
+          path: play/game
+      - name: Every encounter plays in the Windows build
+        run: python tools/godot_smoke.py --exported play/game/jojo-rpg.console.exe
+
   publish:
     name: publish release
-    needs: build
+    needs: [build, export, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -208,29 +279,24 @@ jobs:
           cat >> notes.md <<'EOF'
           ## Downloads
 
-          One archive per platform: Windows x86_64, Linux x86_64, and macOS on
-          Apple Silicon. There is no Intel macOS build. Each archive holds the
-          GDExtension library in `bin/`, the `data/` content it was tested
-          against, the `.gdextension` descriptor, the licence, the README and
-          the changelog. The `.sha256` file beside an archive is its checksum.
+          **To play**, take the Windows or the Linux archive, extract all of it
+          and run `jojo-rpg.exe` or `./jojo-rpg.x86_64`. Nothing else has to be
+          installed. The builds are not signed, so Windows SmartScreen may ask
+          first: choose *More info*, then *Run anyway*.
 
-          An archive is a library and its content, not a game to double-click; a
-          standalone build is planned for `1.0.0`. To run it, take `src/game/`
-          from this tag's source code, copy the archive's `bin/` and `data/`
-          folders into it, and open `project.godot` in Godot 4.7 (tested on
-          4.7.1).
-
-          The macOS library is not signed with a Developer ID or notarised. If
-          macOS refuses to load it after a browser download, clear the
-          quarantine flag from inside `src/game/`:
+          The macOS archive (Apple Silicon) is a library and its content, not a
+          game to double-click. Take `src/game/` from this tag's source code,
+          copy the archive's `bin/` and `data/` folders into it, and open
+          `project.godot` in Godot 4.7. The library is not signed or notarised;
+          if macOS refuses to load it, run this inside `src/game/`:
           `xattr -dr com.apple.quarantine bin`
+
+          The `.sha256` file beside an archive is its checksum.
           EOF
           # A dry run publishes nothing, so show the notes it would have used.
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      # Skipped on a dry run, so everything above is exercised while no release is
-      # touched. The tag is passed explicitly because on a manual run github.ref
-      # is a branch, and a release must never be cut from a branch.
+      # Skipped on a dry run. The tag is explicit, because on a manual run github.ref is a branch.
       - uses: softprops/action-gh-release@v3
         if: github.event_name == 'push' || github.event.inputs.dry_run != 'true'
         with:

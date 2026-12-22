@@ -1,37 +1,14 @@
 #!/usr/bin/env python3
-"""Play every encounter in data/matchups.json to the end in headless Godot.
+"""Play every encounter to the end in headless Godot, by AI and by keyboard.
 
-This is the only automated check on the Godot layer. Before it existed, the
-project's committed src/game/data/ sat at 0.1.0 content through two milestones
-and battle_view.gd fought a roster that matched no declared encounter, and
-nothing failed, because no job ran Godot at all.
+    python tools/godot_smoke.py [--godot PATH] [--encounter ID] [--seed N]
+    python tools/godot_smoke.py --exported build/jojo-rpg.x86_64
 
-What it proves, per encounter: the GDExtension loads, the content parses on
-the GDScript side, the battle runs from the first turn to an outcome through
-the real bridge, and the console stays clean -- no SCRIPT ERROR, no ERROR, no
-WARNING. battle_view.gd pushes a warning for an event kind it has no case for,
-so a new rpg-core Event variant fails here until the presentation handles it.
-
-What it does not prove: anything about how the screen looks or responds to a
-mouse. Those still close on a recorded playthrough (docs/ROADMAP.md).
-
-Usage, from the repository root:
-
-    python tools/godot_smoke.py --godot "C:\\Tools\\Godot\\Godot_v4.7.1-stable_win64_console.exe"
-    GODOT=/path/to/godot python3 tools/godot_smoke.py
-    python tools/godot_smoke.py --encounter matchup.diavolo_boss --seed 7
-
-The Godot binary comes from --godot, else $GODOT, else `godot` on PATH. On
-Windows the *_console.exe build is preferred when it sits next to the one
-given, because the windowed build may not write to a pipe.
-
-Steps: build rpg-bridge (debug), copy it into src/game/bin, sync data/ into
-src/game/data, import the project, then one autoplayed battle per encounter.
-The copy overwrites the library the editor loads, which is the point: a smoke
-test of a stale library is the defect this file exists to catch. Close the
-Godot editor first on Windows, where a loaded DLL cannot be replaced.
-
-Standard library only, like src/data-pipeline/validate_data.py.
+Builds the bridge, copies it and data/ into src/game, imports the project and plays. Fails on a
+non-zero exit, a missing outcome, or any ERROR or WARNING. It says nothing about look or mouse.
+An exported build carries all of that, so it skips those steps and the keyboard run.
+Godot comes from --godot, $GODOT or PATH. On Windows close the editor first: a loaded DLL cannot
+be replaced, and testing a stale library is the defect this script exists to catch.
 """
 
 from __future__ import annotations
@@ -48,17 +25,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "src" / "game"
-CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+GODOT_PIN = ROOT / ".github" / "actions" / "godot" / "action.yml"
 
 PROBLEM = re.compile(r"^\s*(?:SCRIPT ERROR|USER ERROR|USER WARNING|ERROR|WARNING):")
+KEYBOARD_DONE = re.compile(r"^\[keyboard\] played (\d+) encounters\s*$", re.MULTILINE)
 FINISHED = re.compile(r"^\[battle\] finished encounter=(\S+) seed=(\d+) outcome=(\S+)\s*$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
-# A battle is synchronous when headless (no event delay), so it ends inside
-# the first frame. The frame cap only bounds a battle that waits for input it
-# will never get: measured at about 145 headless frames per second on Linux,
-# 600 frames gives up after roughly four seconds instead of the two minutes
-# that 20000 took. The timeout is a second, independent bound.
+# A headless battle ends in the first frame. This bounds one that waits for input it never gets;
+# the timeout is a second, independent bound.
 QUIT_AFTER_FRAMES = "600"
 IMPORT_TIMEOUT_S = 300
 BATTLE_TIMEOUT_S = 120
@@ -70,9 +45,9 @@ def fail(message: str) -> "NoReturn":  # type: ignore[name-defined]
 
 
 def pinned_version() -> str | None:
-    """The Godot version CI pins, e.g. '4.7.1', read from ci.yml."""
+    """The Godot version CI pins, e.g. '4.7.1', read from the Godot action."""
     try:
-        text = CI_WORKFLOW.read_text(encoding="utf-8")
+        text = GODOT_PIN.read_text(encoding="utf-8")
     except OSError:
         return None
     match = re.search(r'GODOT_VERSION:\s*"?(\d+\.\d+(?:\.\d+)?)-stable', text)
@@ -133,7 +108,7 @@ def check_version(godot: Path) -> None:
     pin = pinned_version()
     print(f"godot: {reported} ({godot})")
     if pin and not reported.startswith(pin + "."):
-        message = f"Godot {reported} does not match the {pin} that CI pins in ci.yml."
+        message = f"Godot {reported} does not match the {pin} that CI pins in .github/actions/godot/action.yml."
         if os.environ.get("CI"):
             fail(message)
         print(f"warning: {message} A pass here may not hold in CI.")
@@ -157,8 +132,7 @@ def build_and_install_bridge() -> None:
 
 
 def sync_data() -> None:
-    # The same copy tools/sync_data.* perform; repeated here so this script
-    # needs neither a shell nor PowerShell to run.
+    # The copy tools/sync_data.* make, repeated so this script needs no shell.
     destination = GAME / "data"
     destination.mkdir(parents=True, exist_ok=True)
     for stale in destination.glob("*.json"):
@@ -173,13 +147,8 @@ def import_project(godot: Path) -> None:
     command = [str(godot), "--headless", "--path", str(GAME), "--import"]
     code, output = run(command, timeout=IMPORT_TIMEOUT_S)
     if code != 0 and (GAME / ".godot" / "extension_list.cfg").exists():
-        # Observed with Godot 4.7.1 + godot-rust 0.5.4/0.5.5 on Linux: the first
-        # import of a project with no .godot/ aborts (SIGABRT, no message) while
-        # shutting down, after the import itself has completed and registered
-        # the extension. A second import exits 0. A project without the
-        # extension imports cleanly, so the abort is tied to the extension's
-        # teardown, not to the content. Retrying once is a workaround with a
-        # stated condition, not a silenced failure: the second run must be clean.
+        # On Linux the first import without .godot/ can abort in the extension's teardown, after the
+        # import itself has finished. The second run must be clean.
         print(f"note: first import exited {code}; retrying once (see the comment in this file)")
         code, output = run(command, timeout=IMPORT_TIMEOUT_S)
     found = problems(output)
@@ -188,9 +157,9 @@ def import_project(godot: Path) -> None:
     print("project imported")
 
 
-def play(godot: Path, encounter: str, seed: int) -> tuple[bool, str]:
+def play(launch: list[str], encounter: str, seed: int) -> tuple[bool, str]:
     command = [
-        str(godot), "--headless", "--path", str(GAME), "--quit-after", QUIT_AFTER_FRAMES,
+        *launch, "--headless", "--quit-after", QUIT_AFTER_FRAMES,
         "--", f"--encounter={encounter}", f"--seed={seed}", "--autoplay", "--quit-on-end",
     ]
     code, output = run(command, timeout=BATTLE_TIMEOUT_S)
@@ -210,9 +179,26 @@ def play(godot: Path, encounter: str, seed: int) -> tuple[bool, str]:
     return True, finished[-1].group(3)
 
 
+def keyboard_run(godot: Path, expected: int) -> tuple[bool, str]:
+    command = [str(godot), "--headless", "--path", str(GAME), "--script", "res://tests/keyboard_run.gd"]
+    code, output = run(command, timeout=BATTLE_TIMEOUT_S)
+    reasons = problems(output)
+    if code != 0:
+        reasons.append(f"exit code {code}")
+    done = KEYBOARD_DONE.search(output)
+    if not done:
+        reasons.append("no '[keyboard] played' line: the run never finished")
+    elif int(done.group(1)) != expected:
+        reasons.append(f"played {done.group(1)} encounters, expected {expected}")
+    if reasons:
+        return False, "\n      ".join(reasons)
+    return True, f"{expected} encounters, title to result and back"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--godot", help="path to the Godot binary (else $GODOT, else godot on PATH)")
+    parser.add_argument("--exported", type=Path, help="play this exported build instead of the project")
     parser.add_argument("--encounter", action="append", help="encounter id; repeatable; default: all")
     parser.add_argument("--seed", type=int, help="seed for every battle; default: each encounter's first seed")
     parser.add_argument("--skip-build", action="store_true", help="use the library already in src/game/bin")
@@ -227,23 +213,37 @@ def main() -> int:
     if args.seed is not None and not 0 <= args.seed < 2**53:
         fail("--seed must be from 0 to 2^53 - 1")
 
-    godot = find_godot(args.godot)
-    check_version(godot)
-    if not args.skip_build:
-        build_and_install_bridge()
-    sync_data()
-    import_project(godot)
+    if args.exported:
+        if not args.exported.is_file():
+            fail(f"exported build does not exist: {args.exported}")
+        launch = [str(args.exported.resolve())]
+    else:
+        godot = find_godot(args.godot)
+        check_version(godot)
+        if not args.skip_build:
+            build_and_install_bridge()
+        sync_data()
+        import_project(godot)
+        launch = [str(godot), "--path", str(GAME)]
 
     failures = 0
     for encounter in wanted:
         seed = args.seed if args.seed is not None else int(declared[encounter]["seeds"][0])
-        ok, detail = play(godot, encounter, seed)
+        ok, detail = play(launch, encounter, seed)
         status = "ok  " if ok else "FAIL"
         print(f"  {status} {encounter:<26} seed {seed:<6} {detail}", flush=True)
         failures += 0 if ok else 1
 
+    keyboard_ok = True
+    if not args.encounter and not args.exported:
+        keyboard_ok, detail = keyboard_run(godot, len(declared))
+        print(f"  {'ok  ' if keyboard_ok else 'FAIL'} keyboard only: {detail}", flush=True)
+
     if failures:
         print(f"\n{failures} of {len(wanted)} encounter(s) failed in Godot.")
+    if not keyboard_ok:
+        print("\nThe keyboard run failed.")
+    if failures or not keyboard_ok:
         return 1
     print(f"\nAll {len(wanted)} encounter(s) played to an outcome with a clean console.")
     return 0

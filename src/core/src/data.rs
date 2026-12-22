@@ -1,9 +1,5 @@
-//! Content definitions loaded from `data/*.json`.
-//!
-//! Nothing here contains game *behavior*; these are inert descriptions that
-//! [`crate::resolve`] interprets. Adding a new skill must never require a code
-//! change, only a new JSON entry. If you find yourself adding a `match` on a
-//! specific skill id, the design has regressed.
+//! Content definitions loaded from `data/*.json`. [`crate::resolve`] gives them behaviour.
+//! A new skill is a new JSON entry, never a code change: do not `match` on a skill id.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -28,13 +24,8 @@ impl Team {
     }
 }
 
-/// Every content struct below refuses a key it does not declare.
-///
-/// serde's default is to drop one, and that is how `npc.diavolo` fought from
-/// #17 until 0.4.1 with no resistance table: its data said `"resistances"`, the
-/// struct reads `resist`, and nothing complained. `validate_data.py` rejects an
-/// unknown key too, so the two checks agree, and a key only one of them knows
-/// fails the other one in CI instead of drifting apart silently (#65).
+/// Every content struct below refuses an unknown key, because serde drops one silently by default.
+/// `validate_data.py` must know the same keys, or CI fails.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stats {
@@ -65,8 +56,7 @@ impl Stats {
     }
 }
 
-/// `Hash` is derived because an element is a key in a resistance table; see
-/// [`Resistances`].
+/// `Hash`, because an element is a key in [`Resistances`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Element {
@@ -78,21 +68,11 @@ pub enum Element {
     Temporal,
 }
 
-/// Per-element damage modifiers, in percent of the incoming hit.
-///
-/// Positive removes damage, negative adds it, and an absent key means zero.
-/// Absence rather than a required full table is deliberate: most combatants
-/// care about one or two elements, and a table that has to list all six is a
-/// table people copy-paste wrongly.
+/// Percent removed from a hit, per element. Negative adds damage; an absent key means zero.
 pub type Resistances = HashMap<Element, i32>;
 
-/// Bounds enforced on every entry of a [`Resistances`] table.
-///
-/// The upper bound is total immunity to the element's *modifier*, not to the
-/// hit: the damage floor in [`crate::resolve`] still applies, so 100 cannot
-/// stall a fight the way a true immunity would. The lower bound caps a
-/// vulnerability at double damage, which is already the largest multiplier any
-/// other system in the game can produce.
+/// Bounds of every entry of a [`Resistances`] table.
+/// The damage floor in [`crate::resolve`] still applies at 100, so immunity cannot stall a fight.
 pub const MAX_RESISTANCE: i32 = 100;
 pub const MIN_RESISTANCE: i32 = -100;
 
@@ -121,8 +101,7 @@ pub enum TargetKind {
 }
 
 impl TargetKind {
-    /// Whether an accuracy roll applies. Buffing your own party never misses;
-    /// that is a design decision, encoded once here instead of per skill.
+    /// Whether an accuracy roll applies. Buffing your own party never misses.
     pub fn is_hostile(self) -> bool {
         matches!(self, TargetKind::OneEnemy | TargetKind::AllEnemies)
     }
@@ -136,8 +115,7 @@ fn default_tempo_cost() -> u32 {
     crate::state::TEMPO_THRESHOLD
 }
 
-/// `deny_unknown_fields` applies per variant here: a `damage` effect may carry
-/// `kind`, `power`, `element` and `variance`, and nothing else.
+/// Unknown keys are refused per variant: `potency` belongs to `status`, not to `damage`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Effect {
@@ -162,9 +140,7 @@ pub enum Effect {
         #[serde(default = "default_percent")]
         chance: i32,
     },
-    /// Suspends the target's tempo accumulation for `ticks`. This is the
-    /// generic primitive behind time-stop abilities; the scheduler has no
-    /// special case for them.
+    /// Stops the target's tempo for `ticks`. Time stop is this; the scheduler has no special case.
     TempoLock {
         ticks: u32,
     },
@@ -174,8 +150,7 @@ pub enum Effect {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ProvenanceOrigin {
-    /// Written for this project. An entry with no `provenance` block is this
-    /// by definition, so the block is only worth writing for the other two.
+    /// Written for this project. An entry with no `provenance` block is this by definition.
     HandAuthored,
     /// Computed from an external source by a stated transform.
     Derived,
@@ -183,14 +158,8 @@ pub enum ProvenanceOrigin {
     Imported,
 }
 
-/// The optional `provenance` block on a skill, stand or combatant.
-///
-/// Inert: no rule reads it. It is declared, rather than tolerated as an unknown
-/// key, so that the loader can refuse every other unknown key and still load an
-/// entry that documents its source. `origin` is required because a block that
-/// does not say what kind of source it describes says nothing; the other
-/// fields are free text, and which of them a `derived` or `imported` entry
-/// must fill in is a validator rule that waits for the first such entry.
+/// The optional `provenance` block. No rule reads it.
+/// Declared, so that the loader can refuse every other unknown key.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Provenance {
@@ -199,8 +168,7 @@ pub struct Provenance {
     pub source: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_url: Option<String>,
-    /// The date the source was read, as written in the file. Kept a string:
-    /// the core has no clock and no use for a parsed date.
+    /// The date the source was read. A string, because the core has no clock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retrieved: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -265,23 +233,11 @@ pub struct CombatantDef {
     pub skills: Vec<Id>,
     #[serde(default)]
     pub ai: AiProfile,
-    /// Resistance lives on the combatant, not on the stand, because it is a
-    /// property of the body being hit. A stand grants skills and stat bonuses;
-    /// it does not make its user fireproof.
+    /// On the combatant, not on the stand: a stand does not make its user fireproof.
     #[serde(default)]
     pub resist: Resistances,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provenance: Option<Provenance>,
-}
-
-impl CombatantDef {
-    /// Resistance to `element` in percent, zero when the table says nothing.
-    ///
-    /// Reading through an accessor rather than the map keeps "absent means
-    /// neutral" in one place; the resolver never sees an `Option`.
-    pub fn resistance(&self, element: Element) -> i32 {
-        self.resist.get(&element).copied().unwrap_or(0)
-    }
 }
 
 #[derive(Debug)]
@@ -307,9 +263,7 @@ impl fmt::Display for DataError {
 
 impl std::error::Error for DataError {}
 
-/// Indexed, validated content. Construction is fallible on purpose: a database
-/// that exists is a database whose references all resolve, so lookup code never
-/// has to defend against dangling ids.
+/// Indexed, validated content. If it exists, all its references resolve, so lookups need no guard.
 #[derive(Clone, Debug, Default)]
 pub struct Database {
     stands: HashMap<Id, StandDef>,
@@ -381,15 +335,9 @@ impl Database {
         (self.stands.len(), self.skills.len(), self.combatants.len())
     }
 
-    /// Resolves a combatant's full skill list: its own skills followed by the
-    /// skills granted by its stand, order-stable and de-duplicated. Order
-    /// matters because it is surfaced directly in the command menu.
+    /// A combatant's own skills, then its stand's, without duplicates, in command menu order.
     pub fn skills_for(&self, def: &CombatantDef) -> Vec<Id> {
         let mut out: Vec<Id> = Vec::new();
-        // Not `let mut push`: the closure mutates through its `&mut Vec<Id>`
-        // parameter rather than capturing anything, so the binding is immutable.
-        // Passing the vector explicitly is what keeps the borrow checker happy
-        // while `out` is also read inside the loop.
         let push = |id: &Id, out: &mut Vec<Id>| {
             if !out.iter().any(|existing| existing == id) {
                 out.push(id.clone());
@@ -448,9 +396,7 @@ impl Database {
             if self.skills_for(def).is_empty() {
                 issues.push(format!("combatant '{}' has no usable skills", def.id));
             }
-            // Sorted so that a combatant with two bad entries reports them in a
-            // stable order; `issues` as a whole is sorted later, but these two
-            // lines would otherwise differ per run through the HashMap.
+            // Sorted, because `HashMap` order differs between runs.
             let mut out_of_range: Vec<String> = def
                 .resist
                 .iter()
@@ -525,10 +471,7 @@ mod tests {
         assert_eq!(db.counts(), (0, 1, 1));
     }
 
-    /// `accuracy`, `tempo_cost` and a status's `chance` may be left out of
-    /// the content (the validator allows it, and `STRIKE` above does), so
-    /// their defaults are part of the schema: a sure hit, one full turn, a
-    /// sure application.
+    /// The defaults are part of the schema: a sure hit, one full turn, a sure application.
     #[test]
     fn omitted_optional_numbers_take_their_defaults() {
         let hex = r#"{
@@ -552,8 +495,7 @@ mod tests {
         }
     }
 
-    /// The loader's own reference check, which is the only one on the path
-    /// from Godot: the bridge loads content without the Python validator.
+    /// The only reference check on the path from Godot, which skips the Python validator.
     #[test]
     fn a_reference_to_missing_content_fails_the_load_and_names_it() {
         let stand = r#"{ "id": "stand.ghost", "name": "Ghost", "skills": ["skill.nothing"] }"#;
@@ -587,8 +529,7 @@ mod tests {
         assert_eq!(parse.to_string(), "content parse error: skills: oops");
     }
 
-    /// The real defect: `npc.diavolo` wrote `resistances` from #17 to 0.4.1,
-    /// serde dropped it, and the boss fought with no table.
+    /// If serde dropped the key, the combatant would fight without its table and nobody would know.
     #[test]
     fn a_misspelled_combatant_key_fails_the_load_and_names_the_key() {
         let hero = with_key(HERO, r#""resistances": { "physical": 20 }"#);
@@ -597,8 +538,7 @@ mod tests {
         assert!(message.contains("unknown field `resistances`"), "{message}");
     }
 
-    /// The attribute is per variant on the internally tagged enum: `potency`
-    /// is a key of `status`, not of `damage`.
+    /// Keys are checked per effect kind: `potency` belongs to `status`, not to `damage`.
     #[test]
     fn a_key_of_another_effect_kind_fails_the_load_and_names_the_key() {
         let skill = STRIKE.replace(r#""power": 100"#, r#""power": 100, "potency": 30"#);
@@ -687,8 +627,7 @@ mod tests {
         assert!(message.contains("missing field `origin`"), "{message}");
     }
 
-    /// An entry without the block serialises exactly as it did before the
-    /// field existed, so nothing that writes these structs back out changes.
+    /// An entry without the block is written back without it.
     #[test]
     fn nothing_is_serialised_when_provenance_is_absent() {
         let db = load("", STRIKE, HERO).expect("fixture content must load");

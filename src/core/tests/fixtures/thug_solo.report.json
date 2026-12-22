@@ -1,0 +1,70 @@
+{
+  "matchups": [
+    {
+      "id": "matchup.thug_solo",
+      "name": "Jotaro vs Dobbs",
+      "battles": 300,
+      "wins": 300,
+      "losses": 0,
+      "stalemates": 0,
+      "win_rate_percent": 100,
+      "median_turns": 3,
+      "shortest_turns": 1,
+      "longest_turns": 7,
+      "band": {
+        "min_percent": 85,
+        "max_percent": 100
+      },
+      "combatants": [
+        {
+          "id": "pc.jotaro",
+          "name": "Jotaro",
+          "team": "party",
+          "battles": 300,
+          "survived": 300,
+          "times_downed": 0,
+          "actions": 656,
+          "attack_rolls": 656,
+          "misses": 65,
+          "skill_uses": [
+            {
+              "skill": "skill.strike",
+              "uses": 244
+            },
+            {
+              "skill": "skill.rush_barrage",
+              "uses": 412
+            }
+          ],
+          "damage_dealt": 90000,
+          "damage_received": 4368,
+          "status_damage_received": 0,
+          "sp_spent": 7416,
+          "healing_done": 0
+        },
+        {
+          "id": "npc.thug",
+          "name": "Dobbs",
+          "team": "foe",
+          "battles": 300,
+          "survived": 0,
+          "times_downed": 300,
+          "actions": 260,
+          "attack_rolls": 260,
+          "misses": 12,
+          "skill_uses": [
+            {
+              "skill": "skill.strike",
+              "uses": 260
+            }
+          ],
+          "damage_dealt": 4368,
+          "damage_received": 90000,
+          "status_damage_received": 0,
+          "sp_spent": 0,
+          "healing_done": 0
+        }
+      ]
+    }
+  ]
+}

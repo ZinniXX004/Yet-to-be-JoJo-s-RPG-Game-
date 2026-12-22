@@ -1,16 +1,10 @@
 <#
 .SYNOPSIS
-    Creates or repairs the issue label taxonomy documented in docs/TRIAGE.md.
+    Creates or repairs the issue labels documented in docs/TRIAGE.md.
 
 .DESCRIPTION
-    The issue forms in .github/ISSUE_TEMPLATE/ apply labels by name. A label
-    that does not exist is not an error anywhere: the issue opens without it,
-    silently, and the triage queries in TRIAGE.md then miss it. This script
-    makes the label set match the document.
-
-    It is idempotent. Running it twice is harmless, and running it after a
-    manual edit resets that label's colour and description to the documented
-    values.
+    The issue forms apply labels by name, and a missing label is dropped without an error.
+    Safe to run twice: it resets each label's colour and description to the documented values.
 
 .PARAMETER Repo
     Target repository as owner/name. Defaults to this project.
@@ -18,16 +12,9 @@
 .PARAMETER WhatIf
     Print what would be created without touching the repository.
 
-.EXAMPLE
-    .\tools\setup_labels.ps1
-
-.EXAMPLE
-    .\tools\setup_labels.ps1 -WhatIf
-
 .NOTES
-    Requires the GitHub CLI (https://cli.github.com) and an authenticated
-    session with write access to the repository's issues.
-    Windows PowerShell 5.1 compatible; PowerShell 7 is not required.
+    Needs the GitHub CLI (https://cli.github.com), signed in with write access to issues.
+    Works in Windows PowerShell 5.1.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -55,8 +42,7 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-# name, colour, description. Kept in the same order as the table in
-# docs/TRIAGE.md so the two can be diffed by eye.
+# Same order as the table in docs/TRIAGE.md, so the two can be compared by eye.
 $labels = @(
     @{ Name = 'type: bug';      Color = 'd73a4a'; Description = 'Behaviour contradicts documented intent' },
     @{ Name = 'type: balance';  Color = '0e8a16'; Description = 'Measured win rate, or an encounter that is not the fight it claims to be' },

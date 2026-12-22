@@ -8,9 +8,89 @@ as interpreted in [docs/RELEASING.md](docs/RELEASING.md).
 
 Every released version has a git tag (`vX.Y.Z`) and a matching
 [GitHub Release](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/releases)
-with prebuilt libraries. A section here without a tag is not a release.
+with its archives. A section here without a tag is not a release.
 
 ## [Unreleased]
+
+## [0.6.0] - 2026-12-23
+
+Playable build. The Windows and Linux archives now hold a game to extract and
+start, with nothing else to install, where they held a library. The title and
+battle screens have their own look, the keyboard is enough to play, and the six
+regular foes have original names and Stands. No rule and no combat number
+changed: every encounter is won as often as in `0.5.0`. This is a minor version
+because it completes milestone M4 (`docs/RELEASING.md` section 1).
+
+### Added
+
+- **`docs/DESIGN.md`: how the game should look.** Ink-on-paper panels, colour
+  only on the fighter who acts and the one aimed at, two open-licensed fonts,
+  and what stays out of bounds.
+- **`matchup.thug_solo`'s report is locked byte for byte in a test** (#84). An
+  intended change to that fight, its names or the report format updates the
+  recorded report in the same commit.
+- **A title screen that starts any encounter.** The game no longer opens inside
+  the Dio fight. After a result, "Fight again" and "Back to the list" replace a
+  screen with no way out. Arguments after `--` still start a battle directly.
+- **A keyboard-only run in the Godot smoke test.** It plays every encounter from
+  the title screen to its result and back with simulated keys.
+- **The battle screen follows `docs/DESIGN.md`.** The party stands left and the
+  foes right in ink-on-paper panels, and only the fighter who acts and the one
+  aimed at are in colour. The focused command shows its description, its target
+  and the SP left. A figure is loaded from `src/game/art/figures/` when the file
+  exists; until then a plain stand-in is drawn.
+- **The title screen describes the focused encounter** and uses the same two
+  fonts as the battle, shipped with their Open Font License texts.
+- **Playable Windows and Linux builds in every release.** `release.yml` exports
+  the game and plays every encounter in both builds before publishing. They
+  replace the library archives of those two platforms.
+- **CI exports the Linux build** and plays every encounter in it.
+- **The game has its own icon,** on the window and on the Windows program, in
+  place of the Godot logo.
+
+### Changed
+
+- **The battle shows the turn order as names, without the tempo bars.** The order
+  is still the scheduler's own. The log uses display names from its first line,
+  and conditions are words such as "attack up 3 turns" where they were badges.
+  The "Attack" button is now "Strike", the skill's name in `data/`.
+- **CI and the release build fetch Git LFS files.** The fonts are stored there,
+  and without it Godot would import pointer files.
+- **The last milestone is split in two.** M4 is now `0.6.0`, a desktop build a
+  stranger can open and play. M5 is `1.0.0`, which adds sound, a stable content
+  schema and the design write-up.
+- **Comments and docs point at the version pins instead of repeating them.** A
+  Dependabot bump of godot-rust or typos no longer needs a second pull request.
+- **Skill and encounter descriptions are written for the player.** Each is one
+  sentence of at most 25 words, and `validate_data.py` now requires that. The
+  measurement notes they carried are in `docs/BALANCE-LOG.md`.
+- **The six regular foes have their own names and Stands:** Renzo Brand (Slow
+  Ember), Goran Pike (Iron Hymn), Livia Sorrel (Paper Waltz), Odile Marrow (Quiet
+  Thread), Ansel Crow (Last Toll) and Dobbs (Loose Change). Their ids, stats and
+  skills are the same.
+- **Code comments, the README and the roadmap are shorter.** The README opens
+  with its title as text and a picture of the new battle screen. The banners, the
+  icons and the older captures are gone.
+- **`tools/probe/README.md` says that the probe sweep is void for now.** Its
+  control row no longer matches `matchup.assassin_ambush`.
+
+### Removed
+
+- **Five public `rpg-core` functions that nothing called:** `Battle::database`,
+  `Battle::outcome`, `CombatantDef::resistance`, `Combatant::status` and
+  `Rng::state`. `Phase::Finished` still carries the outcome.
+
+### Fixed
+
+- **The battle can be played from the keyboard.** No menu ever took focus, so
+  arrows and Enter did nothing. Each menu now opens on its first usable item,
+  and Esc cancels choosing a target.
+- **The Windows library no longer needs the Visual C++ runtime,** which a clean
+  Windows does not have.
+- **Three README statements.** The bridge has six methods, not five, and the
+  diagram no longer counts them. "Seven of nine predictions were wrong"
+  described `0.3.0` only. `rpg-core` does contain character names, in comments
+  and test fixtures; no rule depends on one.
 
 ## [0.5.0] - 2026-11-03
 
@@ -1277,7 +1357,8 @@ recorded rather than squashed away, because the reasoning is the useful part.
   `Time.get_unix_time_from_system()` is far below that ceiling; a full-range
   `u64` seed would have to cross the boundary as a string.
 
-[Unreleased]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.3.0...v0.4.0

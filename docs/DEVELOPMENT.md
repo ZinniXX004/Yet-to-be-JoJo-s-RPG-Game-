@@ -29,7 +29,7 @@ document assumes it.
 | --- | --- | --- | --- |
 | Rust toolchain | **1.94.1** (pinned) | Simulation and GDExtension library. `godot` 0.5 sets the floor at 1.94.0 | [rustup.rs](https://rustup.rs) |
 | MSVC Build Tools | 2022, workload *Desktop development with C++* | Rust on Windows uses `link.exe`. Without it, every build fails at link time | [Visual Studio downloads](https://visualstudio.microsoft.com/downloads/) |
-| Godot | **4.7** (tested on 4.7.1), standard build (not .NET) | Runs the project and the GDExtension. `project.godot` declares the 4.7 feature, CI tests 4.7.1 only, and the release notes say to open the project in 4.7. `godot` 0.5.5 compiles against the Godot 4.6 API, so 4.6 is the floor of the extension (`compatibility_minimum`), not of the project. The .NET build is unnecessary here and only adds weight | [godotengine.org/download](https://godotengine.org/download) |
+| Godot | **4.7** (tested on 4.7.1), standard build (not .NET) | Runs the project and the GDExtension. `project.godot` declares the 4.7 feature, CI tests 4.7.1 only, and the release notes say to open the project in 4.7. godot-rust compiles against the Godot 4.6 API, so 4.6 is the floor of the extension (`compatibility_minimum`), not of the project. The .NET build is unnecessary here and only adds weight | [godotengine.org/download](https://godotengine.org/download) |
 | Python | 3.11+ | Content validator in CI and locally | [python.org](https://www.python.org/downloads/) |
 | Git | any recent | Version control | [git-scm.com](https://git-scm.com/downloads) |
 | Git LFS | any recent | `.gitattributes` routes binary assets to LFS. **Install before your first asset commit** | [git-lfs.com](https://git-lfs.com) |
@@ -49,7 +49,7 @@ library and the synced content, both gitignored.
 | --- | --- | --- |
 | `cargo-watch` | `cargo install cargo-watch --locked` | Recompile on save; pair it with Godot's GDExtension hot reload |
 | `cargo-deny` | `cargo install cargo-deny --locked` | Run the CI supply-chain audit locally before pushing |
-| `typos-cli` | `cargo +stable install typos-cli --version 1.51.1 --locked` | Same spellcheck CI runs; required by `tools/check.*`. Match the version pinned in `ci.yml`; section 4 says why `+stable` |
+| `typos-cli` | `cargo +stable install typos-cli --version <pin> --locked` | Same spellcheck CI runs; required by `tools/check.*`. `<pin>` is the version after `crate-ci/typos@v` in `ci.yml`; section 4 says why `+stable` |
 | `cargo-edit` | `cargo install cargo-edit --locked` | `cargo set-version` for release bumps. It rewrites `src/Cargo.toml` and `Cargo.lock` together, which hand-editing does not |
 | LLVM/clang | [LLVM releases on GitHub](https://github.com/llvm/llvm-project/releases) | Only needed if you switch godot-rust to `api-custom`; the default prebuilt bindings do not need it |
 | VS Code + `rust-analyzer` + `godot-tools` | Marketplace | Editor integration; `.editorconfig` is already in the repo |
@@ -64,7 +64,7 @@ needs.
 | --- | --- | --- | --- |
 | `serde` | `1` (feature `derive`) | `rpg-core` | Serialise state, content and events |
 | `serde_json` | `1` | `rpg-core`, `rpg-bridge` | JSON at the content and FFI boundaries |
-| `godot` | `=0.5.5` | `rpg-bridge` | Godot 4 GDExtension bindings ([gdext](https://github.com/godot-rust/gdext)) |
+| `godot` | exact pin in `src/bridge/Cargo.toml` | `rpg-bridge` | Godot 4 GDExtension bindings ([gdext](https://github.com/godot-rust/gdext)) |
 
 `rpg-core` has **zero engine dependencies** and builds and tests without Godot
 installed. That is enforced by the CI job that compiles and tests it alone.
@@ -87,10 +87,10 @@ Run each block from the repository root. PowerShell is assumed on Windows.
 rustc -V
 cargo -V
 
-# 2. Clone and enable LFS.
+# 2. Enable LFS, then clone. The other way round, assets can arrive as small text files.
+git lfs install
 git clone https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-.git
 cd Yet-to-be-JoJo-s-RPG-Game-
-git lfs install
 git checkout development
 
 # 3. Build and test the simulation. This must pass before anything else matters.
@@ -197,11 +197,14 @@ source.
 
 ### 3.1 Choosing the encounter and the seed
 
-The scene plays an encounter declared in `data/matchups.json`,
-`matchup.dio_boss` unless told otherwise, so the screen and the balance harness
-fight the same battles. Arguments after a lone `--` pick another encounter,
-replay a seed, or hand the party to the AI (CMD shown; PowerShell needs `&`
-before the quoted path):
+The game opens on a title screen that lists every encounter in
+`data/matchups.json`, so the screen and the balance harness fight the same
+battles. After a result, "Fight again" replays the encounter with a new seed and
+"Back to the list" (or Esc) returns to the title.
+
+Any argument after a lone `--` skips the title and starts a battle at once,
+`matchup.dio_boss` unless told otherwise. The arguments apply to that first
+battle only (CMD shown; PowerShell needs `&` before the quoted path):
 
 ```bat
 "C:\Tools\Godot\Godot_v4.7.1-stable_win64_console.exe" --path src\game -- --encounter=matchup.diavolo_boss --seed=7
@@ -224,6 +227,8 @@ py -3 tools\godot_smoke.py --godot "C:\Tools\Godot\Godot_v4.7.1-stable_win64_con
 (`python` instead of `py -3` works too, when it is a real Python and not the
 Microsoft Store stub.) It builds `rpg-bridge`, copies it into `src/game/bin`,
 syncs `data/`, imports the project, then autoplays one battle per encounter.
+Last, `src/game/tests/keyboard_run.gd` plays every encounter from the title
+screen to its result and back with simulated keys only.
 It fails on a non-zero exit, a battle that never reaches an outcome, or any
 `ERROR` or `WARNING` on the Godot console, and an event kind
 `battle_view.gd` has no case for is pushed as a warning. This is the `godot`
@@ -242,8 +247,8 @@ that still takes a playthrough.
 
 One behaviour it works around, stated so it is not mistaken for flakiness: the
 first `--import` of a project with no `.godot/` folder can abort while shutting
-down, after the import has finished, when the GDExtension is present (seen with
-Godot 4.7.1 and godot-rust 0.5.4 and 0.5.5 on Linux). The script retries once,
+down, after the import has finished, when the GDExtension is present (seen
+on Linux). The script retries once,
 only when the extension was registered, and the second run has to exit cleanly.
 
 ### 3.3 Recording a playthrough
@@ -276,6 +281,24 @@ and the absence of `ERROR` and `WARNING` are what make it evidence (#18), which
 is why the `findstr` line above must print nothing. A hundred-turn boss fight at
 10 fps is in the order of a hundred megabytes, so `recordings/` and `*.avi` are
 gitignored; attach screenshots or a cut-down clip to a pull request instead.
+
+### 3.4 Exporting a playable build
+
+Install the export templates once, in the editor: *Editor → Manage Export
+Templates → Download and Install*. Then build, copy and sync as in section 3,
+with `cargo build -p rpg-bridge --release` and `src\target\release`, and run this
+from the repository root in `cmd.exe`:
+
+```bat
+mkdir build
+"C:\Tools\Godot\Godot_v4.7.1-stable_win64_console.exe" --headless --path src\game --export-release Windows ..\..\build\jojo-rpg.exe
+py -3 tools\godot_smoke.py --exported build\jojo-rpg.console.exe
+```
+
+The export path is relative to `src\game`, not to the current folder. `build/` is
+gitignored. The second command plays every encounter in the exported build. CI
+does the same with the Linux build; the Windows build is exported and played by
+`release.yml` only.
 
 ### Iteration loop
 
@@ -332,12 +355,12 @@ releases, and PR #36 went red on a dictionary update alone. The scripts read the
 version CI pins from `ci.yml` and warn when yours differs. To match it:
 
 ```powershell
-cargo +stable install typos-cli --version 1.51.1 --locked   # the pin in ci.yml at the time of writing
+cargo +stable install typos-cli --version <pin> --locked   # <pin>: after crate-ci/typos@v in ci.yml
 ```
 
-`+stable` is there because typos-cli 1.51.1 needs rustc 1.95 or newer, and
-inside this repository rustup otherwise applies the 1.94.1 that
-`rust-toolchain.toml` pins to every cargo command, so the install fails.
+`+stable` is there because typos-cli needs a newer rustc than the one
+`rust-toolchain.toml` pins, and inside this repository rustup applies that pin
+to every cargo command, so the install fails.
 
 [`tools/check_prose.py`](../tools/check_prose.py) holds the prose rule: no em
 dash, en dash or double hyphen used as punctuation in any tracked Markdown file.

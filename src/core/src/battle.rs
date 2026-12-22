@@ -1,21 +1,10 @@
 //! The scheduler and the public entry point of the simulation.
 //!
-//! Turn order is a tempo (ATB) model, not round-robin: each tick every living
-//! combatant accumulates tempo equal to its effective speed, and acts once it
-//! crosses [`TEMPO_THRESHOLD`]. Acting subtracts the action's own cost, so a slow
-//! heavy skill genuinely delays the next turn. That single rule is what makes
-//! speed a resource and makes tempo denial a real strategy.
+//! Each tick every living combatant gains tempo equal to its effective speed, and it acts at
+//! [`TEMPO_THRESHOLD`]. Acting subtracts the action's cost, so a heavy skill delays the next turn.
+//! Each turn returns [`SP_REGEN_PER_TURN`] to the combatant that took it.
 //!
-//! Resources recover with time as well: each turn returns
-//! [`SP_REGEN_PER_TURN`] to the combatant that took it, capped at that
-//! combatant's own pool. Without a trickle, SP is a one-shot budget, the
-//! correct play is to empty it in the opening exchange, and every turn after
-//! that is a basic attack -- which is how `matchup.dio_boss` came to be decided
-//! by whose hit points were larger rather than by whose skills were better.
-//!
-//! The loop is driven by the caller. [`Battle::advance`] runs until a decision
-//! is required and returns; it never blocks and never calls back into the
-//! presentation layer.
+//! [`Battle::advance`] runs until a decision is needed; it never blocks and never calls back.
 
 use serde::{Deserialize, Serialize};
 
@@ -26,9 +15,7 @@ use crate::event::Event;
 use crate::resolve;
 use crate::state::{BattleState, SP_REGEN_PER_TURN, TEMPO_THRESHOLD};
 
-/// Hard stop on scheduler ticks. Without it, a content bug (every combatant
-/// tempo-locked forever, zero-damage stalemate) would hang the game instead of
-/// reporting a stalemate.
+/// Hard stop on scheduler ticks: a content bug reports a stalemate instead of hanging the game.
 const MAX_TICKS: u64 = 100_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,8 +34,7 @@ pub enum Phase {
     Finished { outcome: BattleOutcome },
 }
 
-/// Everything needed to start a battle from JSON, so the Godot layer never has
-/// to construct Rust types.
+/// Everything needed to start a battle from JSON.
 #[derive(Clone, Debug, Deserialize)]
 pub struct BattleConfig {
     #[serde(default)]
@@ -64,8 +50,7 @@ pub struct Battle {
     db: Database,
     state: BattleState,
     log: Vec<Event>,
-    /// Set while a command is expected. Kept on failure so a rejected command
-    /// can be retried without losing the turn.
+    /// Set while a command is expected. Kept on failure, so a rejected command can be retried.
     awaiting: Option<usize>,
     finished: Option<BattleOutcome>,
 }
@@ -97,22 +82,13 @@ impl Battle {
         &self.state
     }
 
-    pub fn database(&self) -> &Database {
-        &self.db
-    }
-
     pub fn log(&self) -> &[Event] {
         &self.log
     }
 
-    /// Drains the event log. The caller is expected to animate what it takes;
-    /// calling twice without consuming the first batch loses it.
+    /// Drains the event log. Events the caller does not consume are lost.
     pub fn take_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.log)
-    }
-
-    pub fn outcome(&self) -> Option<BattleOutcome> {
-        self.finished
     }
 
     /// Runs the scheduler until a command is required or the battle ends.
@@ -136,8 +112,7 @@ impl Battle {
                 None => self.tick(),
                 Some(actor) => {
                     if self.state.combatants[actor].has(StatusKind::Stun) {
-                        // A stunned actor still pays a full turn of tempo, so
-                        // stun costs time rather than merely delaying an action.
+                        // A stunned actor pays a full turn of tempo, so stun costs time.
                         self.log.push(Event::TurnSkipped {
                             actor,
                             reason: "stun".to_string(),
@@ -157,9 +132,7 @@ impl Battle {
     }
 
     /// Submits a command for the awaiting actor.
-    ///
-    /// On `Err` the actor keeps the turn on purpose: illegal input should produce
-    /// a message and a re-prompt, never a silently wasted turn.
+    /// On `Err` the actor keeps the turn, so illegal input never wastes one.
     pub fn submit(&mut self, command: &Command) -> Result<(), String> {
         let actor = self
             .awaiting
@@ -181,8 +154,7 @@ impl Battle {
 
         let command = ai::choose(&self.db, &mut self.state, actor);
         if let Err(reason) = self.submit(&command) {
-            // An AI that cannot produce a legal move must not stall the
-            // scheduler; burn the turn and record why.
+            // An AI without a legal move must not stall the scheduler: burn the turn and record why.
             self.log.push(Event::TurnSkipped { actor, reason });
             self.awaiting = None;
             self.end_turn(actor, TEMPO_THRESHOLD);
@@ -190,8 +162,7 @@ impl Battle {
         self.advance()
     }
 
-    /// Runs an unattended battle to its end. Used by tests and by the balance
-    /// harness. `max_turns` bounds the run independently of `MAX_TICKS`.
+    /// Runs an unattended battle to its end. `max_turns` bounds it separately from `MAX_TICKS`.
     pub fn run_to_completion(&mut self, max_turns: u64) -> BattleOutcome {
         while self.finished.is_none() && self.state.turn < max_turns {
             self.step_with_ai();
@@ -224,14 +195,8 @@ impl Battle {
         }
     }
 
-    /// Charges tempo, returns a turn's worth of SP, then ticks the actor's own
-    /// statuses. Status duration and SP recovery are both counted per *turn of
-    /// the combatant*, not per global tick, so a fast character burns through
-    /// its buffs faster and recovers its reserve faster. That is intentional:
-    /// the engine has one notion of a turn, not two.
-    ///
-    /// A turn burned to a stun recovers as well. The fighter did nothing, and
-    /// standing still is exactly when a reserve comes back.
+    /// Charges tempo, returns SP and ticks the actor's statuses, all per turn of that combatant.
+    /// A turn lost to a stun returns SP too.
     fn end_turn(&mut self, actor: usize, cost: u32) {
         {
             let combatant = &mut self.state.combatants[actor];
@@ -270,8 +235,7 @@ impl Battle {
         }
 
         if bleed > 0 {
-            // Damage over time has no attacker, so it gets its own event rather
-            // than a Damaged with the victim named as its own assailant.
+            // Damage over time has no attacker, so it is not logged as `Damaged`.
             resolve::status_damage(
                 &mut self.state,
                 actor,
@@ -281,10 +245,7 @@ impl Battle {
             );
         }
         if regen > 0 {
-            // The same rule, one sign over. Regeneration has no healer, so it
-            // must not be logged as `Healed` with the carrier named as its own
-            // source: that would credit healing done to a combatant that spent
-            // no turn on it, and would claim an action nobody took.
+            // Regeneration has no healer, so it is not logged as `Healed`.
             let healed = resolve::heal(&mut self.state, actor, regen);
             if healed > 0 {
                 self.log.push(Event::StatusHealed {
@@ -311,9 +272,7 @@ impl Battle {
         }
     }
 
-    /// Highest tempo above the threshold acts first; ties break on the lower
-    /// index. Deterministic tie-breaking is not a detail -- without it, replay
-    /// would depend on iteration order.
+    /// Highest tempo acts first. Ties break on the lower index, or replay would depend on iteration.
     fn ready_actor(&self) -> Option<usize> {
         self.state
             .combatants
@@ -370,10 +329,7 @@ mod tests {
             stand: None,
             skills: vec![resolve::BASIC_ATTACK_ID.to_string()],
             ai: AiProfile::Aggressive,
-            // Empty on purpose: every test in this module is about turn order,
-            // SP recovery or event attribution, and a resistance here would be
-            // an uncontrolled variable in all three. Resistance behaviour is
-            // tested where it is implemented, in resolve.rs.
+            // Empty on purpose: resistance is tested in resolve.rs and would only add a variable here.
             resist: Resistances::new(),
             provenance: None,
         }
@@ -426,9 +382,7 @@ mod tests {
         ));
     }
 
-    /// Recovery is per turn taken, so the combatant that acted is the only one
-    /// whose reserve moves. A tick-based trickle would quietly pay the whole
-    /// field, including whoever is standing tempo-locked.
+    /// Recovery is per turn taken, not per tick: only the combatant that acted gains SP.
     #[test]
     fn a_turn_returns_sp_to_the_actor_who_took_it_and_to_nobody_else() {
         let mut battle = battle(120, 40);
@@ -471,9 +425,7 @@ mod tests {
         );
     }
 
-    /// Regression test for a defect found in the first end-to-end run, where a
-    /// bleed tick was logged as `Damaged { actor: 0, target: 0 }` -- the victim
-    /// attacking itself with a physical hit it never made.
+    /// A bleed tick must not name the victim as its own attacker.
     #[test]
     fn bleed_is_attributed_to_the_status_not_to_its_victim() {
         let mut battle = battle(120, 40);
@@ -483,8 +435,7 @@ mod tests {
         assert_eq!(actor, 0, "the fast hero should be up first");
 
         battle.state.combatants[actor].apply_status(StatusKind::Bleed, 7, 3);
-        // Discard the opening events so the assertions below can only see what
-        // this turn produced.
+        // Drop the opening events, so the assertions below see only this turn.
         battle.take_events();
 
         battle
@@ -516,10 +467,7 @@ mod tests {
         );
     }
 
-    /// The mirror of the bleed test, and it exists for the same reason. A regen
-    /// tick restores HP with nobody acting, so logging it as `Healed` would
-    /// name the carrier as its own healer -- crediting healing done to a
-    /// combatant that spent no turn on it.
+    /// A regen tick must not name the carrier as its own healer.
     #[test]
     fn regeneration_is_attributed_to_the_status_not_to_its_carrier() {
         let mut battle = battle(120, 40);
@@ -528,8 +476,7 @@ mod tests {
         };
         assert_eq!(actor, 0, "the fast hero should be up first");
 
-        // Wounded, so the tick has room to land: healing at full HP restores
-        // nothing and would emit no event at all.
+        // Wounded, because healing at full HP emits no event.
         battle.state.combatants[actor].hp = 100;
         battle.state.combatants[actor].apply_status(StatusKind::Regen, 9, 3);
         battle.take_events();
@@ -573,8 +520,7 @@ mod tests {
             .expect("fixture battle must build")
     }
 
-    /// Speed 120 against a threshold of 1000 is ready on the ninth tick, and
-    /// the scheduler says so in the event the presentation layer reads.
+    /// Speed 120 against a threshold of 1000 is ready on the ninth tick.
     #[test]
     fn the_scheduler_counts_the_ticks_before_a_turn() {
         let mut battle = battle(120, 40);
@@ -599,8 +545,7 @@ mod tests {
         ));
     }
 
-    /// A stunned actor is skipped when its turn comes, pays a full turn of
-    /// tempo for it, and the stun runs out on that skipped turn.
+    /// A stunned actor pays a full turn of tempo, and the stun runs out on the skipped turn.
     #[test]
     fn a_stunned_actor_loses_its_turn_and_pays_for_it() {
         let mut battle = battle(120, 40);
@@ -648,8 +593,7 @@ mod tests {
         assert_eq!(left, vec![(StatusKind::DefUp, 2)]);
     }
 
-    /// No bleed means no bleed tick, and regeneration at full HP restores
-    /// nothing, so neither may put a zero-amount event in front of the UI.
+    /// Neither a missing bleed nor regeneration at full HP may log a zero-amount event.
     #[test]
     fn a_status_tick_that_changes_nothing_is_not_logged() {
         let mut battle = battle(120, 40);

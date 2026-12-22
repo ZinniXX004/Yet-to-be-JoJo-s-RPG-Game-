@@ -1,8 +1,5 @@
-//! Mutable battle state.
-//!
-//! Everything needed to resume a battle lives in [`BattleState`], including the
-//! RNG. Serializing this struct is a complete save; there is no hidden state
-//! elsewhere. Keep it that way.
+//! Mutable battle state. [`BattleState`] holds everything, the RNG included, so serializing it is a
+//! complete save. Keep it that way.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,17 +8,11 @@ use crate::data::{
 };
 use crate::rng::Rng;
 
-/// Tempo required to act. Acting subtracts the action's cost, so a 1500-cost
-/// skill pushes the actor further back in the order than a 600-cost one.
+/// Tempo required to act. Acting subtracts the action's cost.
 pub const TEMPO_THRESHOLD: u32 = 1000;
 
 /// SP returned to a combatant at the end of each of its own turns.
-///
-/// A flat amount rather than a share of the pool, and that asymmetry is
-/// deliberate: recovery is the fighter's own effort, not a dividend on power.
-/// Four points is 5% of an 80 SP party member's reserve and 2% of a 200 SP
-/// boss's, so the longer a fight runs the more it favours the side with the
-/// smaller pool -- which is the side that had already spent everything.
+/// Flat, not a share of the pool, so a long fight favours the side with the smaller pool.
 pub const SP_REGEN_PER_TURN: i32 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,8 +38,7 @@ pub struct Combatant {
     pub tempo: u32,
     pub tempo_lock: u32,
     pub ai: AiProfile,
-    /// Copied from the definition at instantiation. Older saves that predate
-    /// resistances deserialize into an empty table, which reads as neutral.
+    /// Saves without this field load an empty table, which is neutral.
     #[serde(default)]
     pub resist: Resistances,
 }
@@ -62,26 +52,13 @@ impl Combatant {
         self.statuses.iter().any(|status| status.kind == kind)
     }
 
-    pub fn status(&self, kind: StatusKind) -> Option<&Status> {
-        self.statuses.iter().find(|status| status.kind == kind)
-    }
-
-    /// Resistance to `element` in percent: positive removes damage, negative
-    /// adds it, zero when the table says nothing.
-    ///
-    /// An accessor rather than a public map read, matching [`Combatant::atk`]
-    /// and friends: when a status that alters resistance is added, it is added
-    /// here and every call site inherits it.
+    /// Resistance to `element` in percent: positive removes damage, negative adds it, zero if unset.
+    /// Call this instead of reading the map, so a later status can alter it in one place.
     pub fn resistance(&self, element: Element) -> i32 {
         self.resist.get(&element).copied().unwrap_or(0)
     }
 
-    /// Returns SP to this combatant and reports how much was actually recovered,
-    /// so a caller can log or account for it rather than inferring it.
-    ///
-    /// Never exceeds `max_sp`, and the dead recover nothing: a downed combatant
-    /// that quietly refilled would come back with a full kit if a revive is ever
-    /// added.
+    /// Returns SP, never above `max_sp`, and reports how much was recovered. The dead recover nothing.
     pub fn recover_sp(&mut self, amount: i32) -> i32 {
         if !self.alive() || amount <= 0 {
             return 0;
@@ -91,9 +68,7 @@ impl Combatant {
         recovered
     }
 
-    /// Net percentage modifier from opposing buff/debuff pairs. Stacking is
-    /// additive rather than multiplicative so that the numbers stay legible to
-    /// a designer reading the JSON.
+    /// Net percentage of a buff and debuff pair. Additive, so the numbers in the JSON stay legible.
     fn modifier(&self, up: StatusKind, down: StatusKind) -> i32 {
         self.statuses
             .iter()
@@ -110,8 +85,7 @@ impl Combatant {
     }
 
     fn scaled(&self, base: i32, up: StatusKind, down: StatusKind) -> i32 {
-        // Floor the multiplier at 10% so an unbounded debuff stack can never
-        // zero out a stat and stall the fight.
+        // At least 10%, so stacked debuffs cannot zero a stat and stall the fight.
         let percent = (100 + self.modifier(up, down)).max(10);
         (base * percent / 100).max(1)
     }
@@ -128,15 +102,13 @@ impl Combatant {
         self.scaled(self.base.spd, StatusKind::SpdUp, StatusKind::SpdDown)
     }
 
-    /// Will drives crit rate and status resistance. Intentionally not buffable
-    /// yet; add a status pair here when a design need actually appears.
+    /// Drives crit rate and status resistance. No status changes it.
     pub fn will(&self) -> i32 {
         self.base.will
     }
 
-    /// Inserts or refreshes a status. Reapplying keeps the stronger potency and
-    /// the longer remaining duration instead of stacking entries, which keeps
-    /// spam-locking a target from scaling without bound.
+    /// Inserts or refreshes a status, keeping the stronger potency and the longer duration.
+    /// Entries never stack, so spamming a status cannot scale without bound.
     pub fn apply_status(&mut self, kind: StatusKind, potency: i32, duration: u8) {
         if let Some(existing) = self.statuses.iter_mut().find(|status| status.kind == kind) {
             existing.potency = existing.potency.max(potency);
@@ -160,11 +132,8 @@ pub struct BattleState {
 }
 
 impl BattleState {
-    /// Instantiates runtime combatants from content definitions.
-    ///
-    /// Team membership comes from which list an id appears in, not from the
-    /// definition's own `team` field. That lets the same definition be reused as
-    /// an ally or an enemy without duplicating content.
+    /// Instantiates combatants. The list an id is in decides its team, not the `team` field.
+    /// One definition can therefore serve either side.
     pub fn build(db: &Database, party: &[Id], foes: &[Id], seed: u64) -> Result<Self, DataError> {
         let mut issues: Vec<String> = Vec::new();
         let mut combatants: Vec<Combatant> = Vec::new();
@@ -234,8 +203,7 @@ fn instantiate(db: &Database, def: &CombatantDef, team: Team) -> Combatant {
         stand: def.stand.clone(),
         skills: db.skills_for(def),
         statuses: Vec::new(),
-        // Staggered opening tempo would be a fairness lever; starting everyone
-        // at zero keeps the first turn order a pure function of speed.
+        // Everyone starts at zero, so the first turn order depends on speed alone.
         tempo: 0,
         tempo_lock: 0,
         ai: def.ai,

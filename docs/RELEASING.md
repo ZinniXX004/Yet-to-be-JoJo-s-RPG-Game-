@@ -16,7 +16,7 @@ with the pre-1.0 reading spelled out so it is not ambiguous:
 | `0.MINOR.PATCH` | Pre-1.0. The public Rust API and the JSON schemas may change in any minor bump |
 | MINOR | A milestone is complete, or a JSON schema or FFI method signature changed |
 | PATCH | Bug fixes, balance numbers, docs, CI; no schema or API change |
-| `1.0.0` | Reserved for a playable vertical slice with a stable content schema |
+| `1.0.0` | Reserved for a playable game with sound and a stable content schema |
 | `-rc.N` suffix | Published as a GitHub pre-release automatically |
 
 Milestone mapping, from [ROADMAP.md](ROADMAP.md):
@@ -28,7 +28,8 @@ Milestone mapping, from [ROADMAP.md](ROADMAP.md):
 | M2 balance harness | `0.3.0` | Headless mass simulation reporting win rates | Released |
 | M3 content pass | `0.4.0` | Full roster, statuses, elemental resistances | Released |
 | Scorer and schema | `0.5.0` | One unit in `score_action`; the loader refuses unknown keys | Released |
-| M4 polish | `1.0.0` | Exportable build with audio, art and UX | Next |
+| M4 playable build | `0.6.0` | A desktop build a stranger can open and play | Released |
+| M5 polish | `1.0.0` | Sound, a stable content schema, the design written up | Next |
 
 **One tag per fixation.** If work is not worth a changelog entry, it is not worth
 a tag.
@@ -48,7 +49,7 @@ how projects end up with one release and no history.
 
 Automation refuses to publish if steps 2 and 3 are skipped, or if the tag from
 step 7 is not on `main`, by design. The commands are for `cmd.exe` and written
-for `0.5.0`; substitute the version you are actually cutting.
+for `0.6.0`; substitute the version you are actually cutting.
 
 Neither `development` nor `main` accepts a direct push (section 4), so steps 2
 to 5 happen on a branch of their own. Create it from the remote `development`,
@@ -56,7 +57,7 @@ so that a local copy which is behind cannot leak into the release:
 
 ```bat
 git fetch origin
-git switch -c chore/release-0.5.0 origin/development
+git switch -c chore/release-0.6.0 origin/development
 ```
 
 1. **CI green on `development`, and the local gate green on your machine.** No
@@ -76,7 +77,7 @@ git switch -c chore/release-0.5.0 origin/development
 
    ```bat
    cd src
-   cargo set-version 0.5.0
+   cargo set-version 0.6.0
    cargo test -p rpg-core --all-targets
    cd ..
    ```
@@ -99,7 +100,7 @@ git switch -c chore/release-0.5.0 origin/development
 
    ```bat
    git add src/Cargo.toml src/Cargo.lock CHANGELOG.md README.md docs/ROADMAP.md docs/RELEASING.md
-   git commit -m "chore(release): 0.5.0"
+   git commit -m "chore(release): 0.6.0"
    ```
 
    Stage every document the release changes: the README's status line, the
@@ -128,10 +129,10 @@ git switch -c chore/release-0.5.0 origin/development
 6. **Push, then merge twice.**
 
    ```bat
-   git push -u origin chore/release-0.5.0
+   git push -u origin chore/release-0.6.0
    ```
 
-   Open a pull request from `chore/release-0.5.0` into `development` and merge
+   Open a pull request from `chore/release-0.6.0` into `development` and merge
    it once `ci` is green. Then open a pull request from `development` into
    `main`. GitHub proposes `development` as the base, because it is the
    default branch, so pick `main` by hand. That pull request needs `ci` and
@@ -142,8 +143,8 @@ git switch -c chore/release-0.5.0 origin/development
    ```bat
    git fetch origin
    git --no-pager log -1 --oneline origin/main
-   git tag -a v0.5.0 origin/main -m "v0.5.0 - Scorer and schema"
-   git push origin v0.5.0
+   git tag -a v0.6.0 origin/main -m "v0.6.0 - Playable build"
+   git push origin v0.6.0
    ```
 
    `git log` should show the merge of the pull request from `development`. Tag
@@ -155,8 +156,8 @@ git switch -c chore/release-0.5.0 origin/development
    on `main`.
 
 8. **Verify the published release.** Confirm three archives (Windows, Linux,
-   macOS), a `.sha256` beside each, and release notes matching the changelog
-   section. To check a download on Windows, run
+   macOS), a `.sha256` beside each, and release notes that match the changelog
+   section. Extract the Windows one and play a battle in it. To check a download on Windows, run
    `certutil -hashfile <archive> SHA256` and compare the hash it prints with
    the one in the archive's `.sha256` file.
 
@@ -165,8 +166,8 @@ git switch -c chore/release-0.5.0 origin/development
    ```bat
    git switch development
    git pull
-   git branch -d chore/release-0.5.0
-   git push origin --delete chore/release-0.5.0
+   git branch -d chore/release-0.6.0
+   git push origin --delete chore/release-0.6.0
    git fetch origin main:main
    ```
 
@@ -211,8 +212,8 @@ manifest) published nothing, so it can be deleted and cut again at the right
 commit:
 
 ```bat
-git push origin --delete refs/tags/v0.5.0
-git tag -d v0.5.0
+git push origin --delete refs/tags/v0.6.0
+git tag -d v0.6.0
 ```
 
 ---
@@ -223,27 +224,34 @@ Built by [`.github/workflows/release.yml`](../.github/workflows/release.yml) on
 every `v*.*.*` tag:
 
 ```text
-jojo-rpg-v0.5.0-x86_64-pc-windows-msvc.zip
-├── bin/rpg_bridge.dll        # release build, LTO enabled
-├── data/*.json               # the exact content the build was tested against
-├── rpg.gdextension           # descriptor, so the library is usable immediately
+jojo-rpg-v0.6.0-windows-x86_64.zip
+├── jojo-rpg.exe              # Godot with the project's settings
+├── jojo-rpg.pck              # scenes, scripts and the content of data/
+├── rpg_bridge.dll            # release build, LTO enabled
+├── GODOT-LICENSE.txt, GODOT-COPYRIGHT.txt, GODOT-RUST.txt
+├── BarlowSemiCondensed-OFL.txt, DelaGothicOne-OFL.txt
 ├── LICENSE
 ├── README.md
 └── CHANGELOG.md
 ```
 
-Plus `librpg_bridge.so` (Linux, `x86_64-unknown-linux-gnu`) and
-`librpg_bridge.dylib` (macOS, `aarch64-apple-darwin`) archives, each with a
-SHA-256 checksum file beside it. There is no Intel macOS build. The macOS
-library is not signed with a Developer ID or notarised, so macOS may refuse a
-copy downloaded through a browser until its quarantine flag is cleared with
-`xattr -dr com.apple.quarantine bin`; the release notes say so.
+The Linux archive (`linux-x86_64.tar.gz`) holds `jojo-rpg.x86_64` and
+`librpg_bridge.so` instead. Both are exported from
+[`export_presets.cfg`](../src/game/export_presets.cfg), and nothing is published
+until every encounter has played to an outcome in both. The three files sit side
+by side: the game does not start without the other two. The builds are not
+signed, so Windows SmartScreen may warn before the first start.
 
-An archive is a library and its content, not a game. Its `bin/` and `data/` go
-into `src/game/` of a checkout of the same tag, and its descriptor is the same
-file as `src/game/rpg.gdextension`. Shipping something a non-developer can
-double-click needs a headless Godot export, and that is M4 work scheduled for
-`1.0.0`.
+The Windows library links the C runtime statically (`crt-static`). The default
+needs `VCRUNTIME140.dll`, which a clean Windows does not have, and the workflow
+fails if that import comes back.
+
+The macOS archive (`aarch64-apple-darwin`) is still a library and its content.
+Its `bin/` and `data/` go into `src/game/` of a checkout of the same tag. There
+is no Intel macOS build. The library is not signed with a Developer ID or
+notarised, so macOS may refuse a copy downloaded through a browser until its
+quarantine flag is cleared with `xattr -dr com.apple.quarantine bin`; the release
+notes say so. Each archive has a SHA-256 checksum file beside it.
 
 The release job re-runs `cargo test -p rpg-core --release` before packaging.
 Release-profile builds enable LTO, which changes optimisation; testing only debug

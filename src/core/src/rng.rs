@@ -1,13 +1,5 @@
-//! Deterministic pseudo-random number generation.
-//!
-//! SplitMix64. Chosen because it is a handful of integer operations with no
-//! platform-dependent behavior, has a well understood period of 2^64, and its
-//! entire state is a single `u64` that serializes trivially as part of
-//! [`crate::state::BattleState`].
-//!
-//! Deliberately absent: any float API. Float rounding differs across
-//! architectures and optimization levels, which would silently break replay
-//! determinism.
+//! Deterministic random numbers: SplitMix64, integers only, with a single `u64` of state.
+//! No float API on purpose: rounding differs between platforms and would break replays.
 
 use serde::{Deserialize, Serialize};
 
@@ -21,12 +13,6 @@ impl Rng {
         Self { state: seed }
     }
 
-    /// Current internal state. Exposed so a battle can be snapshotted and
-    /// resumed bit-for-bit.
-    pub fn state(&self) -> u64 {
-        self.state
-    }
-
     pub fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.state;
@@ -35,8 +21,7 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    /// Uniform value in `0..n`. Returns 0 when `n == 0` rather than panicking,
-    /// because an empty target list is a legal game state, not a bug.
+    /// Uniform value in `0..n`. Returns 0 when `n == 0`, because an empty target list is legal.
     pub fn below(&mut self, n: u32) -> u32 {
         if n == 0 {
             return 0;
@@ -106,11 +91,8 @@ mod tests {
         assert!(rng.chance(250));
     }
 
-    /// Known answers of the reference SplitMix64 (Vigna's `splitmix64.c`),
-    /// computed outside this crate. `same_seed_same_sequence` compares two
-    /// generators of the same build, so it cannot notice that the generator
-    /// itself changed; every recorded seed would then replay a different
-    /// battle. These values can.
+    /// Known answers of Vigna's `splitmix64.c`, computed outside this crate.
+    /// They notice a changed generator, which would turn every recorded seed into another battle.
     #[test]
     fn the_generator_is_reference_splitmix64() {
         let mut rng = Rng::new(0);
@@ -126,9 +108,7 @@ mod tests {
         assert_eq!(rng.next_u64(), 0x2D16_0E7E_5C3F_42CA);
     }
 
-    /// `range_is_inclusive_and_bounded` only checks that values stay inside
-    /// the range, which a span one short also satisfies. A twin generator
-    /// pins the draw itself: one `below(span)` with span `high - low + 1`.
+    /// Pins one `below(span)` with span `high - low + 1`: a span one short also stays in bounds.
     #[test]
     fn a_range_is_one_draw_over_its_whole_inclusive_span() {
         let mut ranged = Rng::new(7);
@@ -144,8 +124,7 @@ mod tests {
         assert!(seen_low && seen_high, "both ends must be reachable");
     }
 
-    /// `chance(p)` succeeds on exactly `p` of the hundred outcomes of
-    /// `below(100)`, so every percentage in the content means what it says.
+    /// `chance(p)` succeeds on exactly `p` of the hundred outcomes of `below(100)`.
     #[test]
     fn chance_succeeds_on_exactly_percent_of_a_hundred_outcomes() {
         let mut rolled = Rng::new(99);

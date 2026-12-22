@@ -1,9 +1,5 @@
-//! The load-bearing guarantee of this project: identical seed plus identical
-//! decisions produce an identical event log.
-//!
-//! This test runs against the real shipped content in `data/`, not fixtures, so
-//! it also fails if that content stops loading or stops producing a decisive
-//! fight. That double duty is deliberate: a content typo should break CI here.
+//! The same seed and the same decisions must produce the same event log.
+//! Runs on the shipped content, so it also fails if that stops loading or stops deciding a fight.
 
 use rpg_core::{Battle, BattleOutcome, Database, Id};
 
@@ -23,8 +19,7 @@ fn run(seed: u64) -> (BattleOutcome, Vec<String>) {
 
     let mut battle = Battle::new(db, &party, &foes, seed).expect("battle must build");
     let outcome = battle.run_to_completion(500);
-    // Debug formatting is enough of a fingerprint here and avoids asserting on a
-    // serialization format that is still allowed to change.
+    // Debug output is enough of a fingerprint and does not pin a serialization format.
     let log = battle
         .take_events()
         .iter()

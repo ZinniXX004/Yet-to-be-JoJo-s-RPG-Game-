@@ -6,9 +6,9 @@ unless a path is pointed at them by hand: the game reads `data/`, and the
 blocking `balance` CI job runs with no arguments, which can only read the content
 compiled into the binary by `include_str!`. These files exist to answer
 measurement questions that would otherwise need one throwaway commit per data
-point; the combatants are deliberately absurd (`atk` up to 225, roughly half
-again as hard-hitting as the final boss) and the bands are `0..100` so a probe
-can never report a violation. Numbers measured here are only meaningful once they
+point; the combatants are deliberately absurd (`atk` up to 225, where the
+hardest-hitting shipped foe, Diavolo, has 190) and the bands are `0..100` so a
+probe can never report a violation. Numbers measured here are only meaningful once they
 are re-measured on shipped content; the curve they produced is written up in
 [`docs/BALANCE-CURVE.md`](../../docs/BALANCE-CURVE.md).
 
@@ -82,26 +82,30 @@ python src/data-pipeline/validate_data.py \
 
 Every combatant id that appears in **both** this directory and
 `data/combatants.json` must be identical, field for field, resistance tables
-included. Today that is all eight shipped combatants. Edit a shipped stat without
+included. Today that is eight of the twelve shipped combatants. The other four,
+`npc.blade_dancer`, `npc.hex_weaver`, `npc.requiem_bell` and `npc.diavolo`, have
+no copy here, so nothing compares them. Edit a mirrored stat in `data/` without
 updating the copy here and CI goes red, naming the combatant and the field.
 
-On an unmodified checkout the run ends like this. Ten warnings and a trailing
-note are the expected state, not a problem to fix:
+On an unmodified checkout the run ends like this. Sixteen warnings and a
+trailing note are the expected state, not a problem to fix:
 
 ```text
-checked 13 skills, 7 stands, 14 combatants, 7 matchups, 8 mirrored: 0 error(s), 10 warning(s)
+checked 18 skills, 11 stands, 14 combatants, 7 matchups, 8 mirrored: 0 error(s), 16 warning(s)
 note: paths were overridden, so this run does not describe the shipped content
 ```
 
 The `8 mirrored` is the part to read. A comparison that silently matched nothing
 would also report zero errors, so the count is the difference between green and
-lucky. It should equal the number of combatants in `data/combatants.json`; if it
-is lower, an entry here has been deleted or renamed rather than updated.
+lucky. It should stay at eight; if it is lower, an entry here has been deleted or
+renamed rather than updated.
 
-Of the ten warnings, **seven** are the `0..100` bands declaring no intent, which
-is deliberate here: one per matchup. The other **three** are combatants this
-directory carries that no probe encounter uses: `pc.josuke`, `npc.dio` and
-`npc.thug`.
+Of the sixteen warnings, **seven** are the `0..100` bands declaring no intent,
+which is deliberate here: one per matchup. **Three** are combatants this directory
+carries that no probe encounter uses: `pc.josuke`, `npc.dio` and `npc.thug`.
+**Five** are skills nobody here can use, because they belong to the four shipped
+combatants without a copy. The last one, about `skill.tempo_halt`, also appears
+when the validator checks `data/` alone.
 
 ### What the check still cannot protect, and why that is tolerable
 
@@ -129,9 +133,9 @@ already inside it:
 | `npc.dio` | nothing | **no** |
 | `npc.thug` | nothing | **no** |
 
-**Five of eight.** The three unprotected ones are exactly the three warnings the
-run prints, which is a useful property: the warning list *is* the list of entries
-that could be deleted without anything complaining.
+**Five of eight.** The three unprotected ones are exactly the three "appears in no
+encounter" warnings the run prints, which is a useful property: those warnings
+*are* the list of entries that could be deleted without anything complaining.
 
 That is tolerable, because an entry no encounter references cannot influence a
 sweep, but it is tolerable for that reason and not because the reference check
@@ -166,8 +170,8 @@ The second is subtler and worth keeping in mind whenever a check is added here:
 
 - **`resist` is `#[serde(default)]`.** A roster file written before issue #10
   loads without error, without warning, with every resistance table empty. Six
-  Iron Brawler clones were taking full physical damage from Jotaro where the
-  shipped Brawler takes 25% less, and ordinary psychic damage from Kakyoin where
+  clones of Goran Pike were taking full physical damage from Jotaro where the
+  shipped one takes 25% less, and ordinary psychic damage from Kakyoin where
   the shipped one takes 25% more. An absent table is legal, and the validator
   returns immediately when it sees one (correctly, because most combatants have
   none).
@@ -187,12 +191,24 @@ even by someone willing: `validate_data.py` looks for `skills.json`,
 none of those names. A bare directory argument died on four missing files before
 checking anything. The per-file overrides above exist because of that.
 
-### The control is `probe.curve_a135`, and it is not optional
+### The control row, and why it is not optional
 
 One row of the sweep must be an exact reconstruction of a shipped encounter.
-Today that is `probe.curve_a135`, because the shipped Iron Brawler has `atk`
-135 and `matchup.assassin_ambush` is the encounter it appears in. **If Change G
-is ever superseded, the control moves with it and this line must be updated.**
+`probe.curve_a135` was built to be that row, a copy of `matchup.assassin_ambush`.
+
+**Today no row is a control, so the sweep is void.** Checked on 2026-12-22 over
+the same 300 seeds:
+
+| Row | `atk` | `def` | Won | Lost | Turns (median/shortest/longest) |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.assassin_ambush`, shipped Goran Pike | 155 | 15 | 170 | 130 | 19/10/30 |
+| `probe.curve_a135`, clone `npc.probe_a135` | 135 | 48 | 153 | 147 | 21/13/32 |
+
+The shipped stats moved and the clones did not. Those two fields are the whole
+difference: with `atk` 155 and `def` 15 in a scratch copy of the clone, the row
+matched the shipped encounter in every digit. Before the next sweep, set `def` to
+15 on all six clones and make one row `atk` 155. Until then the descriptions in
+`matchups.probe.json` that call `a135` the control are out of date too.
 
 Run the control against the shipped figures first, before reading any other row:
 
@@ -204,8 +220,8 @@ cargo run -q -p rpg-core --bin balance -- --only matchup.assassin_ambush
 The two reports must agree in **every digit**: win count, all three turn
 figures, every combatant row, and every skill-use count. Bit-identity is
 available here because the seed lists are the same and the engine is
-deterministic, so there is no reason to accept less than it. As of issue #15 the
-agreement is 158 won, 142 lost, turns 21/13/32, down to Kakyoin's six uses of
+deterministic, so there is no reason to accept less than it. In issue #15 the two
+did agree: 158 won, 142 lost, turns 21/13/32, down to Kakyoin's six uses of
 `strike`.
 
 **A control that does not reproduce exactly means the sweep is void, not that
@@ -257,8 +273,8 @@ that encounter in the matchup description and keep the swap to one slot.
 
 One warning from `chariot_duel`, worth carrying into any future one: a
 composition probe answers "what does this character contribute **to this
-party**", and that does not generalise. Polnareff reads 4% here and moved the
-four-person boss fight up 21 points, because a debuff protects everyone while the
-offence it forgoes is one character's. **A two-person fixture understates a
+party**", and that does not generalise. Polnareff read 4% here in issue #15 (9%
+on 2026-12-22) and moved the four-person boss fight up 21 points, because a
+debuff protects everyone while the offence it forgoes is one character's. **A two-person fixture understates a
 support character and a four-person one flatters it.** Size the fixture to the
 party the character is actually for, and say which one you chose and why.

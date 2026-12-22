@@ -1,74 +1,10 @@
-//! Enemy and auto-battle decision making.
+//! Enemy and auto-battle decisions: three readable profiles, no search, one score per action.
+//! A player must be able to predict a foe, so legibility matters more than strength.
 //!
-//! The AI is intentionally shallow: three readable profiles, no search, and one
-//! explicit score per candidate action rather than a decision tree. Two
-//! reasons. First, in a party-scale turn-based game the *legibility* of enemy
-//! behavior matters more than its strength; a player must be able to predict
-//! and counter it. Second, the AI draws from the battle RNG, so it stays
-//! deterministic and replayable, which is worth more than cleverness.
-//!
-//! Because it is deterministic, thousands of AI-vs-AI battles can be run as a
-//! balance harness (roadmap M2).
-//!
-//! Scoring lives in one place on purpose. Every profile below decides *when* to
-//! consider a class of action; only `score_action` decides *which* action
-//! wins. Adding a consideration means changing a score, never adding a branch
-//! per skill id.
-//!
-//! # The unit
-//!
-//! Scores are in **HP**: the amount the effect is expected to take from the
-//! enemy side, or keep on ours, after the defence toll and the resistance
-//! table that [`crate::resolve`] applies to the real hit. A choice between an
-//! attack and a buff is meaningless until both are quoted in one currency,
-//! and HP is the one the battle itself is decided in.
-//!
-//! The mistake this replaced, twice (#9, then #63): quoting some effects in
-//! *power points* -- the `power` field of `data/skills.json` -- and others in
-//! HP. A power value is not damage; `resolve` multiplies it by `atk / 100` and
-//! subtracts `def / 2`. Within one decision the actor's attack is fixed, so a
-//! scorer quoted entirely in power points would rank candidates exactly as
-//! this one does; what breaks a decision is the *mix*, and above all a mix
-//! that charges the defence toll on one side of the comparison and not the
-//! other.
-//!
-//! Each effect therefore lands in HP by the route its mechanic takes:
-//!
-//! - damage and drain: the hit itself, against the chosen target;
-//! - bleed and a guard: already HP, so no conversion at all;
-//! - an attack buff or debuff: a percentage, of the base attack, of the HP a
-//!   hit carries before the toll, since the toll is flat and does not scale;
-//! - anything measured in *actions* -- a tempo lock, a stun, a speed buff or
-//!   debuff -- at `Situation::baseline_hp`, what one of the actor's actions
-//!   is worth against this target right now.
-//!
-//! # The price of SP
-//!
-//! Points on their own are only half of a decision. SP comes back only at
-//! [`crate::state::SP_REGEN_PER_TURN`] a turn, so a battle hands each
-//! combatant its pool plus a slow trickle, and every skill spends from that;
-//! a skill worth 220 points at 45 SP and one worth 195 at 18 are not
-//! comparable until the SP is priced too.
-//!
-//! Treating "affordable" as "free" is not a rounding error. The harness
-//! measured it: Jotaro spent 45 of his 80 SP on a single tempo lock, which is
-//! 71% of his budget for 13% of his turns, and then could no longer pay the 18
-//! SP for the barrage that is his actual output, so three quarters of his
-//! remaining turns were basic attacks. Dio committed 90% of his SP the same
-//! way. Both were following the score exactly.
-//!
-//! So each candidate is charged for the SP it spends, at the surplus the **best
-//! other** affordable paid skill would return per SP. Excluding the candidate
-//! itself matters: a skill is not its own alternative, and pricing it against
-//! its own rate would leave every paid skill worth roughly the same as a free
-//! attack. Surplus rather than raw points, because the free attack is available
-//! whether the SP is spent or not, so only the amount *above* it was bought.
-//!
-//! Two consequences worth stating, since both are design decisions and not
-//! oversights. Free skills are charged nothing, so the basic attack and
-//! `guard_stance` are unaffected. And the rate is derived entirely from the
-//! skills the actor is holding, so there is no new constant to tune --
-//! `data/skills.json` keeps deciding behaviour.
+//! A profile decides when to consider a class of action; only `score_action` decides which one wins.
+//! Every score is in HP, after the defence toll and resistance that [`crate::resolve`] applies.
+//! A score in `power` points cannot be compared with one in HP.
+//! A skill is also charged for its SP, at the rate of the actor's best other affordable skill.
 
 use crate::data::{
     AiProfile, Database, Effect, Element, Id, Resistances, SkillDef, StatusKind, TargetKind,
@@ -78,101 +14,50 @@ use crate::resolve::BASIC_ATTACK_ID;
 use crate::state::BattleState;
 use crate::Command;
 
-/// Chance that an aggressive actor reaches for its strongest skill instead of a
-/// basic attack. Not 100%, so fights do not degenerate into the same opening
-/// every time, and not low enough to feel passive.
+/// Chance to use the strongest skill instead of a basic attack. Below 100, so openings vary.
 const AGGRESSIVE_SKILL_CHANCE: i32 = 65;
 
 /// Below this fraction of max HP, a support actor triages instead of attacking.
 const SUPPORT_HEAL_THRESHOLD_PERCENT: i32 = 55;
 
-/// Chance that an actor commits to finishing off the weakest enemy instead of
-/// spreading its damage across the enemy line.
-///
-/// Deliberately not 100%. Unconditional lowest-HP focus fire *compounds* any
-/// damage advantage: every kill permanently removes output from the losing
-/// side while the winning side keeps all of its own, so a small edge in damage
-/// per turn becomes a near-certain victory. The M2 balance harness measured
-/// this directly. `matchup.assassin_ambush` held a 100% win rate on a
-/// damage-per-turn edge of only about 2.3 to 1, and Kakyoin was downed in 12
-/// of 12 boss battles because every hostile actor converged on him the instant
-/// he became the softest target.
-///
-/// Mixing in random targets keeps finishing blows the common case — a
-/// wounded enemy still dies soon — without letting either side's advantage
-/// snowball, and it stops the squishiest party member from being a guaranteed
-/// casualty rather than a likely one.
+/// Chance to strike the weakest enemy instead of a random one.
+/// At 100 every kill compounds the winning side's lead, and the softest target always falls.
 const FOCUS_FIRE_CHANCE: i32 = 55;
 
-/// Scheduler ticks a typical combatant needs to earn one action.
-///
-/// [`crate::state::TEMPO_THRESHOLD`] divided by the roughly 85 SPD the shipped
-/// roster averages. Used to convert a tempo lock into actions denied. Crude on
-/// purpose: the alternative is reading the actual SPD of every enemy, which
-/// makes the score depend on the battle state rather than on content, and makes
-/// a scoring bug impossible to reproduce from a skill definition alone.
+/// Ticks per action: [`crate::state::TEMPO_THRESHOLD`] over the roster's average SPD of about 85.
+/// A constant, so a tempo lock's score does not depend on each enemy's SPD.
 const TICKS_PER_ACTION: i32 = 12;
 
 /// A score at or below this is not worth an action.
 const WORTHLESS: i32 = 0;
 
-/// Fallback if `data/skills.json` somehow has no basic attack. The validator
-/// catches that first; this only stops a content mistake from making every
-/// score zero.
+/// Used if `data/skills.json` has no basic attack, so a content mistake cannot zero every score.
 const FALLBACK_BASELINE: i32 = 100;
 
-/// What the scorer is allowed to know about the moment.
-///
-/// Everything here is a plain number copied out of the state before scoring, so
-/// scoring cannot mutate the battle and cannot draw from the RNG.
+/// What the scorer may know: numbers copied out of the state, so it cannot mutate it or draw RNG.
 struct Situation {
     /// SP the actor can spend right now.
     sp: i32,
-    /// Actor's current effective attack: what turns a `power` value into the
-    /// HP a hit carries before the defence toll.
+    /// Current effective attack: turns `power` into HP before the defence toll.
     atk: i32,
-    /// Actor's attack before any status: the stat a percentage modifier is a
-    /// percentage *of*. `state.rs` sums every modifier and applies the total
-    /// to this, so one more +35% always adds `base_atk * 35 / 100`, however
-    /// many buffs are already active.
+    /// Attack before statuses. `state.rs` applies percentage modifiers to this, not to `atk`.
     base_atk: i32,
-    /// Living hostiles, which is both the target count of an area attack and
-    /// the number of incoming hits per round.
+    /// Living hostiles: the targets of an area attack, and the incoming hits per round.
     enemies: i32,
-    /// Living allies, the actor included: the target count of an all-ally
-    /// effect, and the number of bodies those incoming hits are spread over.
+    /// Living allies, the actor included: those an all-ally effect reaches, and who shares the hits.
     allies: i32,
-    /// Nominal power of the best single hit this actor can currently pay for.
-    /// The share of it that a percentage of attack moves is what an attack
-    /// buff or debuff is worth (see `attack_share_hp`).
+    /// Nominal power of the best affordable hit. Prices attack buffs and debuffs.
     baseline: i32,
-    /// HP per target of the best hit this actor can currently pay for,
-    /// against `target_def` and `target_resist`, through the same toll,
-    /// resistance and floor as a Damage effect. The price of one action, for
-    /// effects measured in actions (see the module docs).
+    /// HP the best affordable hit deals to this target: the price of one action.
     baseline_hp: i32,
-    /// The resistance table of whichever hostile target has already been
-    /// chosen for this turn (see `choose`) -- empty, which reads as neutral
-    /// for every element, when no hostile target applies (a self-only or
-    /// ally-only decision). Populated before scoring, not after, so
-    /// `effect_points` can weight `Effect::Damage`/`Effect::Drain` by it
-    /// (issue #22) without the scorer ever picking a target itself.
+    /// Resistances of the hostile target `choose` already picked; empty, so neutral, without one.
     target_resist: Resistances,
-    /// The `def` stat of that same hostile target, zero when none applies.
-    /// `effect_points` subtracts this the same way `compute_damage` does
-    /// (issue #33): the flat toll after atk scaling, not a fraction of
-    /// power. Zero is a safe default for a self/ally-only decision, since
-    /// no shipped skill fires a Damage/Drain effect at a non-hostile target.
+    /// Defence of that same target, zero without one.
     target_def: i32,
 }
 
-/// Picks a command for `actor`. Takes `&mut BattleState` because the RNG lives
-/// inside it; the state is otherwise not modified.
-///
-/// The order of RNG draws is load-bearing and unchanged: the hostile target is
-/// drawn before the skill is chosen, even when the chosen skill turns out to
-/// target the actor itself and the drawn target goes unused. Reordering it to
-/// look tidier would shift every recorded battle for no design reason.
+/// Picks a command for `actor`. `st` is mutable only because the RNG lives in it.
+/// Keep the draw order, target before skill even when unused: changing it changes every battle.
 pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
     // Copy what is needed before touching the RNG, to keep borrows short.
     let team = st.combatants[actor].team;
@@ -189,14 +74,12 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
         return Command::Wait;
     }
 
-    // Numeric context that does not depend on which specific hostile gets
-    // picked, so it is safe to compute before the RNG draw that picks one.
+    // None of this depends on the target, so it is safe to compute before the RNG draw.
     let enemy_count = enemies.len() as i32;
     let ally_count = allies.len() as i32;
     let baseline = baseline_power(db, &skills, sp);
 
-    // Ties break on the lower index so the fallback is deterministic rather
-    // than dependent on iteration details.
+    // Ties break on the lower index, to stay deterministic.
     let weakest_enemy = enemies
         .iter()
         .copied()
@@ -223,10 +106,7 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
                     return Command::Skill { skill, target };
                 }
             }
-            // Unchanged position relative to the RNG draws above: the hostile
-            // target is picked here exactly as before. Only what happens
-            // *after* that pick (building `situation` with its resistance
-            // table now known) is new.
+            // The draw order matters: pick the target before building `situation` from it.
             let hostile = pick_hostile_target(st, &enemies, weakest_enemy);
             let situation = Situation {
                 sp,
@@ -247,8 +127,7 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
             Command::Attack { target: hostile }
         }
         AiProfile::Aggressive => {
-            // Same note as the Support branch above: this RNG draw is in the
-            // same place it always was.
+            // The draw order matters: the target comes before the skill roll.
             let hostile = pick_hostile_target(st, &enemies, weakest_enemy);
             if st.rng.chance(AGGRESSIVE_SKILL_CHANCE) {
                 let situation = Situation {
@@ -271,8 +150,7 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
             Command::Attack { target: hostile }
         }
         AiProfile::Trickster => {
-            // Fully random on purpose: this profile is for low-tier enemies
-            // that must not feel optimal.
+            // Fully random on purpose: low-tier enemies must not feel optimal.
             let target = st.rng.pick(&enemies).unwrap_or(weakest_enemy);
             let usable: Vec<Id> = skills
                 .iter()
@@ -292,9 +170,7 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
     }
 }
 
-/// Which index to name in the command. A self-targeted skill ignores the field
-/// entirely in [`crate::resolve`], but naming the actor keeps the event log
-/// honest for anyone reading it.
+/// Target index for the command. A self skill ignores it, but naming the actor keeps the log honest.
 fn resolved_target(db: &Database, skill: &Id, actor: usize, hostile: usize) -> usize {
     match db.skill(skill) {
         Some(def) if !def.target.is_hostile() => actor,
@@ -302,11 +178,8 @@ fn resolved_target(db: &Database, skill: &Id, actor: usize, hostile: usize) -> u
     }
 }
 
-/// Chooses which enemy to strike: usually the weakest, sometimes any of them.
-///
-/// `weakest` is passed in rather than recomputed so the caller's tie-breaking
-/// is the single source of truth, and so this function costs exactly one or two
-/// RNG draws regardless of party size.
+/// Usually the weakest enemy, sometimes a random one. `weakest` comes from the caller's tie-break.
+/// Costs one or two RNG draws, whatever the party size.
 fn pick_hostile_target(st: &mut BattleState, enemies: &[usize], weakest: usize) -> usize {
     if st.rng.chance(FOCUS_FIRE_CHANCE) {
         weakest
@@ -321,8 +194,7 @@ fn is_healing(def: &SkillDef) -> bool {
         .any(|effect| matches!(effect, Effect::Heal { .. }))
 }
 
-/// Total nominal offensive power of a skill, per target. A crude proxy, but it
-/// reads the same data a designer edits, so tuning JSON also tunes the AI.
+/// Total nominal offensive power of a skill, per target. Crude, but tuning the JSON tunes the AI.
 fn total_power(def: &SkillDef) -> i32 {
     def.effects
         .iter()
@@ -333,14 +205,8 @@ fn total_power(def: &SkillDef) -> i32 {
         .sum()
 }
 
-/// Nominal power of the best hit the actor can currently pay for.
-///
-/// Effects like a tempo lock are worth some number of actions; to price them we
-/// need to know what an action is worth. The best hit the actor can currently
-/// pay for is the honest answer: a boss with a 140-power slam values a denied
-/// enemy turn more than a thug with a 100-power punch does. This is that hit's
-/// `power`; [`baseline_hp`] quotes an action in the scorer's unit, and this
-/// value only feeds the attack-share price of an attack buff or debuff.
+/// Nominal power of the best affordable hit. Only prices attack buffs and debuffs.
+/// [`baseline_hp`] prices an action in HP.
 fn baseline_power(db: &Database, skills: &[Id], sp: i32) -> i32 {
     let best = skills
         .iter()
@@ -358,26 +224,15 @@ fn baseline_power(db: &Database, skills: &[Id], sp: i32) -> i32 {
 }
 
 impl Situation {
-    /// Fills in [`Situation::baseline_hp`], which needs every other field.
-    ///
-    /// Pure: it reads the database and numbers already copied out of the
-    /// state, and draws nothing from the RNG, so calling it after the target
-    /// draw in `choose` leaves every recorded battle's draws where they were.
+    /// Fills in [`Situation::baseline_hp`], which needs every other field. Draws nothing from the RNG.
     fn priced(mut self, db: &Database, skills: &[Id]) -> Self {
         self.baseline_hp = baseline_hp(db, skills, &self);
         self
     }
 }
 
-/// HP one Damage or Drain effect of `power` deals to the chosen target.
-///
-/// Mirrors `compute_damage` in resolve.rs (issue #33), not just a resistance
-/// weighting on raw power (issue #22's fix, extended here rather than
-/// replaced): the flat defence toll is subtracted after atk scaling, so a
-/// low-power skill can collapse toward the floor against a high-defence target
-/// in a way power-only pricing never saw. Same floor-at-1 in both places
-/// compute_damage floors, same order of operations. Variance and crit are left
-/// out -- this prices the expected floor of a hit, not a specific roll.
+/// HP one hit of `power` deals to the target.
+/// Must mirror `compute_damage` in resolve.rs, same order and floors, without variance and crit.
 fn hit_hp(power: i32, element: Element, at: &Situation) -> i32 {
     let base = power * at.atk / 100;
     let after_def = (base - at.target_def / 2).max(1);
@@ -394,8 +249,7 @@ fn hit_hp(power: i32, element: Element, at: &Situation) -> i32 {
     }
 }
 
-/// HP one application of a skill's damage deals to the chosen target, or zero
-/// for a skill that deals none.
+/// HP a skill's damage deals to one target, or zero if it deals none.
 fn skill_hit_hp(def: &SkillDef, at: &Situation) -> i32 {
     def.effects
         .iter()
@@ -408,16 +262,8 @@ fn skill_hit_hp(def: &SkillDef, at: &Situation) -> i32 {
         .sum()
 }
 
-/// The price of one action, in HP, for this actor against this target, now.
-///
-/// The same reasoning as [`baseline_power`] -- the best hit the actor can pay
-/// for is what an action is worth to it -- quoted in the scorer's unit. Chosen
-/// by HP rather than by nominal power, so a hit the target resists does not
-/// set the price of an action it would never take.
-///
-/// Still a proxy where an effect denies the *enemy* an action: that action is
-/// valued at the actor's own hit, because the scorer does not read what the
-/// target would have done with it.
+/// HP value of one action: the best affordable hit, chosen by HP so a resisted hit cannot set it.
+/// Also prices a denied enemy action, since the scorer does not read what the enemy would do.
 fn baseline_hp(db: &Database, skills: &[Id], at: &Situation) -> i32 {
     let best = skills
         .iter()
@@ -435,37 +281,14 @@ fn baseline_hp(db: &Database, skills: &[Id], at: &Situation) -> i32 {
         .unwrap_or_else(|| hit_hp(FALLBACK_BASELINE, Element::Physical, at))
 }
 
-/// HP a percentage of attack adds to (or, as a debuff, takes from) one hit.
-///
-/// The defence toll is flat, so it does not scale with attack and drops out of
-/// the difference; what scales is the hit before the toll. And a percentage
-/// modifier is a percentage of the *base* stat (`state.rs` sums modifiers
-/// before applying them), so the delta is `baseline * base_atk / 100` times
-/// the potency, not the current attack: reading the current attack counts an
-/// active buff twice and prices each refresh above the buff it refreshes.
-/// The harness measured that once, in the #63 entry of docs/BALANCE-LOG.md:
-/// the Flame Assassin stopped using `sun_flare` and spent 65% of its turns on
-/// `rage_focus`.
-///
-/// Resistance is not applied, which overstates the delta against a target
-/// that resists the actor's best hit.
+/// HP a percentage of attack adds to one hit, ignoring resistance and the toll, which is flat.
+/// Uses `base_atk`: the current attack would price a refresh above the buff it refreshes.
 fn attack_share_hp(potency: i32, at: &Situation) -> i32 {
     at.baseline * at.base_atk / 100 * potency / 100
 }
 
-/// Whether this skill is a candidate for the action slot at all.
-///
-/// Enemy-facing skills and self-buffs are. Ally-facing skills are not: healing
-/// is decided by the support triage branch above, which runs first and knows
-/// *who* is hurt. `OneAlly` and `AllAllies` are admitted -- `resolved_target`
-/// already sends any non-hostile skill back to the actor itself, so no new
-/// ally-selection rule is needed to reach this point. What is still missing is
-/// the ability to aim a one-ally skill at anyone *other* than the caster: the
-/// scorer has no per-ally HP, so every one-ally skill an actor picks through
-/// this generic path is a self-cast. `Effect::Heal` is priced at `WORTHLESS`
-/// regardless (see `effect_points`), so `skill.restore` reaching this function
-/// changes nothing -- healing is still decided entirely by the support triage
-/// in `choose`.
+/// Whether the scorer may pick this skill. An ally skill picked here always lands on the caster.
+/// Healing is decided by the support branch of `choose`.
 fn is_candidate(def: &SkillDef) -> bool {
     matches!(
         def.target,
@@ -486,12 +309,8 @@ fn affected_count(def: &SkillDef, at: &Situation) -> i32 {
     }
 }
 
-/// Price of one status application, before the chance to land it is applied.
-///
-/// Buffs on the actor are priced over `duration - 1`, not `duration`: the turn
-/// spent applying them is not a turn spent benefiting from them. Debuffs on an
-/// enemy get the full duration, because the actor's turn was spent attacking
-/// that enemy anyway.
+/// Price of one status, before its chance to land.
+/// A self-buff counts `duration - 1` turns, because applying it costs one; a debuff counts all.
 fn status_points(status: StatusKind, potency: i32, duration: u8, at: &Situation) -> i32 {
     let duration = duration as i32;
     let own_turns = (duration - 1).max(0);
@@ -500,28 +319,14 @@ fn status_points(status: StatusKind, potency: i32, duration: u8, at: &Situation)
         StatusKind::AtkUp => attack_share_hp(potency, at) * own_turns,
         // More speed is more actions, each one worth a whole hit.
         StatusKind::SpdUp => at.baseline_hp * potency / 100 * own_turns,
-        // Damage prevented, in HP: the model subtracts def/2 from every incoming
-        // hit, and every living enemy is one hit per round -- but a guard only
-        // stops the hits aimed at its holder, and the enemy's attention is
-        // spread over every living member of the holder's side. Pricing it as
-        // though all of them landed on the holder had Josuke bracing on 47% of
-        // his turns against Dio and 59% against Diavolo at 0.4.0, and losing
-        // those fights by it (issue #60). Uniform over `allies` is crude
-        // on purpose: focus fire on the weakest is the enemy's rule, and a
-        // price read from content alone cannot know who that is.
-        //
-        // Already HP, so no conversion (#63). `potency / 2` reads the potency
-        // as flat defence points, while `state.rs` applies it as a percentage
-        // of the holder's defence; that is a separate defect, left for its own
-        // measurement.
+        // A guard only stops hits aimed at its holder, so enemy hits are spread evenly over `allies`.
+        // Known gap: `potency / 2` reads potency as flat defence, but `state.rs` applies a percentage.
         StatusKind::DefUp => potency / 2 * at.enemies.max(1) * own_turns / at.allies.max(1),
-        // Output taken away from the target, valued at our own exchange rate:
-        // the mirror of AtkUp, on the target's turns.
+        // The mirror of AtkUp, on the target's turns.
         StatusKind::AtkDown => attack_share_hp(potency, at) * duration,
         // Actions taken away from the target, each valued at one of ours.
         StatusKind::SpdDown => at.baseline_hp * potency / 100 * duration,
-        // Each of our hits on a softer target clears `def * potency / 100`
-        // less toll, and the toll is half of defence.
+        // The target loses `def * potency / 100`, and the toll on each hit is half of defence.
         StatusKind::DefDown => at.target_def * potency / 200 * duration,
         // Bleed is HP, dealt over turns rather than at once.
         StatusKind::Bleed => potency * duration,
@@ -550,17 +355,8 @@ fn effect_points(effect: &Effect, at: &Situation, targets: i32) -> i32 {
     }
 }
 
-/// What this skill is worth to the actor right now, **gross of its SP cost**, or
-/// `None` if it is not a candidate at all.
-///
-/// Splitting "is it a candidate" from "how good is it" is the point of the
-/// signature: an unaffordable skill and a worthless one are different facts,
-/// and conflating them is what made three skills unreachable without anyone
-/// deciding they should be.
-///
-/// Gross rather than net, because the price of SP depends on what *else* the
-/// actor could buy with it, which a function looking at one skill cannot know.
-/// [`best_action`] applies it.
+/// Worth of a skill now, before its SP cost; `None` if unaffordable, worthless or not a candidate.
+/// [`best_action`] charges the SP, because its price depends on the actor's other skills.
 fn score_action(def: &SkillDef, at: &Situation) -> Option<i32> {
     if def.sp_cost > at.sp || !is_candidate(def) {
         return None;
@@ -578,11 +374,7 @@ fn score_action(def: &SkillDef, at: &Situation) -> Option<i32> {
     }
 }
 
-/// Points the actor gets for spending no SP at all.
-///
-/// The floor under every decision: a free skill is available whether the budget
-/// is spent or not, so only the points *above* this were actually bought with
-/// SP.
+/// Points of the best free skill. Only points above this are bought with SP.
 fn free_points(candidates: &[&SkillDef], at: &Situation) -> i32 {
     candidates
         .iter()
@@ -592,16 +384,8 @@ fn free_points(candidates: &[&SkillDef], at: &Situation) -> i32 {
         .unwrap_or(WORTHLESS)
 }
 
-/// Points per SP the actor could get from the best paid skill that is *not*
-/// `exclude`.
-///
-/// The opportunity cost of one SP. Excluding the candidate being priced is not
-/// a detail: a skill is not its own alternative, and charging each skill its own
-/// rate would value every paid skill at roughly a free attack, which is a
-/// different -- and equally wrong -- model.
-///
-/// Floored at zero so that an actor whose only other paid options are bad does
-/// not receive a discount for holding them.
+/// Points per SP of the best paid skill other than `exclude`, which is not its own alternative.
+/// Floored at zero, so bad alternatives give no discount.
 fn best_other_rate(candidates: &[&SkillDef], at: &Situation, exclude: &str, free: i32) -> i32 {
     candidates
         .iter()
@@ -612,13 +396,8 @@ fn best_other_rate(candidates: &[&SkillDef], at: &Situation, exclude: &str, free
         .max(WORTHLESS)
 }
 
-/// Highest scoring candidate in the actor's skill list, net of what its SP would
-/// have bought elsewhere, or `None` when nothing scores.
-///
-/// Ties resolve to the *last* candidate in declaration order. That is not a
-/// preference, it is preservation: `Iterator::max_by_key` returns the last
-/// maximum, and this reduction replaced one. Changing it would move win rates
-/// for a reason unrelated to any design decision.
+/// Best candidate net of its SP price, or `None` when nothing scores.
+/// Ties go to the last candidate, as in `Iterator::max_by_key`; changing that moves win rates.
 fn best_action(db: &Database, skills: &[Id], at: &Situation) -> Option<Id> {
     let candidates: Vec<&SkillDef> = skills.iter().filter_map(|id| db.skill(id)).collect();
     let free = free_points(&candidates, at);
@@ -693,8 +472,7 @@ mod tests {
         }
     }
 
-    /// A database of skills alone: no combatant references them, so nothing has
-    /// to be invented to keep validation happy.
+    /// A database of skills alone, so there is no reference for validation to reject.
     fn database(skills: Vec<SkillDef>) -> Database {
         Database::new(Vec::new(), skills, Vec::new()).expect("test content should validate")
     }
@@ -703,8 +481,7 @@ mod tests {
         skills.iter().map(|def| def.id.clone()).collect()
     }
 
-    /// Two enemies, one ally, Jotaro's effective attack, an ordinary 100-power
-    /// baseline against a target with no defence: one action is a 120 HP hit.
+    /// Two enemies, one ally, no defence, Jotaro's attack: one action is a 120 HP hit.
     fn healthy(sp: i32) -> Situation {
         Situation {
             sp,
@@ -728,8 +505,7 @@ mod tests {
         )
     }
 
-    /// Jotaro's actual repertoire at full SP, which is the case the harness
-    /// measured going wrong.
+    /// Jotaro's actual repertoire.
     fn jotaro_skills() -> Vec<SkillDef> {
         vec![
             skill(BASIC_ATTACK_ID, TargetKind::OneEnemy, 0, vec![damage(100)]),
@@ -752,11 +528,7 @@ mod tests {
 
     #[test]
     fn a_healing_skill_aimed_at_an_ally_still_scores_worthless() {
-        // OneAlly is a candidate now (see is_candidate), but Effect::Heal is
-        // priced at WORTHLESS regardless of candidacy -- the support triage in
-        // `choose`, not this generic scorer, is what picks a heal. This test
-        // used to be named around candidacy; it is candidacy that changed, not
-        // this assertion.
+        // A heal is a candidate, but priced at WORTHLESS: the support branch of `choose` owns healing.
         let heal = skill(
             "heal",
             TargetKind::OneAlly,
@@ -840,9 +612,7 @@ mod tests {
         assert_eq!(score_action(&drain, &healthy(12)), Some(144));
     }
 
-    /// Issue #63. HP prevented is HP whoever prevents it: the guard's price
-    /// does not depend on the holder's attack, as it did while it was
-    /// converted into power units and compared against damage in HP.
+    /// HP prevented is HP, so a guard's price does not depend on the holder's attack.
     #[test]
     fn hp_denominated_effects_are_not_converted() {
         let braced = guard(60);
@@ -854,9 +624,7 @@ mod tests {
         assert_eq!(score_action(&braced, &weak_attacker), Some(60));
     }
 
-    /// Records a content finding rather than hiding it: at potency 60 over two
-    /// turns, bracing prevents less than attacking deals, so declining it is
-    /// correct. Changing that is a number in `data/skills.json`.
+    /// At potency 60 over two turns, bracing prevents less than an attack deals.
     #[test]
     fn bracing_is_declined_at_the_potency_the_game_ships() {
         let skills = vec![
@@ -871,8 +639,7 @@ mod tests {
         );
     }
 
-    /// And the scorer is not biased against defence either: quadruple the
-    /// potency and the same arithmetic chooses it.
+    /// The scorer is not biased against defence: at four times the potency it chooses the guard.
     #[test]
     fn bracing_wins_once_it_prevents_more_than_an_attack_deals() {
         let skills = vec![
@@ -887,9 +654,7 @@ mod tests {
         );
     }
 
-    /// Issue #60. A guard protects one body, and the enemy's hits are
-    /// spread over every living ally. Fighting alone it is priced as before;
-    /// in a party of four it prevents a quarter as much.
+    /// A guard protects one body, so in a party of four it prevents a quarter as much.
     #[test]
     fn a_guard_is_priced_over_the_hits_aimed_at_its_holder() {
         let braced = guard(60);
@@ -897,14 +662,12 @@ mod tests {
             allies: 4,
             ..healthy(0)
         };
-        // 30 per hit, two enemies, one turn under cover: 60 HP. Divided over
-        // four allies: 15 HP.
+        // 30 per hit, two enemies, one turn: 60 HP alone, 15 HP among four allies.
         assert_eq!(score_action(&braced, &healthy(0)), Some(60));
         assert_eq!(score_action(&braced, &party_of_four), Some(15));
     }
 
-    /// And the decision follows the price: the guard that out-earns a punch
-    /// for a combatant on its own is declined by one of four.
+    /// A guard that beats a punch for a lone combatant loses to it in a party of four.
     #[test]
     fn a_guard_worth_taking_alone_is_declined_in_a_party_of_four() {
         let skills = vec![
@@ -927,9 +690,7 @@ mod tests {
         );
     }
 
-    /// Issue #22: a target's resistance now discounts (or amplifies) how much
-    /// a Damage effect is worth, the same way resolve.rs's compute_damage
-    /// already treats the real hit.
+    /// Resistance changes a hit's price as it changes the real hit in `compute_damage`.
     #[test]
     fn a_resisted_element_is_priced_lower_than_an_unresisted_one() {
         let physical = skill("jab", TargetKind::OneEnemy, 0, vec![damage(100)]);
@@ -944,28 +705,8 @@ mod tests {
         assert_eq!(resisted_score, neutral_score * 75 / 100);
     }
 
-    /// Issue #27: emerald_snare's share of Kakyoin's turns falls as the
-    /// enemy's atk rises, and nothing in the probe explained why. Traced it
-    /// with temporary instrumentation on best_action rather than guessing:
-    /// the score for both skills is exactly constant across every sp level
-    /// and every enemy atk value tested, so the scorer's own preference
-    /// never moves. What moves is which enemy-count state Kakyoin is alive
-    /// to see. An AllEnemies skill's value is multiplied by the live enemy
-    /// count (affected_count, already covered by
-    /// an_area_attack_is_worth_its_power_once_per_target above), so it wins
-    /// outright with two enemies up and loses that edge the moment only one
-    /// remains -- at which point a smaller one_enemy skill that also carries
-    /// a status effect wins instead. As enemy atk rises, Kakyoin's survival
-    /// collapses long before either enemy dies, so a shrinking share of his
-    /// turns ever happen in the one-enemy state. The drift is a composition
-    /// effect, not a defect: pinned here so the arithmetic cannot silently
-    /// change out from under that conclusion.
-    ///
-    /// Since #63 the slow is priced at one 120 HP action rather than at 100
-    /// nominal power, and without a free attack in the list the snare now
-    /// edges the splash even with two enemies up (11 against 10 net). The
-    /// strike below is Kakyoin's own, and it is what the decision is really
-    /// measured against: SP buys only the surplus over a free hit.
+    /// An area skill is worth its power once per living enemy, so it loses its edge with one left.
+    /// That is why emerald_snare's share falls as enemy attack rises: Kakyoin rarely sees one left.
     #[test]
     fn an_all_enemies_skill_loses_its_edge_once_only_one_enemy_remains() {
         let skills = vec![
@@ -1002,8 +743,7 @@ mod tests {
         );
     }
 
-    /// The same finding for the attack buff: 40% over three turns returns 0.8
-    /// of a hit for the price of one.
+    /// 40% over three turns returns 0.8 of a hit for the price of one.
     #[test]
     fn an_attack_buff_worth_less_than_one_hit_is_declined() {
         let rage = skill(
@@ -1038,9 +778,7 @@ mod tests {
             baseline_hp: 168,
             ..healthy(45)
         };
-        // 168 * 6 * 3 / 12 = 252 HP of denied actions (a 140-power hit at atk
-        // 120 is 168 HP), plus 72 damage (60 power at atk 120) on each of
-        // three.
+        // 252 HP of denied actions (168 * 6 * 3 / 12) plus 72 damage on each of three targets.
         assert_eq!(score_action(&halt, &against_three), Some(468));
     }
 
@@ -1052,8 +790,7 @@ mod tests {
             22,
             vec![damage(140), status(StatusKind::Stun, 0, 1, 40)],
         );
-        // 168 damage (140 power at atk 120) plus 40% of one denied 120 HP
-        // action.
+        // 168 damage (140 power at atk 120) plus 40% of one denied 120 HP action.
         assert_eq!(score_action(&slam, &healthy(22)), Some(216));
     }
 
@@ -1065,15 +802,11 @@ mod tests {
             16,
             vec![damage(150), status(StatusKind::Bleed, 25, 3, 60)],
         );
-        // 180 damage (150 power at atk 120), plus 75 HP over three turns, of
-        // which 60% is expected to land: 45. Both terms are HP (#63); until
-        // then the 75 was converted to 62 power points and added to the 180.
+        // 180 damage (150 power at atk 120) plus 60% of 75 HP over three turns: 45.
         assert_eq!(score_action(&flare, &healthy(16)), Some(225));
     }
 
-    /// The exchange rate between SP and points, spelled out on the repertoire
-    /// the harness measured. The barrage buys 114 HP above a free strike for
-    /// 18 SP; the tempo lock buys 144 for 45.
+    /// The barrage buys 114 HP above a free strike for 18 SP; the tempo lock buys 144 for 45.
     #[test]
     fn sp_is_priced_at_the_best_other_use_of_it() {
         let skills = jotaro_skills();
@@ -1085,18 +818,11 @@ mod tests {
         assert_eq!(best_other_rate(&candidates, &at, "halt", 120), 6);
         // Pricing the barrage, the alternative is the lock: (264 - 120) / 45 = 3.
         assert_eq!(best_other_rate(&candidates, &at, "rush", 120), 3);
-        // A skill with no paid alternative is charged nothing -- 264 is the
-        // lock's own score, so nothing left can outbid it.
+        // 264 is the lock's own score, so no alternative beats it and nothing is charged.
         assert_eq!(best_other_rate(&candidates, &at, "rush", 264), 0);
     }
 
-    /// The measured defect, as a unit test. 45 SP on a tempo lock is two and a
-    /// half barrages never thrown, and the harness recorded exactly that: one
-    /// lock per battle, then basic attacks for the rest of it.
-    ///
-    /// The second half of the test is the part that matters -- the lock is not
-    /// disliked, it is *outbid*. Take the barrage away and the same arithmetic
-    /// chooses it.
+    /// The lock is outbid, not disliked: take the barrage away and the same arithmetic picks it.
     #[test]
     fn an_expensive_denial_loses_to_the_barrage_it_would_forgo() {
         let skills = jotaro_skills();
@@ -1119,9 +845,7 @@ mod tests {
         );
     }
 
-    /// Efficiency, not size. A cheap converter outbids a bigger skill whose SP
-    /// would buy more elsewhere, and the bigger skill comes back the moment the
-    /// cheap one is gone.
+    /// A cheap efficient skill outbids a bigger one, which returns once the cheap one is gone.
     #[test]
     fn a_skill_is_declined_when_the_same_sp_buys_more_elsewhere() {
         let cheap = skill("cheap", TargetKind::OneEnemy, 5, vec![damage(150)]);
@@ -1180,8 +904,7 @@ mod tests {
         assert_eq!(baseline_power(&db, &list, 0), 100);
     }
 
-    /// A situation against a real target: defence 40 (a 20 HP toll), no
-    /// resistances, Jotaro's attack. One action is a 100-power hit: 120 - 20.
+    /// Defence 40 is a 20 HP toll, with no resistances: one action is a 100-power hit, 120 - 20.
     fn armoured(sp: i32) -> Situation {
         Situation {
             target_def: 40,
@@ -1190,10 +913,7 @@ mod tests {
         }
     }
 
-    /// Issue #63, the defect in one table: every effect kind against the same
-    /// situation, each priced in HP. A one-turn stun, a one-tick-per-action
-    /// lock, a 100% slow for one turn and a hit all cost the target exactly
-    /// one action's worth; the bleed and the guard are the HP they move.
+    /// An action denied in any way costs exactly one hit; bleed and guard are the HP they move.
     #[test]
     fn every_effect_kind_is_priced_in_hp() {
         let at = Situation {
@@ -1223,18 +943,14 @@ mod tests {
         // HP as HP: no conversion by the actor's attack.
         assert_eq!(one(status(StatusKind::Bleed, 25, 3, 100)), 75);
         assert_eq!(one(status(StatusKind::DefUp, 60, 2, 100)), 30);
-        // A share of the hit before the toll, which a percentage of attack
-        // scales: 25% of 120, not of 100.
+        // A share of the hit before the toll: 25% of 120, not of 100.
         assert_eq!(one(status(StatusKind::AtkDown, 25, 1, 100)), 30);
         assert_eq!(one(status(StatusKind::AtkUp, 25, 2, 100)), 30);
         // Half of the defence the target loses comes off each hit's toll.
         assert_eq!(one(status(StatusKind::DefDown, 50, 1, 100)), 10);
     }
 
-    /// The attack multiplier is not in the price of anything that is already
-    /// HP. Halve the actor's attack and the bleed and guard keep their price,
-    /// while the hit -- and so every action-valued effect, through
-    /// `baseline_hp` -- falls.
+    /// Halving attack lowers the hit and every effect priced in actions, not the bleed or the guard.
     #[test]
     fn only_hit_valued_effects_follow_the_actors_attack() {
         let strong = armoured(0);
@@ -1255,9 +971,7 @@ mod tests {
         assert_eq!(effect_points(&stun, &weak, 1), 40);
     }
 
-    /// The price of an action is the best affordable hit against *this*
-    /// target, after its defence and its resistance -- so a resisted element
-    /// can lose the baseline to a weaker one the target does not resist.
+    /// The baseline counts defence and resistance, so a resisted element can lose to a weaker hit.
     #[test]
     fn the_hp_baseline_is_the_best_affordable_hit_against_the_target() {
         let skills = vec![
@@ -1317,11 +1031,8 @@ mod tests {
         assert_eq!(priced.target_def, 40);
     }
 
-    /// The #63 measurement, pinned: an actor already under a +35% buff has a
-    /// current attack of 162 on a base of 120, and the next +35% must still
-    /// be priced at 35% of the base. Priced off the current attack it came to
-    /// 56 per turn instead of 42, so every refresh outbid the buff it
-    /// refreshed.
+    /// At +35% the current attack is 162, but the next +35% is still priced on the base of 120.
+    /// Otherwise every refresh outbids the buff it refreshes.
     #[test]
     fn an_attack_buff_is_priced_on_the_base_attack_not_the_buffed_one() {
         let rage = status(StatusKind::AtkUp, 35, 2, 100);
@@ -1340,10 +1051,8 @@ mod tests {
         assert_eq!(effect_points(&damage(100), &buffed, 1), 162);
     }
 
-    /// Durations above one, so a price that divides by the duration instead
-    /// of multiplying is told apart. `spd_up` and `def_down` are in no
-    /// shipped skill yet, which is exactly why their prices need pinning
-    /// before content reaches them.
+    /// Durations above one tell multiplying from dividing.
+    /// `spd_up` and `def_down` are in no shipped skill yet, so only this pins their prices.
     #[test]
     fn statuses_are_priced_over_their_whole_duration() {
         let at = armoured(0);
@@ -1357,8 +1066,7 @@ mod tests {
         assert_eq!(one(status(StatusKind::DefDown, 50, 3, 100)), 30);
     }
 
-    /// An actor whose own list holds no affordable hit is still priced by
-    /// the database's basic attack, not by zero.
+    /// An actor with no affordable hit is priced by the database's basic attack, not by zero.
     #[test]
     fn the_power_baseline_reads_the_basic_attack_even_when_the_actor_lacks_it() {
         let skills = vec![
@@ -1370,8 +1078,7 @@ mod tests {
         assert_eq!(baseline_power(&db, &own, 0), 100);
     }
 
-    /// The HP baseline falls back to the content's basic attack before the
-    /// built-in 100-power hit, and only skips it when it deals no damage.
+    /// The content's basic attack comes before the built-in 100-power hit, unless it deals no damage.
     #[test]
     fn the_hp_baseline_prefers_the_contents_basic_attack_to_the_built_in_one() {
         let own = vec!["costly".to_string()];
@@ -1393,8 +1100,7 @@ mod tests {
         assert_eq!(baseline_hp(&db, &own, &armoured(0)), 100);
     }
 
-    /// A party of a Support medic (index 0), two allies (1, 2) and one foe
-    /// (3), with a free heal and the basic attack, on seed 11.
+    /// A Support medic (0), two allies (1, 2) and one foe (3), with a free heal and the basic attack.
     fn infirmary() -> (Database, BattleState) {
         use crate::data::{CombatantDef, Stats, Team};
         let member = |id: &str, team: Team, ai: AiProfile| CombatantDef {
@@ -1450,8 +1156,7 @@ mod tests {
         }
     }
 
-    /// The medic heals an ally below 55% of its HP and leaves one at 55% or
-    /// above to fight on.
+    /// The medic heals below 55% of HP and fights on at 55% or above.
     #[test]
     fn support_heals_below_the_threshold_and_not_at_it() {
         let (db, mut st) = infirmary();
@@ -1467,8 +1172,7 @@ mod tests {
         assert_eq!(heals(&choose(&db, &mut st, 0)), Some(1));
     }
 
-    /// Of two wounded allies the medic heals the lower share of HP, not the
-    /// lower number: 60 of 200 is worse off than 50 of 100.
+    /// The lowest share of HP, not the lowest number: 60 of 200 is worse off than 50 of 100.
     #[test]
     fn support_heals_the_lowest_share_of_hp_first() {
         let (db, mut st) = infirmary();
@@ -1478,8 +1182,7 @@ mod tests {
         assert_eq!(heals(&choose(&db, &mut st, 0)), Some(2));
     }
 
-    /// A Trickster picks at random, but only among hostile skills it can pay
-    /// for: never a self-buff and never a skill beyond its SP.
+    /// Random, but only among hostile skills it can pay for: never a self-buff.
     #[test]
     fn a_trickster_only_picks_affordable_hostile_skills() {
         use crate::data::{CombatantDef, Stats, Team};
