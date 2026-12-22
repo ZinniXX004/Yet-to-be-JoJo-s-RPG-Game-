@@ -79,7 +79,7 @@
   },
   {
     "id": "npc.blade_dancer",
-    "name": "Blade Dancer",
+    "name": "Livia Sorrel",
     "team": "foe",
     "stats": {
       "hp": 620,
@@ -89,7 +89,7 @@
       "spd": 110,
       "will": 50
     },
-    "stand": null,
+    "stand": "stand.paper_waltz",
     "skills": [
       "skill.strike",
       "skill.flurry_cut"
@@ -121,7 +121,7 @@
   },
   {
     "id": "npc.flame_assassin",
-    "name": "Flame Assassin",
+    "name": "Renzo Brand",
     "team": "foe",
     "stats": {
       "hp": 640,
@@ -131,7 +131,7 @@
       "spd": 80,
       "will": 64
     },
-    "stand": "stand.magicians_red",
+    "stand": "stand.slow_ember",
     "skills": [
       "skill.strike"
     ],
@@ -142,7 +142,7 @@
   },
   {
     "id": "npc.hex_weaver",
-    "name": "Hex Weaver",
+    "name": "Odile Marrow",
     "team": "foe",
     "stats": {
       "hp": 690,
@@ -152,7 +152,7 @@
       "spd": 78,
       "will": 85
     },
-    "stand": null,
+    "stand": "stand.quiet_thread",
     "skills": [
       "skill.strike",
       "skill.wither_hex"
@@ -161,7 +161,7 @@
   },
   {
     "id": "npc.iron_brawler",
-    "name": "Iron Brawler",
+    "name": "Goran Pike",
     "team": "foe",
     "stats": {
       "hp": 620,
@@ -184,7 +184,7 @@
   },
   {
     "id": "npc.requiem_bell",
-    "name": "Requiem Bell",
+    "name": "Ansel Crow",
     "team": "foe",
     "stats": {
       "hp": 560,
@@ -194,7 +194,7 @@
       "spd": 40,
       "will": 70
     },
-    "stand": null,
+    "stand": "stand.last_toll",
     "skills": [
       "skill.strike",
       "skill.grave_toll"
@@ -203,7 +203,7 @@
   },
   {
     "id": "npc.thug",
-    "name": "Street Thug",
+    "name": "Dobbs",
     "team": "foe",
     "stats": {
       "hp": 300,
@@ -213,7 +213,7 @@
       "spd": 55,
       "will": 30
     },
-    "stand": null,
+    "stand": "stand.loose_change",
     "skills": [
       "skill.strike"
     ],

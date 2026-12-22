@@ -11,6 +11,10 @@
 > is a sensitivity figure and three tests of the ratio axis, both folded in
 > below. The working is in docs/BALANCE-M3-ENEMIES.md.
 >
+> Foes keep the names they had when this was measured. The Flame Assassin is
+> now Renzo Brand, the Iron Brawler is Goran Pike and the Hex Weaver is Odile
+> Marrow; their ids and stats did not change with the names.
+>
 > **Not re-swept since five rules changes.** After `60667aa0`, `ai.rs`
 > changed under #29 (allies as candidates), #22 (resistance in the score),
 > #33 (defence in the score), #60 (the guard's divisor) and #63 (every effect

@@ -166,8 +166,8 @@ The second is subtler and worth keeping in mind whenever a check is added here:
 
 - **`resist` is `#[serde(default)]`.** A roster file written before issue #10
   loads without error, without warning, with every resistance table empty. Six
-  Iron Brawler clones were taking full physical damage from Jotaro where the
-  shipped Brawler takes 25% less, and ordinary psychic damage from Kakyoin where
+  clones of Goran Pike were taking full physical damage from Jotaro where the
+  shipped one takes 25% less, and ordinary psychic damage from Kakyoin where
   the shipped one takes 25% more. An absent table is legal, and the validator
   returns immediately when it sees one (correctly, because most combatants have
   none).
@@ -190,7 +190,7 @@ checking anything. The per-file overrides above exist because of that.
 ### The control is `probe.curve_a135`, and it is not optional
 
 One row of the sweep must be an exact reconstruction of a shipped encounter.
-Today that is `probe.curve_a135`, because the shipped Iron Brawler has `atk`
+Today that is `probe.curve_a135`, because the shipped Goran Pike has `atk`
 135 and `matchup.assassin_ambush` is the encounter it appears in. **If Change G
 is ever superseded, the control moves with it and this line must be updated.**
 

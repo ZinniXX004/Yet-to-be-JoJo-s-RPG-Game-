@@ -2,7 +2,7 @@
   "matchups": [
     {
       "id": "matchup.thug_solo",
-      "name": "Jotaro vs a street thug",
+      "name": "Jotaro vs Dobbs",
       "battles": 300,
       "wins": 300,
       "losses": 0,
@@ -44,7 +44,7 @@
         },
         {
           "id": "npc.thug",
-          "name": "Street Thug",
+          "name": "Dobbs",
           "team": "foe",
           "battles": 300,
           "survived": 0,

@@ -28,9 +28,9 @@
     "skills": ["skill.riposte"]
   },
   {
-    "id": "stand.magicians_red",
-    "name": "Magician's Red",
-    "description": "Ranged flame control with lingering burn.",
+    "id": "stand.slow_ember",
+    "name": "Slow Ember",
+    "description": "A hooded furnace whose embers cling to whatever they touch and go on burning.",
     "bonus": { "atk": 20, "def": 8, "spd": 14, "will": 16 },
     "skills": ["skill.sun_flare", "skill.rage_focus"]
   },
@@ -40,6 +40,34 @@
     "description": "Slow, heavy, and it takes back what it spills.",
     "bonus": { "hp": 80, "atk": 22, "def": 18, "spd": 10, "will": 12 },
     "skills": ["skill.concussive_slam"]
+  },
+  {
+    "id": "stand.paper_waltz",
+    "name": "Paper Waltz",
+    "description": "Folded paper sheets that circle their user in waltz time, each with an edge like a razor.",
+    "bonus": {},
+    "skills": []
+  },
+  {
+    "id": "stand.quiet_thread",
+    "name": "Quiet Thread",
+    "description": "A pale thread that knots itself around an arm without a sound and drains the strength from it.",
+    "bonus": {},
+    "skills": []
+  },
+  {
+    "id": "stand.last_toll",
+    "name": "Last Toll",
+    "description": "A cracked bell taller than its user, slow to swing and felt in the bones when it rings.",
+    "bonus": {},
+    "skills": []
+  },
+  {
+    "id": "stand.loose_change",
+    "name": "Loose Change",
+    "description": "A handful of worn coins that rattle and hop around their user and do nothing else.",
+    "bonus": {},
+    "skills": []
   },
   {
     "id": "stand.the_world",

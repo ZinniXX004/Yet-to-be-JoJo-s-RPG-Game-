@@ -28,7 +28,7 @@
   {
     "id": "probe.curve_a105",
     "name": "Curve probe: enemy atk 105",
-    "description": "The old control, kept at the same atk so the retracted table and the new one share an x-axis. It is no longer the control: Change G shipped the Iron Brawler at atk 135, so this row now describes a weaker enemy than the one in the game.",
+    "description": "The old control, kept at the same atk so the retracted table and the new one share an x-axis. It is no longer the control: Change G shipped Goran Pike at atk 135, so this row now describes a weaker enemy than the one in the game.",
     "party": ["pc.jotaro", "pc.kakyoin"],
     "foes": ["npc.flame_assassin", "npc.probe_a105"],
     "seeds": [
@@ -53,7 +53,7 @@
   },
   {
     "id": "probe.curve_a135",
-    "name": "Curve probe: enemy atk 135 (shipped Iron Brawler) - CONTROL",
+    "name": "Curve probe: enemy atk 135 (shipped Goran Pike) - CONTROL",
     "description": "Control row. This is matchup.assassin_ambush with the foe renamed, so it must report exactly what the shipped encounter reports over the same 300 seeds: 158 won, 142 lost, 53%. Any other result means the probe roster has drifted from data/combatants.json again, and the remaining five rows are unreadable. The control used to be a105; Change G moved the shipped stat to 135 and the control moved with it.",
     "party": ["pc.jotaro", "pc.kakyoin"],
     "foes": ["npc.flame_assassin", "npc.probe_a135"],
