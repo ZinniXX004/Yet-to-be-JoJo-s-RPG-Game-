@@ -12,14 +12,16 @@ const DATA_DIR := "res://data"
 # Coordinates are for the project's fixed 1280 x 720 canvas. Every gutter leans
 # by the same slope, as docs/DESIGN.md asks.
 const LIST_PANEL := [Vector2(16, 96), Vector2(716, 96), Vector2(626, 704), Vector2(16, 704)]
-const PARTY_PANEL := [Vector2(732, 96), Vector2(1000, 96), Vector2(922, 624), Vector2(654, 624)]
-const FOE_PANEL := [Vector2(1016, 96), Vector2(1264, 96), Vector2(1264, 624), Vector2(938, 624)]
+const PARTY_PANEL := [Vector2(732, 96), Vector2(1000, 96), Vector2(940, 500), Vector2(672, 500)]
+const FOE_PANEL := [Vector2(1016, 96), Vector2(1264, 96), Vector2(1264, 500), Vector2(956, 500)]
+const DESCRIPTION_PANEL := [Vector2(670, 516), Vector2(1264, 516), Vector2(1264, 624), Vector2(654, 624)]
 const HINT_PANEL := [Vector2(652, 640), Vector2(1264, 640), Vector2(1264, 704), Vector2(642, 704)]
 
 var _menu: Control
 var _list: VBoxContainer
 var _party_label: Label
 var _foe_label: Label
+var _description_label: Label
 var _battle: Control = null
 
 var _matchups: Array = []
@@ -57,7 +59,7 @@ func _load_array(file_name: String) -> Variant:
 		return parsed
 	var message := "%s is missing or is not a JSON array. Run tools/sync_data.ps1 or tools/sync_data.sh from the repository root." % path
 	push_error(message)
-	var label := _make_label(18)
+	var label := _make_label(Palette.TEXT, 17)
 	label.text = message
 	_list.add_child(label)
 	return null
@@ -70,15 +72,19 @@ func _add_row(index: int) -> void:
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.custom_minimum_size = Vector2(0, 68)
-	row.add_theme_font_size_override("font_size", 18)
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
 		row.add_theme_stylebox_override(state, _flat(Palette.PAPER))
 	# Godot draws the focus box over the button, under its text.
 	row.add_theme_stylebox_override("focus", _flat(Palette.INK))
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+	Palette.style(row, Palette.STRONG, 21)
+	for state in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 		row.add_theme_color_override(state, Palette.INK)
 	row.add_theme_color_override("font_focus_color", Palette.PAPER)
-	row.focus_entered.connect(_select.bind(index))
+	row.focus_entered.connect(func():
+		row.add_theme_font_override("font", Palette.NUMBERS)
+		_select(index)
+	)
+	row.focus_exited.connect(func(): row.add_theme_font_override("font", Palette.STRONG))
 	row.mouse_entered.connect(row.grab_focus)
 	row.pressed.connect(func(): _start_battle(String(matchup.get("id", ""))))
 	_list.add_child(row)
@@ -88,6 +94,7 @@ func _select(index: int) -> void:
 	_selected = index
 	_party_label.text = _roster(_matchups[index].get("party", []))
 	_foe_label.text = _roster(_matchups[index].get("foes", []))
+	_description_label.text = String(_matchups[index].get("description", ""))
 	_menu.queue_redraw()
 
 
@@ -132,7 +139,7 @@ func _build_menu() -> void:
 	_menu.hide()
 	add_child(_menu)
 
-	var heading := _place_label(Rect2(28, 14, 1200, 64), 44)
+	var heading := _place_label(Rect2(28, 18, 1200, 42), Palette.DISPLAY, 40)
 	heading.text = String(ProjectSettings.get_setting("application/config/name"))
 	heading.add_theme_color_override("font_color", Palette.PAPER)
 
@@ -142,11 +149,13 @@ func _build_menu() -> void:
 	_list.add_theme_constant_override("separation", 14)
 	_menu.add_child(_list)
 
-	_place_label(Rect2(748, 112, 220, 32), 19).text = "Your party"
-	_party_label = _place_label(Rect2(748, 148, 220, 300), 30)
-	_place_label(Rect2(1032, 112, 220, 32), 19).text = "Against"
-	_foe_label = _place_label(Rect2(1032, 148, 228, 300), 30)
-	var hint := _place_label(Rect2(668, 640, 580, 64), 19)
+	_place_label(Rect2(748, 112, 220, 24), Palette.STRONG, 18).text = "Your party"
+	_party_label = _place_label(Rect2(748, 138, 220, 300), Palette.DISPLAY, 30)
+	_place_label(Rect2(1032, 112, 220, 24), Palette.STRONG, 18).text = "Against"
+	_foe_label = _place_label(Rect2(1032, 138, 228, 300), Palette.DISPLAY, 30)
+	_description_label = _place_label(Rect2(684, 524, 560, 92), Palette.TEXT, 21)
+	_description_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var hint := _place_label(Rect2(668, 640, 580, 64), Palette.TEXT, 17)
 	hint.text = "Up and Down choose, Enter starts the fight"
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
@@ -155,13 +164,14 @@ func _draw_menu() -> void:
 	_menu.draw_rect(Rect2(Vector2.ZERO, _menu.size), Palette.INK)
 	_draw_panel(LIST_PANEL, Palette.PAPER)
 	_draw_panel(HINT_PANEL, Palette.PAPER)
+	_draw_panel(DESCRIPTION_PANEL, Palette.PAPER)
 	if _selected < _matchups.size():
 		_draw_panel(PARTY_PANEL, _lead_accent("party"))
 		_draw_panel(FOE_PANEL, _lead_accent("foes"))
 
 
 func _draw_panel(points: Array, color: Color) -> void:
-	_menu.draw_colored_polygon(PackedVector2Array(points), color)
+	Palette.fill(_menu, PackedVector2Array(points), color)
 
 
 func _lead_accent(side: String) -> Color:
@@ -169,19 +179,18 @@ func _lead_accent(side: String) -> Color:
 	return Palette.PAPER if ids.is_empty() else Palette.accent(String(ids[0]))
 
 
-func _place_label(rect: Rect2, font_size: int) -> Label:
-	var label := _make_label(font_size)
+func _place_label(rect: Rect2, font: Font, font_size: int) -> Label:
+	var label := _make_label(font, font_size)
 	label.position = rect.position
 	label.size = rect.size
 	_menu.add_child(label)
 	return label
 
 
-func _make_label(font_size: int) -> Label:
+func _make_label(font: Font, font_size: int) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", Palette.INK)
+	Palette.style(label, font, font_size)
 	return label
 
 

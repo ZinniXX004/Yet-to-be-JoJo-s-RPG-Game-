@@ -846,9 +846,9 @@ battle in under 60 seconds, with no Rust toolchain and no Godot editor.
 Until this ships, the rules in `rpg-core` and the numbers in `data/` do not
 change, so the balance report stays the same.
 
-- [ ] `docs/DESIGN.md`: palette, fonts, panel rules, one accent per combatant
+- [x] `docs/DESIGN.md`: palette, fonts, panel rules, one accent per combatant
 - [x] Skill and encounter descriptions written for the player
-- [ ] Battle screen: its own theme, party and foes on opposite sides, usable
+- [x] Battle screen: its own theme, party and foes on opposite sides, usable
       from the keyboard alone
 - [x] Title screen that starts any encounter, and a way back after the result
 - [ ] Original names and Stands for the six regular foes

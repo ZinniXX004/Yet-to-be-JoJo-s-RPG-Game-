@@ -28,7 +28,8 @@ Each fighter owns one accent:
 **Only two panels are in colour at once:** the fighter who acts, and the fighter
 being aimed at. Everyone else is ink on paper. Colour therefore always answers
 "who, and at whom". Paper on an accent needs an ink outline or an ink box; alone it
-fails contrast.
+fails contrast. When an action reaches several fighters, each of them has the
+word "Target" and only the first is in colour.
 
 Colour never carries a meaning alone. The target also has the word "Target", the
 acting fighter also has the larger panel and the first place in the turn order.
@@ -57,7 +58,8 @@ fonts. Nothing below 15 px at 1280 x 720. Sentence case, no wide tracking.
 
 - Damage lands large and tilted on the panel that took it, then leaves.
 - A panel changes to colour when its turn starts, with no fade on the others.
-- A setting turns motion off. Nothing loops while the player is choosing.
+- The system's reduce-motion setting makes damage appear without the landing.
+  Godot reads it on Windows and macOS. Nothing loops while the player is choosing.
 
 ## Input
 
@@ -73,3 +75,9 @@ fonts. Nothing below 15 px at 1280 x 720. Sentence case, no wide tracking.
 
 Figures are original silhouettes. Until they are drawn, a plain stand-in figure
 is used and is not presented as finished art.
+
+A figure is one file, `src/game/art/figures/<name>.svg`, where `<name>` is the
+combatant id after the dot: `jotaro.svg` for `pc.jotaro`. The screen uses it as
+soon as it exists. It is drawn unchanged, both in colour and at rest, at 80% of
+the panel's height or less, standing on the panel's lower edge and cropped by
+its sides. Leave the background transparent.
