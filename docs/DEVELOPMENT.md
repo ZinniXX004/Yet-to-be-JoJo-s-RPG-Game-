@@ -197,11 +197,14 @@ source.
 
 ### 3.1 Choosing the encounter and the seed
 
-The scene plays an encounter declared in `data/matchups.json`,
-`matchup.dio_boss` unless told otherwise, so the screen and the balance harness
-fight the same battles. Arguments after a lone `--` pick another encounter,
-replay a seed, or hand the party to the AI (CMD shown; PowerShell needs `&`
-before the quoted path):
+The game opens on a title screen that lists every encounter in
+`data/matchups.json`, so the screen and the balance harness fight the same
+battles. After a result, "Fight again" replays the encounter with a new seed and
+"Back to the list" (or Esc) returns to the title.
+
+Any argument after a lone `--` skips the title and starts a battle at once,
+`matchup.dio_boss` unless told otherwise. The arguments apply to that first
+battle only (CMD shown; PowerShell needs `&` before the quoted path):
 
 ```bat
 "C:\Tools\Godot\Godot_v4.7.1-stable_win64_console.exe" --path src\game -- --encounter=matchup.diavolo_boss --seed=7
@@ -224,6 +227,8 @@ py -3 tools\godot_smoke.py --godot "C:\Tools\Godot\Godot_v4.7.1-stable_win64_con
 (`python` instead of `py -3` works too, when it is a real Python and not the
 Microsoft Store stub.) It builds `rpg-bridge`, copies it into `src/game/bin`,
 syncs `data/`, imports the project, then autoplays one battle per encounter.
+Last, `src/game/tests/keyboard_run.gd` plays every encounter from the title
+screen to its result and back with simulated keys only.
 It fails on a non-zero exit, a battle that never reaches an outcome, or any
 `ERROR` or `WARNING` on the Godot console, and an event kind
 `battle_view.gd` has no case for is pushed as a warning. This is the `godot`

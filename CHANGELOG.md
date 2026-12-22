@@ -17,6 +17,14 @@ with prebuilt libraries. A section here without a tag is not a release.
 - **`docs/DESIGN.md`: how the game should look.** Ink-on-paper panels, colour
   only on the fighter who acts and the one aimed at, two open-licensed fonts,
   and what stays out of bounds.
+- **`matchup.thug_solo`'s report is locked byte for byte in a test** (#84). An
+  intended change to that fight, its names or the report format updates the
+  recorded report in the same commit.
+- **A title screen that starts any encounter.** The game no longer opens inside
+  the Dio fight. After a result, "Fight again" and "Back to the list" replace a
+  screen with no way out. Arguments after `--` still start a battle directly.
+- **A keyboard-only run in the Godot smoke test.** It plays every encounter from
+  the title screen to its result and back with simulated keys.
 - **Playable Windows and Linux builds in every release.** `release.yml` exports
   the game and plays every encounter in both builds before publishing. They
   replace the library archives of those two platforms.
@@ -29,6 +37,9 @@ with prebuilt libraries. A section here without a tag is not a release.
   schema and the design write-up.
 - **Comments and docs point at the version pins instead of repeating them.** A
   Dependabot bump of godot-rust or typos no longer needs a second pull request.
+- **Skill and encounter descriptions are written for the player.** Each is one
+  sentence of at most 25 words, and `validate_data.py` now requires that. The
+  measurement notes they carried are in `docs/BALANCE-LOG.md`.
 
 ### Removed
 
@@ -38,6 +49,9 @@ with prebuilt libraries. A section here without a tag is not a release.
 
 ### Fixed
 
+- **The battle can be played from the keyboard.** No menu ever took focus, so
+  arrows and Enter did nothing. Each menu now opens on its first usable item,
+  and Esc cancels choosing a target.
 - **The Windows library no longer needs the Visual C++ runtime,** which a clean
   Windows does not have.
 - **Three README statements.** The bridge has six methods, not five, and the

@@ -358,7 +358,7 @@ the jobs below. `core` and `bridge` build on Linux, Windows and macOS.
 | Docs build | `cargo doc --no-deps` |
 | Content integrity | `validate_data.py` (types, enums, cross-references, balance smells), and the probe roster against `data/` |
 | Balance | `cargo run -p rpg-core --bin balance`: every encounter inside its declared win-rate band |
-| Godot smoke | `tools/godot_smoke.py`: every encounter played to an outcome in headless Godot 4.7.1 and in an exported Linux build, with a clean console |
+| Godot smoke | `tools/godot_smoke.py`: every encounter played to an outcome, with a clean console, in headless Godot 4.7.1 by the AI and by simulated keys, and by the AI in an exported Linux build |
 | Supply chain: advisories, licences, sources | [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny) |
 | Spelling | [`typos`](https://github.com/crate-ci/typos) |
 | Prose punctuation | `tools/check_prose.py`: no em dash, en dash or double hyphen used as punctuation in Markdown |

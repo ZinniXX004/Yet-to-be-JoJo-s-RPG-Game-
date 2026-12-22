@@ -397,6 +397,7 @@ jobs:
           # 403 and 429 are accepted because they mean "the host dislikes CI
           # traffic", not "the page is gone". Hosts that answer that way
           # unconditionally are listed in .lycheeignore with a reason each.
+          # A timeout is accepted for the same reason; it stays in the summary.
           #
           # No --exclude-mail: lychee 0.24 removed it in favour of
           # --include-mail, which is already false by default. Passing the old
@@ -405,6 +406,7 @@ jobs:
           args: >-
             --no-progress
             --max-retries 2
+            --accept-timeouts
             --accept 200,206,301,302,303,304,307,308,403,429
             './**/*.md'
           fail: true
