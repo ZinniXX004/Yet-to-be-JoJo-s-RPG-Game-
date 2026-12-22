@@ -87,10 +87,10 @@ Run each block from the repository root. PowerShell is assumed on Windows.
 rustc -V
 cargo -V
 
-# 2. Clone and enable LFS.
+# 2. Enable LFS, then clone. The other way round, assets can arrive as small text files.
+git lfs install
 git clone https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-.git
 cd Yet-to-be-JoJo-s-RPG-Game-
-git lfs install
 git checkout development
 
 # 3. Build and test the simulation. This must pass before anything else matters.

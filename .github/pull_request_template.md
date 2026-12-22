@@ -44,8 +44,8 @@ green is not a fix.
 ## Docs
 
 - [ ] `CHANGELOG.md` updated under `## [Unreleased]`
-- [ ] If any win rate moved: the README table, `docs/ROADMAP.md` and
-      `docs/BALANCE-LOG.md` carry the new figures **in this PR**, not a later
-      `docs/*` branch (the README table was six encounters stale by #33)
+- [ ] If any win rate moved: the README table and `docs/BALANCE-LOG.md` carry
+      the new figures **in this PR**, not a later `docs/*` branch (the README
+      table was six encounters stale by #33)
 - [ ] Every relative link I added points at a file that exists on this branch
 - [ ] No version number left behind (`README.md`, `docs/`, workflow examples)

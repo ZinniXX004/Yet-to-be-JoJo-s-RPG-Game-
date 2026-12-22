@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
-  <img alt="Yet-to-be JoJo's RPG: deterministic turn-based battles in a pure Rust core, played out in Godot through a GDExtension" src="docs/assets/banner-light.svg" width="100%">
-</picture>
+# Yet-to-be JoJo's RPG
 
 [![CI](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/actions/workflows/ci.yml/badge.svg)](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-?display_name=tag&sort=semver&logo=github)](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/releases)
@@ -21,10 +18,8 @@ what the library decided and computes nothing itself. The same seed and the same
 commands always replay the same battle.
 
 <div align="center">
-  <img src="docs/assets/battle-dio-boss.png" width="88%" alt="The 0.5.0 battle screen in the middle of a boss fight: turn order at the top, six combatants with HP and SP bars, and the battle log">
+  <img src="docs/assets/battle-dio-boss.png" width="88%" alt="The battle screen in the middle of a boss fight: turn order at the top, the party of four on the left, two foes on the right, the damage on the foe just hit, and the battle log">
 </div>
-
-<p align="center"><sub>The battle screen of <code>0.5.0</code>. It has a new look since.</sub></p>
 
 ## How to play
 
@@ -112,7 +107,7 @@ Then open `src/game/project.godot` in Godot and press F5.
 ## Licence and IP notice
 
 The code is [MIT](LICENSE) licensed. The [game fonts](src/game/fonts) are under the
-SIL Open Font License 1.1, and the banner is [original artwork](docs/assets/README.md).
+SIL Open Font License 1.1.
 
 This is an unaffiliated, non-commercial fan project. Some character and ability
 names reference *JoJo's Bizarre Adventure* by Hirohiko Araki (Shueisha). No
