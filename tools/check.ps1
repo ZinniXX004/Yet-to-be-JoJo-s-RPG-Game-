@@ -12,7 +12,8 @@
     script and tools/check.sh are the list now; when a job is added to ci.yml,
     add it to both in the same commit.
 
-    Not reproduced: the lychee link check (network-bound). cargo-deny runs only
+    Not reproduced: the lychee link check (network-bound) and the exported build
+    (needs export templates). cargo-deny runs only
     if installed. The Godot smoke test runs only if a Godot binary is found
     ($env:GODOT, or godot on PATH), because Godot is not installed into the
     repository.
@@ -179,6 +180,6 @@ if ($Fast) {
     Write-Host "All $($script:passed) fast checks passed. Run without -Fast before opening a PR." -ForegroundColor Green
 }
 else {
-    Write-Host "All $($script:passed) checks passed. Not run locally: markdown links (CI only)." -ForegroundColor Green
+    Write-Host "All $($script:passed) checks passed. Not run locally: markdown links and the exported build (CI only)." -ForegroundColor Green
 }
 exit 0

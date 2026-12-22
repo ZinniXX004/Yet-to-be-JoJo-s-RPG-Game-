@@ -852,7 +852,7 @@ change, so the balance report stays the same.
       from the keyboard alone
 - [x] Title screen that starts any encounter, and a way back after the result
 - [ ] Original names and Stands for the six regular foes
-- [ ] Headless Godot export for Windows and Linux in `release.yml`
+- [x] Headless Godot export for Windows and Linux in `release.yml`
 - [ ] README pictures retaken from the new screen
 
 ## M5 - Polish (`1.0.0`)

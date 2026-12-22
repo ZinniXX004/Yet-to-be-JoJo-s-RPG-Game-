@@ -282,6 +282,24 @@ is why the `findstr` line above must print nothing. A hundred-turn boss fight at
 10 fps is in the order of a hundred megabytes, so `recordings/` and `*.avi` are
 gitignored; attach screenshots or a cut-down clip to a pull request instead.
 
+### 3.4 Exporting a playable build
+
+Install the export templates once, in the editor: *Editor → Manage Export
+Templates → Download and Install*. Then build, copy and sync as in section 3,
+with `cargo build -p rpg-bridge --release` and `src\target\release`, and run this
+from the repository root in `cmd.exe`:
+
+```bat
+mkdir build
+"C:\Tools\Godot\Godot_v4.7.1-stable_win64_console.exe" --headless --path src\game --export-release Windows ..\..\build\jojo-rpg.exe
+py -3 tools\godot_smoke.py --exported build\jojo-rpg.console.exe
+```
+
+The export path is relative to `src\game`, not to the current folder. `build/` is
+gitignored. The second command plays every encounter in the exported build. CI
+does the same with the Linux build; the Windows build is exported and played by
+`release.yml` only.
+
 ### Iteration loop
 
 ```powershell

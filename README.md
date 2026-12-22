@@ -244,16 +244,13 @@ Copy-Item src\target\debug\rpg_bridge.dll src\game\bin\ -Force
 > affects one process and changes no machine-wide setting. On Linux and macOS,
 > run `sh tools/sync_data.sh`.
 
-Prebuilt libraries for Windows and Linux (x86_64) and macOS (Apple Silicon only)
-are attached to every
-[release](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/releases),
-each with a SHA-256 checksum. An archive replaces building the library yourself:
-copy its `bin/` and `data/` folders into `src/game/` of a checkout of the same
-tag, then open the project.
-
-> [!IMPORTANT]
-> A release archive is a library and its content, not a standalone game. That
-> arrives with `0.6.0`.
+To play without building anything, take the Windows or Linux (x86_64) archive
+from a [release](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/releases),
+extract it and run `jojo-rpg`. Playable archives start with `0.6.0`. Releases up
+to `0.5.0`, and the macOS (Apple Silicon) archive of every release, hold a
+library and its content instead: copy `bin/` and `data/` into `src/game/` of a
+checkout of the same tag, then open the project. Every archive has a SHA-256
+checksum.
 
 <p align="right"><sub><a href="#top">Back to top</a></sub></p>
 
@@ -361,7 +358,7 @@ the jobs below. `core` and `bridge` build on Linux, Windows and macOS.
 | Docs build | `cargo doc --no-deps` |
 | Content integrity | `validate_data.py` (types, enums, cross-references, balance smells), and the probe roster against `data/` |
 | Balance | `cargo run -p rpg-core --bin balance`: every encounter inside its declared win-rate band |
-| Godot smoke | `tools/godot_smoke.py`: every encounter played to an outcome in headless Godot 4.7.1, by the AI and by simulated keys, with a clean console |
+| Godot smoke | `tools/godot_smoke.py`: every encounter played to an outcome, with a clean console, in headless Godot 4.7.1 by the AI and by simulated keys, and by the AI in an exported Linux build |
 | Supply chain: advisories, licences, sources | [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny) |
 | Spelling | [`typos`](https://github.com/crate-ci/typos) |
 | Prose punctuation | `tools/check_prose.py`: no em dash, en dash or double hyphen used as punctuation in Markdown |
