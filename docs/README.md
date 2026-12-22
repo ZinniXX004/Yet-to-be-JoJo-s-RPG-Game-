@@ -2,8 +2,6 @@
 
 <div align="center">
 
-<img src="assets/icons/screen.svg" width="56" alt="">
-
 # Documentation
 
 Everything that explains why this repository looks the way it does, grouped by
@@ -24,7 +22,7 @@ the question it answers. Start with the [README](../README.md) for the overview.
 
 | Document | What it answers |
 | --- | --- |
-| [ROADMAP.md](ROADMAP.md) | The milestones, each one a version tag, with what was planned and what was actually delivered |
+| [ROADMAP.md](ROADMAP.md) | The milestones, each one a version tag: what is planned, what is decided, the risks, and a short summary of what is finished |
 | [RELEASING.md](RELEASING.md) | Versioning rules, the two pull requests of a release, and the checklist that keeps a tag honest |
 | [TRIAGE.md](TRIAGE.md) | What a defect report or a balance finding must contain, labels and severity |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Branches, commits, what a pull request needs, and the design rules no change may break |
@@ -43,6 +41,6 @@ the question it answers. Start with the [README](../README.md) for the overview.
 | Document | What it answers |
 | --- | --- |
 | [DATA-SOURCES.md](DATA-SOURCES.md) | The provenance of every number and external dependency, the licences, and the intellectual property notice |
-| [assets/README.md](assets/README.md) | How the README artwork and battle captures were made, and how to reproduce them |
+| [assets/README.md](assets/README.md) | How the README picture was made, and how to retake it |
 
 <p align="right"><sub><a href="#top">Back to top</a></sub></p>
