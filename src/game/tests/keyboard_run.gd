@@ -36,6 +36,7 @@ func _play_from_list(index: int) -> void:
 	if index > 0:
 		await _press(KEY_DOWN)
 	_check(_title._selected == index, "%s: Down did not select it" % id)
+	_check(_title._description_label.text == _title._matchups[index]["description"], "%s: its description is not shown" % id)
 	await _press(KEY_ENTER)
 	_check(_title._battle != null and _title._battle._encounter_id == id, "%s: Enter did not start it" % id)
 	if _failed:
@@ -55,17 +56,19 @@ func _play_from_list(index: int) -> void:
 	if index % 2 == 0:
 		await _press(KEY_ESCAPE)
 	else:
-		await _press(KEY_RIGHT)
+		await _press(KEY_DOWN)
 		await _press(KEY_ENTER)
 	_check(_title._battle == null and _title._menu.visible, "%s: no way back to the list" % id)
 	_check(_title._selected == index, "%s: the list lost its place" % id)
 
 
 func _check_target_cancel(id: String) -> void:
+	var strike: Dictionary = _title._battle._skills_by_id["skill.strike"]
+	_check(_title._battle._detail_text.text == strike["description"], "%s: Strike shows no description" % id)
 	await _press(KEY_ENTER)
-	_check(not _focused_text() in ["", "Attack"], "%s: Attack opened no target menu" % id)
+	_check(not _focused_text() in ["", "Strike"], "%s: Strike opened no target menu" % id)
 	await _press(KEY_ESCAPE)
-	_check(_focused_text() == "Attack", "%s: Esc did not return to the commands" % id)
+	_check(_focused_text() == "Strike", "%s: Esc did not return to the commands" % id)
 
 
 func _finish_battle(id: String) -> void:

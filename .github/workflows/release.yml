@@ -179,6 +179,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.RELEASE_TAG }}
+          # The fonts are in Git LFS; without this the build gets pointer files.
+          lfs: true
 
       - uses: ./.github/actions/godot
 
@@ -205,7 +207,7 @@ jobs:
       - name: Every encounter plays in the Linux build
         run: python3 tools/godot_smoke.py --exported "dist/jojo-rpg-${RELEASE_TAG}-linux-x86_64/jojo-rpg.x86_64"
 
-      # A playable build contains Godot and godot-rust, so their licences travel with it.
+      # A playable build contains Godot and godot-rust, so their licences travel with it, as do the fonts'.
       - name: Archive
         run: |
           raw="https://raw.githubusercontent.com/godotengine/godot/${GODOT_TAG}"
@@ -213,7 +215,7 @@ jobs:
           curl -sSfL --retry 3 "$raw/COPYRIGHT.txt" -o GODOT-COPYRIGHT.txt
           echo "librpg_bridge and rpg_bridge contain godot-rust, under MPL-2.0. Source: https://github.com/godot-rust/gdext" > GODOT-RUST.txt
           for folder in dist/*/; do
-            cp LICENSE README.md CHANGELOG.md GODOT-LICENSE.txt GODOT-COPYRIGHT.txt GODOT-RUST.txt "$folder"
+            cp LICENSE README.md CHANGELOG.md GODOT-LICENSE.txt GODOT-COPYRIGHT.txt GODOT-RUST.txt src/game/fonts/*-OFL.txt "$folder"
           done
           cd dist
           # The console wrapper is for the Windows check below, not for players.

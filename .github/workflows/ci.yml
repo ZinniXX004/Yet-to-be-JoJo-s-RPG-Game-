@@ -317,6 +317,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The fonts are in Git LFS; without this Godot gets pointer files.
+          lfs: true
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"

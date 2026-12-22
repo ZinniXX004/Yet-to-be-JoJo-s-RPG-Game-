@@ -25,6 +25,13 @@ with prebuilt libraries. A section here without a tag is not a release.
   screen with no way out. Arguments after `--` still start a battle directly.
 - **A keyboard-only run in the Godot smoke test.** It plays every encounter from
   the title screen to its result and back with simulated keys.
+- **The battle screen follows `docs/DESIGN.md`.** The party stands left and the
+  foes right in ink-on-paper panels, and only the fighter who acts and the one
+  aimed at are in colour. The focused command shows its description, its target
+  and the SP left. A figure is loaded from `src/game/art/figures/` when the file
+  exists; until then a plain stand-in is drawn.
+- **The title screen describes the focused encounter** and uses the same two
+  fonts as the battle, shipped with their Open Font License texts.
 - **Playable Windows and Linux builds in every release.** `release.yml` exports
   the game and plays every encounter in both builds before publishing. They
   replace the library archives of those two platforms.
@@ -32,6 +39,12 @@ with prebuilt libraries. A section here without a tag is not a release.
 
 ### Changed
 
+- **The battle shows the turn order as names, without the tempo bars.** The order
+  is still the scheduler's own. The log uses display names from its first line,
+  and conditions are words such as "attack up 3 turns" where they were badges.
+  The "Attack" button is now "Strike", the skill's name in `data/`.
+- **CI and the release build fetch Git LFS files.** The fonts are stored there,
+  and without it Godot would import pointer files.
 - **The last milestone is split in two.** M4 is now `0.6.0`, a desktop build a
   stranger can open and play. M5 is `1.0.0`, which adds sound, a stable content
   schema and the design write-up.

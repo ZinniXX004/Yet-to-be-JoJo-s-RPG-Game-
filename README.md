@@ -109,7 +109,8 @@ resistance table stops the load and names the key (#65).
 
 Everything on screen repeats what the battle log says, and the log is a pure
 function of the encounter and its seed. These are frames from Godot's Movie
-Maker mode, so the same command replays the same fight.
+Maker mode, so the same command replays the same fight. They show the battle
+screen of `0.5.0`; it has a new look since.
 
 <details>
 <summary><b>Reproduce these pictures</b></summary>
