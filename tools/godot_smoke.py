@@ -24,6 +24,7 @@ Usage, from the repository root:
     python tools/godot_smoke.py --godot "C:\\Tools\\Godot\\Godot_v4.7.1-stable_win64_console.exe"
     GODOT=/path/to/godot python3 tools/godot_smoke.py
     python tools/godot_smoke.py --encounter matchup.diavolo_boss --seed 7
+    python tools/godot_smoke.py --exported build/jojo-rpg.x86_64
 
 The Godot binary comes from --godot, else $GODOT, else `godot` on PATH. On
 Windows the *_console.exe build is preferred when it sits next to the one
@@ -35,6 +36,10 @@ keyboard run (skipped when --encounter narrows the run).
 The copy overwrites the library the editor loads, which is the point: a smoke
 test of a stale library is the defect this file exists to catch. Close the
 Godot editor first on Windows, where a loaded DLL cannot be replaced.
+
+With --exported the steps before the battles are skipped: an exported build
+carries its own engine, library and content, and needs no Godot. The keyboard
+run is skipped too, because its script is not part of a build.
 
 Standard library only, like src/data-pipeline/validate_data.py.
 """
@@ -53,7 +58,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "src" / "game"
-CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+GODOT_PIN = ROOT / ".github" / "actions" / "godot" / "action.yml"
 
 PROBLEM = re.compile(r"^\s*(?:SCRIPT ERROR|USER ERROR|USER WARNING|ERROR|WARNING):")
 KEYBOARD_DONE = re.compile(r"^\[keyboard\] played (\d+) encounters\s*$", re.MULTILINE)
@@ -76,9 +81,9 @@ def fail(message: str) -> "NoReturn":  # type: ignore[name-defined]
 
 
 def pinned_version() -> str | None:
-    """The Godot version CI pins, e.g. '4.7.1', read from ci.yml."""
+    """The Godot version CI pins, e.g. '4.7.1', read from the Godot action."""
     try:
-        text = CI_WORKFLOW.read_text(encoding="utf-8")
+        text = GODOT_PIN.read_text(encoding="utf-8")
     except OSError:
         return None
     match = re.search(r'GODOT_VERSION:\s*"?(\d+\.\d+(?:\.\d+)?)-stable', text)
@@ -139,7 +144,7 @@ def check_version(godot: Path) -> None:
     pin = pinned_version()
     print(f"godot: {reported} ({godot})")
     if pin and not reported.startswith(pin + "."):
-        message = f"Godot {reported} does not match the {pin} that CI pins in ci.yml."
+        message = f"Godot {reported} does not match the {pin} that CI pins in .github/actions/godot/action.yml."
         if os.environ.get("CI"):
             fail(message)
         print(f"warning: {message} A pass here may not hold in CI.")
@@ -194,9 +199,9 @@ def import_project(godot: Path) -> None:
     print("project imported")
 
 
-def play(godot: Path, encounter: str, seed: int) -> tuple[bool, str]:
+def play(launch: list[str], encounter: str, seed: int) -> tuple[bool, str]:
     command = [
-        str(godot), "--headless", "--path", str(GAME), "--quit-after", QUIT_AFTER_FRAMES,
+        *launch, "--headless", "--quit-after", QUIT_AFTER_FRAMES,
         "--", f"--encounter={encounter}", f"--seed={seed}", "--autoplay", "--quit-on-end",
     ]
     code, output = run(command, timeout=BATTLE_TIMEOUT_S)
@@ -235,6 +240,7 @@ def keyboard_run(godot: Path, expected: int) -> tuple[bool, str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--godot", help="path to the Godot binary (else $GODOT, else godot on PATH)")
+    parser.add_argument("--exported", type=Path, help="play this exported build instead of the project")
     parser.add_argument("--encounter", action="append", help="encounter id; repeatable; default: all")
     parser.add_argument("--seed", type=int, help="seed for every battle; default: each encounter's first seed")
     parser.add_argument("--skip-build", action="store_true", help="use the library already in src/game/bin")
@@ -249,23 +255,29 @@ def main() -> int:
     if args.seed is not None and not 0 <= args.seed < 2**53:
         fail("--seed must be from 0 to 2^53 - 1")
 
-    godot = find_godot(args.godot)
-    check_version(godot)
-    if not args.skip_build:
-        build_and_install_bridge()
-    sync_data()
-    import_project(godot)
+    if args.exported:
+        if not args.exported.is_file():
+            fail(f"exported build does not exist: {args.exported}")
+        launch = [str(args.exported.resolve())]
+    else:
+        godot = find_godot(args.godot)
+        check_version(godot)
+        if not args.skip_build:
+            build_and_install_bridge()
+        sync_data()
+        import_project(godot)
+        launch = [str(godot), "--path", str(GAME)]
 
     failures = 0
     for encounter in wanted:
         seed = args.seed if args.seed is not None else int(declared[encounter]["seeds"][0])
-        ok, detail = play(godot, encounter, seed)
+        ok, detail = play(launch, encounter, seed)
         status = "ok  " if ok else "FAIL"
         print(f"  {status} {encounter:<26} seed {seed:<6} {detail}", flush=True)
         failures += 0 if ok else 1
 
     keyboard_ok = True
-    if not args.encounter:
+    if not args.encounter and not args.exported:
         keyboard_ok, detail = keyboard_run(godot, len(declared))
         print(f"  {'ok  ' if keyboard_ok else 'FAIL'} keyboard only: {detail}", flush=True)
 

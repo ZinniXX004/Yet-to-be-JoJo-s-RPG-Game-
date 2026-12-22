@@ -315,14 +315,6 @@ jobs:
     name: godot smoke (headless)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      # The engine the project is developed and played on, confirmed locally as
-      # 4.7.1.stable.official.a13da4feb. tools/godot_smoke.py reads this line to
-      # warn when a local Godot differs, so it is the single place to bump.
-      GODOT_VERSION: "4.7.1-stable"
-      # From the release's SHA512-SUMS.txt for Godot_v4.7.1-stable_linux.x86_64.zip.
-      # A download that does not match is not run.
-      GODOT_SHA512: "4ccdab7a48eeccbe8819a2fc1f6262f8d72065d98601bcb3743fcbd7ebd39f373758a788ee3293a05ec5b2c48538266c437404312e372225cd2df273945a2de9"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -340,19 +332,18 @@ jobs:
         with:
           workspaces: src
           key: godot-ubuntu-latest
-      - name: Download Godot (pinned, checksum-verified)
-        run: |
-          zip="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          curl -sSfL --retry 3 -o "$RUNNER_TEMP/$zip" \
-            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/${zip}"
-          echo "${GODOT_SHA512}  $RUNNER_TEMP/$zip" | sha512sum -c -
-          unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP/godot"
-          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/godot
       # Builds the bridge, syncs data/ into res://data, imports the project and
       # autoplays one battle per encounter. Fails on a non-zero exit, a battle
       # that never reaches an outcome, or any ERROR or WARNING on the console.
       - name: Every encounter plays to an outcome in Godot
         run: python tools/godot_smoke.py
+      # A pull request that breaks the export fails here, not at the release tag.
+      - name: Every encounter plays in an exported build
+        run: |
+          mkdir -p "$RUNNER_TEMP/export"
+          "$GODOT" --headless --path src/game --export-release Linux "$RUNNER_TEMP/export/jojo-rpg.x86_64"
+          python tools/godot_smoke.py --exported "$RUNNER_TEMP/export/jojo-rpg.x86_64"
 
   audit:
     name: supply chain

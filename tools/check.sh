@@ -15,7 +15,8 @@
 # things. A list a person copies by hand drifts; a script CI and humans share
 # cannot. When a job is added to ci.yml, add it here in the same commit.
 #
-# Not reproduced: the lychee link check (network-bound; see DEVELOPMENT.md).
+# Not reproduced: the lychee link check (network-bound; see DEVELOPMENT.md) and
+# the exported build, which needs Godot's export templates.
 # cargo-deny runs only if installed, because it also needs the network. The
 # Godot smoke test runs only if a Godot binary is found ($GODOT, or godot on
 # PATH), because Godot is not installed into the repository.
@@ -145,5 +146,5 @@ fi
 if [ "$fast" -eq 1 ]; then
   printf 'All %s fast checks passed. Run without --fast before opening a PR.\n' "$passed"
 else
-  printf 'All %s checks passed. Not run locally: markdown links (CI only).\n' "$passed"
+  printf 'All %s checks passed. Not run locally: markdown links and the exported build (CI only).\n' "$passed"
 fi

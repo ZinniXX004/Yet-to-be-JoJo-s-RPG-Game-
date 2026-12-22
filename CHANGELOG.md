@@ -32,6 +32,10 @@ with prebuilt libraries. A section here without a tag is not a release.
   exists; until then a plain stand-in is drawn.
 - **The title screen describes the focused encounter** and uses the same two
   fonts as the battle, shipped with their Open Font License texts.
+- **Playable Windows and Linux builds in every release.** `release.yml` exports
+  the game and plays every encounter in both builds before publishing. They
+  replace the library archives of those two platforms.
+- **CI exports the Linux build** and plays every encounter in it.
 
 ### Changed
 
@@ -61,6 +65,8 @@ with prebuilt libraries. A section here without a tag is not a release.
 - **The battle can be played from the keyboard.** No menu ever took focus, so
   arrows and Enter did nothing. Each menu now opens on its first usable item,
   and Esc cancels choosing a target.
+- **The Windows library no longer needs the Visual C++ runtime,** which a clean
+  Windows does not have.
 - **Three README statements.** The bridge has six methods, not five, and the
   diagram no longer counts them. "Seven of nine predictions were wrong"
   described `0.3.0` only. `rpg-core` does contain character names, in comments
