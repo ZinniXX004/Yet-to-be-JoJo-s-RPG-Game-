@@ -25,6 +25,9 @@ with prebuilt libraries. A section here without a tag is not a release.
   schema and the design write-up.
 - **Comments and docs point at the version pins instead of repeating them.** A
   Dependabot bump of godot-rust or typos no longer needs a second pull request.
+- **Skill and encounter descriptions are written for the player.** Each is one
+  sentence of at most 25 words, and `validate_data.py` now requires that. The
+  measurement notes they carried are in `docs/BALANCE-LOG.md`.
 
 ### Removed
 

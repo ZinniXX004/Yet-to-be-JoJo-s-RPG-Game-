@@ -3000,6 +3000,34 @@ in this entry stays the shipped game's.
 - **The first item under "Found and not fixed" is #85.** The other two go to
   a follow-up docs branch.
 
+## Notes moved out of the content files
+
+Skill and encounter descriptions in `data/` used to carry measurement notes.
+They are now one sentence for the player. Most of the notes were already in
+this file, in [`BALANCE-M3-ENEMIES.md`](BALANCE-M3-ENEMIES.md) or in the
+changelog; these were not. Nothing was measured again, and each figure belongs
+to the version it was read at.
+
+- **`matchup.thug_solo`** may be a guaranteed win. What it may not do is take
+  as long as a boss fight.
+- **`matchup.dancer_rush`, readings 1 and 2.** With the Flame Assassin as the
+  second foe, foe output was 487 per battle against the ambush's 975. At 340 HP
+  the Dancer took 2.61 actions per battle beside the Assassin and 2.60 beside
+  the Brawler, so its partner did not decide how long it lived. The Brawler fell
+  from 631 to 531 damage per battle beside it. 620 HP also puts the foe pool at
+  1320, close to the 1340 the curve was measured at.
+- **`matchup.bell_race`, the band.** 48..80 is 32 points wide because the fight
+  turns on whether one action happens. The first reading, 68%, did not need that
+  width, and the band was not narrowed after the fact.
+- **`matchup.bell_race`, the second toll.** The Bell acts near ticks 25 and 50,
+  and the party has to win between them. The second toll landed in about 24% of
+  battles, where a coin flip was predicted.
+- **`matchup.diavolo_boss`.** At 0.4.1 Kakyoin was alive at the end of about 6%
+  of battles, against 20 to 33% for the rest of the party. Known and accepted.
+- **`skill.wither_hex`, a correction.** Its note said potency 40 cuts
+  `emerald_splash` from 48 to 11. That is potency 45, the value
+  `BALANCE-M3-ENEMIES.md` gives; at 40 the hit falls to 15.
+
 ## Known limitations of the harness itself
 
 Recorded here so a number is not over-read:
