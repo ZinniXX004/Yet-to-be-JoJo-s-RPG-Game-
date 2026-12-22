@@ -511,8 +511,9 @@ interval exists to stop. The step whose entire subject was sampling error was
 scored worst of the four.
 
 Running total **as of step 4**: forty-five predictions, twenty-eight wrong. The
-current figure is at the end of step 5 below; this line is left in place rather
-than overwritten, because it is what the record said when step 5 was planned.
+milestone's later totals are at the end of step 5 below; this line is left in
+place rather than overwritten, because it is what the record said when step 5 was
+planned.
 
 #### Three smaller things the sample size exposed
 
@@ -846,7 +847,7 @@ Until this ships, the rules in `rpg-core` and the numbers in `data/` do not
 change, so the balance report stays the same.
 
 - [ ] `docs/DESIGN.md`: palette, fonts, panel rules, one accent per combatant
-- [ ] Skill and encounter descriptions written for the player
+- [x] Skill and encounter descriptions written for the player
 - [ ] Battle screen: its own theme, party and foes on opposite sides, usable
       from the keyboard alone
 - [x] Title screen that starts any encounter, and a way back after the result
@@ -861,7 +862,7 @@ change, so the balance report stays the same.
 - [ ] Audio: SFX per event type, one battle track
 - [ ] Web export, tried once; godot-rust calls its web support experimental
 - [ ] An AI scorer that sees active statuses, then #85 and #82
-- [ ] `matchup.thug_solo`'s report pinned byte for byte in a test (#84)
+- [x] `matchup.thug_solo`'s report pinned byte for byte in a test (#84)
 - [ ] Write-up of the determinism design with a replay demo
 - [ ] `v1.0.0-rc.1` published as a pre-release before the final tag
 
