@@ -150,9 +150,9 @@ func _build_menu() -> void:
 	_menu.add_child(_list)
 
 	_place_label(Rect2(748, 112, 220, 24), Palette.STRONG, 18).text = "Your party"
-	_party_label = _place_label(Rect2(748, 138, 220, 300), Palette.DISPLAY, 30)
+	_party_label = _place_label(Rect2(748, 138, 220, 300), Palette.DISPLAY, 28)
 	_place_label(Rect2(1032, 112, 220, 24), Palette.STRONG, 18).text = "Against"
-	_foe_label = _place_label(Rect2(1032, 138, 228, 300), Palette.DISPLAY, 30)
+	_foe_label = _place_label(Rect2(1032, 138, 228, 300), Palette.DISPLAY, 28)
 	_description_label = _place_label(Rect2(684, 524, 560, 92), Palette.TEXT, 21)
 	_description_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var hint := _place_label(Rect2(668, 640, 580, 64), Palette.TEXT, 17)

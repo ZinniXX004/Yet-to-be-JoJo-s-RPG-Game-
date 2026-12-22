@@ -102,7 +102,7 @@
   },
   {
     "id": "npc.flame_assassin",
-    "name": "Flame Assassin",
+    "name": "Renzo Brand",
     "team": "foe",
     "stats": {
       "hp": 640,
@@ -112,7 +112,7 @@
       "spd": 80,
       "will": 64
     },
-    "stand": "stand.magicians_red",
+    "stand": "stand.slow_ember",
     "skills": [
       "skill.strike"
     ],
@@ -123,7 +123,7 @@
   },
   {
     "id": "npc.iron_brawler",
-    "name": "Iron Brawler",
+    "name": "Goran Pike",
     "team": "foe",
     "stats": {
       "hp": 620,
@@ -146,7 +146,7 @@
   },
   {
     "id": "npc.thug",
-    "name": "Street Thug",
+    "name": "Dobbs",
     "team": "foe",
     "stats": {
       "hp": 300,
@@ -156,7 +156,7 @@
       "spd": 55,
       "will": 30
     },
-    "stand": null,
+    "stand": "stand.loose_change",
     "skills": [
       "skill.strike"
     ],

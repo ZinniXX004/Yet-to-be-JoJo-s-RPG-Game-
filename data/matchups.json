@@ -1,8 +1,8 @@
 [
   {
     "id": "matchup.thug_solo",
-    "name": "Jotaro vs a street thug",
-    "description": "A street thug picks a fight with Jotaro, a short brawl to learn the controls.",
+    "name": "Jotaro vs Dobbs",
+    "description": "A street thug named Dobbs picks a fight with Jotaro, a short brawl to learn the controls.",
     "party": [
       "pc.jotaro"
     ],
@@ -319,8 +319,8 @@
   },
   {
     "id": "matchup.assassin_ambush",
-    "name": "Jotaro and Kakyoin vs the Flame Assassin and the Iron Brawler",
-    "description": "Jotaro and Kakyoin walk into an ambush by a killer who burns and a brawler who hits even harder.",
+    "name": "Jotaro and Kakyoin vs Renzo Brand and Goran Pike",
+    "description": "Jotaro and Kakyoin walk into an ambush by Renzo Brand, who burns, and Goran Pike, who hits even harder.",
     "party": [
       "pc.jotaro",
       "pc.kakyoin"
@@ -639,8 +639,8 @@
   },
   {
     "id": "matchup.dio_boss",
-    "name": "Full party vs Dio and the Flame Assassin",
-    "description": "Dio can halt your whole party and drain your HP, and the Flame Assassin fights at his side.",
+    "name": "Full party vs Dio and Renzo Brand",
+    "description": "Dio can halt your whole party and drain your HP, and Renzo Brand fights at his side.",
     "party": [
       "pc.jotaro",
       "pc.josuke",
@@ -961,8 +961,8 @@
   },
   {
     "id": "matchup.dancer_rush",
-    "name": "Jotaro and Kakyoin vs the Blade Dancer and the Iron Brawler",
-    "description": "The Blade Dancer acts faster than anyone but has thin defence, while the Iron Brawler lands the heavy blows.",
+    "name": "Jotaro and Kakyoin vs Livia Sorrel and Goran Pike",
+    "description": "Livia Sorrel acts faster than anyone but has thin defence, while Goran Pike lands the heavy blows.",
     "party": [
       "pc.jotaro",
       "pc.kakyoin"
@@ -1281,8 +1281,8 @@
   },
   {
     "id": "matchup.weaver_gambit",
-    "name": "Jotaro and Kakyoin vs the Hex Weaver and the Iron Brawler",
-    "description": "The Hex Weaver saps your strength with curses while the Iron Brawler does the real damage.",
+    "name": "Jotaro and Kakyoin vs Odile Marrow and Goran Pike",
+    "description": "Odile Marrow saps your strength with curses while Goran Pike does the real damage.",
     "party": [
       "pc.jotaro",
       "pc.kakyoin"
@@ -1601,8 +1601,8 @@
   },
   {
     "id": "matchup.bell_race",
-    "name": "Jotaro and Kakyoin vs the Requiem Bell and the Iron Brawler",
-    "description": "The Requiem Bell is slow but its toll hits everyone hard, so bring it down before it rings again.",
+    "name": "Jotaro and Kakyoin vs Ansel Crow and Goran Pike",
+    "description": "Ansel Crow is slow but the bell hits everyone hard, so bring Ansel down before it rings again.",
     "party": [
       "pc.jotaro",
       "pc.kakyoin"
