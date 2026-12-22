@@ -23,9 +23,11 @@ commands always replay the same battle.
 
 ## How to play
 
-There is no ready-to-play download yet. Playable Windows and Linux archives start
-with `0.6.0`, which is not released. Until then, [build it](#how-to-build-it).
-Archives up to `0.5.0` hold a library for developers, not a game.
+Download the Windows or Linux archive from the
+[latest release](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/releases/latest),
+extract all of it, and start `jojo-rpg.exe` or `./jojo-rpg.x86_64`. The builds are
+not signed, so Windows may ask first: choose *More info*, then *Run anyway*. On
+macOS, [build it](#how-to-build-it).
 
 Pick a battle on the title screen. On your turn, choose a command, then a target.
 

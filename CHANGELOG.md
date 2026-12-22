@@ -8,9 +8,18 @@ as interpreted in [docs/RELEASING.md](docs/RELEASING.md).
 
 Every released version has a git tag (`vX.Y.Z`) and a matching
 [GitHub Release](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/releases)
-with prebuilt libraries. A section here without a tag is not a release.
+with its archives. A section here without a tag is not a release.
 
 ## [Unreleased]
+
+## [0.6.0] - 2026-12-23
+
+Playable build. The Windows and Linux archives now hold a game to extract and
+start, with nothing else to install, where they held a library. The title and
+battle screens have their own look, the keyboard is enough to play, and the six
+regular foes have original names and Stands. No rule and no combat number
+changed: every encounter is won as often as in `0.5.0`. This is a minor version
+because it completes milestone M4 (`docs/RELEASING.md` section 1).
 
 ### Added
 
@@ -36,6 +45,8 @@ with prebuilt libraries. A section here without a tag is not a release.
   the game and plays every encounter in both builds before publishing. They
   replace the library archives of those two platforms.
 - **CI exports the Linux build** and plays every encounter in it.
+- **The game has its own icon,** on the window and on the Windows program, in
+  place of the Godot logo.
 
 ### Changed
 
@@ -53,6 +64,15 @@ with prebuilt libraries. A section here without a tag is not a release.
 - **Skill and encounter descriptions are written for the player.** Each is one
   sentence of at most 25 words, and `validate_data.py` now requires that. The
   measurement notes they carried are in `docs/BALANCE-LOG.md`.
+- **The six regular foes have their own names and Stands:** Renzo Brand (Slow
+  Ember), Goran Pike (Iron Hymn), Livia Sorrel (Paper Waltz), Odile Marrow (Quiet
+  Thread), Ansel Crow (Last Toll) and Dobbs (Loose Change). Their ids, stats and
+  skills are the same.
+- **Code comments, the README and the roadmap are shorter.** The README opens
+  with its title as text and a picture of the new battle screen. The banners, the
+  icons and the older captures are gone.
+- **`tools/probe/README.md` says that the probe sweep is void for now.** Its
+  control row no longer matches `matchup.assassin_ambush`.
 
 ### Removed
 
@@ -1337,7 +1357,8 @@ recorded rather than squashed away, because the reasoning is the useful part.
   `Time.get_unix_time_from_system()` is far below that ceiling; a full-range
   `u64` seed would have to cross the boundary as a string.
 
-[Unreleased]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.3.0...v0.4.0
