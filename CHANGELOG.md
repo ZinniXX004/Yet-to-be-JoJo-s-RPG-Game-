@@ -20,6 +20,11 @@ with prebuilt libraries. A section here without a tag is not a release.
 - **`matchup.thug_solo`'s report is locked byte for byte in a test** (#84). An
   intended change to that fight, its names or the report format updates the
   recorded report in the same commit.
+- **A title screen that starts any encounter.** The game no longer opens inside
+  the Dio fight. After a result, "Fight again" and "Back to the list" replace a
+  screen with no way out. Arguments after `--` still start a battle directly.
+- **A keyboard-only run in the Godot smoke test.** It plays every encounter from
+  the title screen to its result and back with simulated keys.
 
 ### Changed
 
@@ -40,6 +45,9 @@ with prebuilt libraries. A section here without a tag is not a release.
 
 ### Fixed
 
+- **The battle can be played from the keyboard.** No menu ever took focus, so
+  arrows and Enter did nothing. Each menu now opens on its first usable item,
+  and Esc cancels choosing a target.
 - **Three README statements.** The bridge has six methods, not five, and the
   diagram no longer counts them. "Seven of nine predictions were wrong"
   described `0.3.0` only. `rpg-core` does contain character names, in comments

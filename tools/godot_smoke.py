@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Play every encounter in data/matchups.json to the end in headless Godot.
+"""Play every encounter to the end in headless Godot, by AI and by keyboard.
 
 This is the only automated check on the Godot layer. Before it existed, the
 project's committed src/game/data/ sat at 0.1.0 content through two milestones
@@ -11,6 +11,10 @@ the GDScript side, the battle runs from the first turn to an outcome through
 the real bridge, and the console stays clean -- no SCRIPT ERROR, no ERROR, no
 WARNING. battle_view.gd pushes a warning for an event kind it has no case for,
 so a new rpg-core Event variant fails here until the presentation handles it.
+
+The keyboard run then plays every encounter again from the title screen with
+simulated keys only (src/game/tests/keyboard_run.gd), so a menu that opens
+without a focused item fails here.
 
 What it does not prove: anything about how the screen looks or responds to a
 mouse. Those still close on a recorded playthrough (docs/ROADMAP.md).
@@ -26,7 +30,8 @@ Windows the *_console.exe build is preferred when it sits next to the one
 given, because the windowed build may not write to a pipe.
 
 Steps: build rpg-bridge (debug), copy it into src/game/bin, sync data/ into
-src/game/data, import the project, then one autoplayed battle per encounter.
+src/game/data, import the project, one autoplayed battle per encounter, then the
+keyboard run (skipped when --encounter narrows the run).
 The copy overwrites the library the editor loads, which is the point: a smoke
 test of a stale library is the defect this file exists to catch. Close the
 Godot editor first on Windows, where a loaded DLL cannot be replaced.
@@ -51,6 +56,7 @@ GAME = ROOT / "src" / "game"
 CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 
 PROBLEM = re.compile(r"^\s*(?:SCRIPT ERROR|USER ERROR|USER WARNING|ERROR|WARNING):")
+KEYBOARD_DONE = re.compile(r"^\[keyboard\] played (\d+) encounters\s*$", re.MULTILINE)
 FINISHED = re.compile(r"^\[battle\] finished encounter=(\S+) seed=(\d+) outcome=(\S+)\s*$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -210,6 +216,22 @@ def play(godot: Path, encounter: str, seed: int) -> tuple[bool, str]:
     return True, finished[-1].group(3)
 
 
+def keyboard_run(godot: Path, expected: int) -> tuple[bool, str]:
+    command = [str(godot), "--headless", "--path", str(GAME), "--script", "res://tests/keyboard_run.gd"]
+    code, output = run(command, timeout=BATTLE_TIMEOUT_S)
+    reasons = problems(output)
+    if code != 0:
+        reasons.append(f"exit code {code}")
+    done = KEYBOARD_DONE.search(output)
+    if not done:
+        reasons.append("no '[keyboard] played' line: the run never finished")
+    elif int(done.group(1)) != expected:
+        reasons.append(f"played {done.group(1)} encounters, expected {expected}")
+    if reasons:
+        return False, "\n      ".join(reasons)
+    return True, f"{expected} encounters, title to result and back"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--godot", help="path to the Godot binary (else $GODOT, else godot on PATH)")
@@ -242,8 +264,16 @@ def main() -> int:
         print(f"  {status} {encounter:<26} seed {seed:<6} {detail}", flush=True)
         failures += 0 if ok else 1
 
+    keyboard_ok = True
+    if not args.encounter:
+        keyboard_ok, detail = keyboard_run(godot, len(declared))
+        print(f"  {'ok  ' if keyboard_ok else 'FAIL'} keyboard only: {detail}", flush=True)
+
     if failures:
         print(f"\n{failures} of {len(wanted)} encounter(s) failed in Godot.")
+    if not keyboard_ok:
+        print("\nThe keyboard run failed.")
+    if failures or not keyboard_ok:
         return 1
     print(f"\nAll {len(wanted)} encounter(s) played to an outcome with a clean console.")
     return 0

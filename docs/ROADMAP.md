@@ -850,7 +850,7 @@ change, so the balance report stays the same.
 - [x] Skill and encounter descriptions written for the player
 - [ ] Battle screen: its own theme, party and foes on opposite sides, usable
       from the keyboard alone
-- [ ] Title screen that starts any encounter, and a way back after the result
+- [x] Title screen that starts any encounter, and a way back after the result
 - [ ] Original names and Stands for the six regular foes
 - [ ] Headless Godot export for Windows and Linux in `release.yml`
 - [ ] README pictures retaken from the new screen

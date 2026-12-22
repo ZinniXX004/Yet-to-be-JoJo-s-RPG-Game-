@@ -26,7 +26,8 @@ extends Control
 ## the log and push a warning. When rpg-core gains a variant, it needs a case
 ## here; the headless smoke test fails on that warning until it has one.
 ##
-## Command line, everything after `--` on the Godot command line:
+## title.gd starts this scene and sets `chosen_encounter`. When that is empty
+## the command line decides, everything after `--` on the Godot command line:
 ##   --encounter=<id>  an encounter from data/matchups.json (default
 ##                     matchup.dio_boss), so the screen plays the same fights
 ##                     the balance harness measures instead of a roster
@@ -50,6 +51,11 @@ extends Control
 ##     order Battle::ready_actor breaks ties (higher tempo first, then the lower
 ##     index). Downed combatants stay in the panel, marked down, so it no longer
 ##     collapses to one name late in a fight -- correct, but it read as a bug.
+
+signal again_requested(encounter_id: String)
+signal list_requested(encounter_id: String)
+
+enum Menu { NONE, COMMAND, TARGET, END }
 
 const DATA_DIR := "res://data"
 const DEFAULT_ENCOUNTER := "matchup.dio_boss"
@@ -92,6 +98,9 @@ const STATUS_DAMAGE_COLOR := Color(0.85, 0.35, 0.45)
 const HEAL_COLOR := Color(0.45, 0.95, 0.50)
 const MISS_COLOR := Color(0.70, 0.70, 0.70)
 
+var chosen_encounter: String = ""
+
+var _menu: Menu = Menu.NONE
 var _session: RefCounted = null
 var _awaiting_actor: int = -1
 var _finished: bool = false
@@ -125,7 +134,12 @@ var _result_label: Label
 
 func _ready() -> void:
 	_build_ui()
-	if not _parse_args():
+	# Nobody watches a headless run, so a pause per event would only slow CI.
+	if DisplayServer.get_name() == "headless":
+		_event_delay = 0.0
+	if not chosen_encounter.is_empty():
+		_encounter_id = chosen_encounter
+	elif not _parse_args():
 		return
 
 	if not ClassDB.class_exists("BattleSession"):
@@ -205,11 +219,6 @@ func _parse_args() -> bool:
 			_fail("--seed must be a whole number from 0 to 2^53 - 1, got '%s'" % seed_text)
 			return false
 		_seed = seed_text.to_int()
-
-	# Nobody watches a headless run, and a pause per event would turn a
-	# hundred-turn boss fight into minutes of sleeping in CI.
-	if DisplayServer.get_name() == "headless":
-		_event_delay = 0.0
 	return true
 
 
@@ -242,6 +251,7 @@ func _fail(message: String) -> void:
 	push_error(message)
 	if _log != null:
 		_log_line("[color=red]%s[/color]" % message)
+	_show_end_menu(false)
 	if _quit_on_end:
 		get_tree().quit(1)
 
@@ -301,6 +311,7 @@ func _submit(command: Dictionary) -> void:
 	if _awaiting_actor < 0:
 		return
 	var actor := _awaiting_actor
+	_menu = Menu.NONE
 	_clear_container(_command_box)
 	_clear_container(_target_box)
 
@@ -346,6 +357,8 @@ func _show_command_menu(actor: int) -> void:
 
 	_add_command_button("Guard", func(): submit_guard())
 	_add_command_button("Wait", func(): _submit({"kind": "wait"}))
+	_menu = Menu.COMMAND
+	_focus_first(_command_box)
 
 
 func _use_skill(actor: int, skill_id: String) -> void:
@@ -382,6 +395,38 @@ func _begin_target_selection(actor: int, kind: String, on_pick: Callable) -> voi
 	cancel.text = "Cancel"
 	cancel.pressed.connect(func(): _show_command_menu(actor))
 	_target_box.add_child(cancel)
+	_menu = Menu.TARGET
+	_focus_first(_target_box)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("ui_cancel"):
+		return
+	match _menu:
+		Menu.TARGET:
+			get_viewport().set_input_as_handled()
+			_show_command_menu(_awaiting_actor)
+		Menu.END:
+			get_viewport().set_input_as_handled()
+			list_requested.emit(_encounter_id)
+
+
+func _show_end_menu(can_repeat: bool) -> void:
+	_clear_container(_command_box)
+	_clear_container(_target_box)
+	if can_repeat:
+		_add_command_button("Fight again", func(): again_requested.emit(_encounter_id))
+	_add_command_button("Back to the list", func(): list_requested.emit(_encounter_id))
+	_menu = Menu.END
+	_focus_first(_command_box)
+
+
+func _focus_first(container: Container) -> void:
+	for child in container.get_children():
+		# Cleared buttons stay in the container until the frame ends.
+		if child is Button and not child.disabled and not child.is_queued_for_deletion():
+			child.grab_focus()
+			return
 
 
 func _add_command_button(label: String, on_pressed: Callable) -> Button:
@@ -723,9 +768,6 @@ func _on_float_done(target: int, label: Label) -> void:
 
 
 func _show_result(outcome: String) -> void:
-	_clear_container(_command_box)
-	_clear_container(_target_box)
-
 	var text: String
 	match outcome:
 		"party_wins":
@@ -740,6 +782,7 @@ func _show_result(outcome: String) -> void:
 	_result_label.text = text
 	_result_label.visible = true
 	_log_line("[b]%s[/b]" % text)
+	_show_end_menu(true)
 
 
 func _build_ui() -> void:
