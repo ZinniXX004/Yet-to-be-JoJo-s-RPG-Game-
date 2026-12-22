@@ -1,10 +1,6 @@
 #!/usr/bin/env sh
-# Copies canonical content data into the Godot project.
-#
-# Godot cannot read files outside res://, but /data must stay the single source
-# of truth (the Rust tests and the Python validator both read it directly).
-# Rather than duplicating the JSON in version control, we copy it as a build
-# step. src/game/data/ is therefore generated output and is gitignored.
+# Copies /data into the Godot project, which cannot read files outside res://.
+# /data stays the only source: src/game/data/ is generated and gitignored.
 
 set -eu
 

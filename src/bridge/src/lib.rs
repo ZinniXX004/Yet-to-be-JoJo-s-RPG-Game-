@@ -1,21 +1,10 @@
-//! GDExtension boundary. Contains **no game rules**.
+//! GDExtension boundary. Contains no game rules.
 //!
-//! Design decision: everything crossing the boundary is a JSON string.
+//! Everything crosses as a JSON string: no `#[repr(C)]` structs, pointers or ownership transfer.
+//! A schema mismatch is then a parse error, not undefined behavior, and new fields keep the ABI.
 //!
-//! - No `#[repr(C)]` structs, no pointers, no ownership transfer, so a schema
-//!   mismatch between Rust and GDScript surfaces as a parse error rather than
-//!   undefined behavior.
-//! - The ABI never changes when content gains fields, which matters because the
-//!   data schema will churn constantly during design iteration.
-//! - Cost is one serialization per player action, not per frame. At this scale
-//!   that is irrelevant; claiming otherwise would be premature optimization.
-//!
-//! Every method returns a JSON object containing at least `ok`. On failure it
-//! carries `error` with a human-readable reason, which the UI is expected to
-//! surface rather than swallow.
-//!
-//! Incoming payloads are normalized before deserialization, because Godot's
-//! JSON has no integer type. See [`rpg_core::json_compat`].
+//! Every method returns an object with `ok`, and on failure an `error` the UI must show.
+//! Godot's JSON has no integer type, so incoming payloads go through [`rpg_core::json_compat`].
 
 use godot::prelude::*;
 use rpg_core::{json_compat, Battle, Command, TEMPO_THRESHOLD};
@@ -26,15 +15,7 @@ struct RpgBridge;
 unsafe impl ExtensionLibrary for RpgBridge {}
 
 /// Serializes a JSON value into a Godot string.
-///
-/// `GString` implements `From<&str>` and `From<&String>` but deliberately not
-/// `From<String>`: the conversion copies into Godot-managed memory, so accepting
-/// an owned `String` would silently discard an allocation. Borrowing makes that
-/// visible.
-///
-/// Funnelling every conversion through one function is not ceremony. godot-rust
-/// is pre-1.0, and when its string API shifts again this is the only line that
-/// has to change instead of one per method.
+/// The only place that does: godot-rust is pre-1.0, and its string API can change again.
 fn json_to_gstring(payload: &serde_json::Value) -> GString {
     GString::from(&payload.to_string())
 }
@@ -44,12 +25,7 @@ fn error_json(message: &str) -> GString {
     json_to_gstring(&payload)
 }
 
-/// Converts a payload authored in GDScript into one the schema accepts.
-///
-/// GDScript has no JSON integer: `JSON.parse_string` yields floats and
-/// `JSON.stringify` writes `95.0`, which `serde` rejects for an `i32` field.
-/// Normalizing here keeps the fix in the translation layer, where it belongs,
-/// instead of weakening the simulation's integer-only schema.
+/// Turns the floats GDScript writes back into the integers the schema accepts.
 fn normalize_incoming(json: &GString, what: &str) -> Result<String, GString> {
     json_compat::normalize_json_str(&json.to_string())
         .map_err(|error| error_json(&format!("malformed {what} json: {error}")))
@@ -80,9 +56,8 @@ impl BattleSession {
         }
     }
 
-    /// Runs the scheduler to the next decision point.
-    /// Returns `{ ok, phase, events }`. Events are drained, so the caller must
-    /// consume them; calling twice without animating loses the first batch.
+    /// Runs the scheduler to the next decision point. Returns `{ ok, phase, events }`.
+    /// Events are drained, so calling twice without consuming them loses the first batch.
     #[func]
     fn advance(&mut self) -> GString {
         let Some(battle) = self.battle.as_mut() else {
@@ -97,14 +72,8 @@ impl BattleSession {
         json_to_gstring(&payload)
     }
 
-    /// Submits one command for the awaiting actor.
-    /// `command_json` examples:
-    ///   `{"kind":"attack","target":3}`
-    ///   `{"kind":"skill","skill":"skill.tempo_halt","target":3}`
-    ///   `{"kind":"guard"}` / `{"kind":"wait"}`
-    ///
-    /// A rejected command leaves the turn with the actor on purpose, so the UI
-    /// can show the reason and re-prompt.
+    /// Submits a command such as `{"kind":"skill","skill":"skill.tempo_halt","target":3}`.
+    /// A rejected command leaves the turn with the actor, so the UI can show why and ask again.
     #[func]
     fn submit(&mut self, command_json: GString) -> GString {
         let Some(battle) = self.battle.as_mut() else {
@@ -130,8 +99,7 @@ impl BattleSession {
         }
     }
 
-    /// Lets the AI act for the current actor. Used for enemy turns and
-    /// auto-battle.
+    /// Lets the AI act for the current actor, for enemy turns and auto-battle.
     #[func]
     fn step_with_ai(&mut self) -> GString {
         let Some(battle) = self.battle.as_mut() else {
@@ -146,8 +114,7 @@ impl BattleSession {
         json_to_gstring(&payload)
     }
 
-    /// Full state snapshot for the HUD. Also a complete save payload: there is
-    /// no hidden state outside BattleState.
+    /// Full state snapshot for the HUD, and a complete save: no state lives outside BattleState.
     #[func]
     fn state_json(&self) -> GString {
         let Some(battle) = self.battle.as_ref() else {
@@ -159,14 +126,8 @@ impl BattleSession {
         }
     }
 
-    /// Fixed numbers of the rules that the presentation needs to draw against
-    /// but must not restate: `{ ok, tempo_threshold }`.
-    ///
-    /// The tempo panel fills each combatant's bar toward the value the
-    /// scheduler actually acts at. Copying `1000` into GDScript would be a
-    /// second definition of a rule, the kind that drifts silently the first
-    /// time the core changes it. Works before `create`, since it reads no
-    /// battle.
+    /// Rule numbers the screen draws against: `{ ok, tempo_threshold }`. Works before `create`.
+    /// Read them here, because a copy in GDScript would drift from the core.
     #[func]
     fn constants(&self) -> GString {
         let payload = serde_json::json!({

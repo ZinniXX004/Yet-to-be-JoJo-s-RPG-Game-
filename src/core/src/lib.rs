@@ -1,21 +1,11 @@
-//! `rpg_core` -- deterministic, engine-agnostic turn-based battle simulation.
+//! `rpg_core`: deterministic, engine-agnostic turn-based battle simulation.
 //!
-//! Invariants that the rest of the project depends on:
+//! 1. No engine types: this crate builds and tests without Godot.
+//! 2. No ambient state: the RNG lives in [`BattleState`]; no clock, no threads, no float math.
+//! 3. No content in code: everything comes from `data/*.json` via [`Database`].
 //!
-//! 1. **No engine types.** This crate compiles and tests without Godot.
-//! 2. **No ambient state.** The RNG lives inside [`BattleState`], never in a
-//!    global. There is no clock access, no threading, and no float math.
-//! 3. **No content in code.** Characters, stands, and skills come from
-//!    `data/*.json` via [`Database`].
-//!
-//! Together those give the central property: the same seed plus the same
-//! sequence of [`Command`]s always produces the same sequence of [`Event`]s.
-//! That is what makes battles replayable, testable, and cheap to serialize.
-//!
-//! It is also what makes [`sim`] possible: replaying a fixed list of seeds is
-//! only a measurement if the same list always produces the same battles. The
-//! balance harness lives here, in the library, rather than in the binary that
-//! prints it, so that its output can be asserted on in a test.
+//! So the same seed and the same [`Command`]s always produce the same [`Event`]s.
+//! Replays, tests and the balance harness in [`sim`] depend on that.
 
 pub mod ai;
 pub mod battle;

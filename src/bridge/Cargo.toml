@@ -17,12 +17,6 @@ crate-type = ["cdylib"]
 rpg-core = { path = "../core" }
 serde_json = { workspace = true }
 
-# Pinned with `=` on purpose. godot-rust is pre-1.0 and ships breaking changes in
-# minor releases; an accidental bump would break the build at the worst possible
-# time. Bump this deliberately, read the migration guide, and note it in
-# CHANGELOG.md.
-#
-# After every bump, read the API version in Godot's startup line, "Initialize
-# godot-rust (API v...)", and keep compatibility_minimum in
-# src/game/rpg.gdextension equal to it. No cargo command reports it.
+# Pinned with `=`: godot-rust is pre-1.0 and its minor releases break. Read its migration guide.
+# After a bump, set compatibility_minimum in rpg.gdextension to the API version Godot prints.
 godot = "=0.5.6"

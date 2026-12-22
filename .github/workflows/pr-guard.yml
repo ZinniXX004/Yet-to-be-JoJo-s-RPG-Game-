@@ -1,23 +1,9 @@
-# Enforces the one rule the protect-main ruleset cannot express: main accepts
-# pull requests from development and from nothing else.
+# main accepts pull requests from development only, which a ruleset cannot express.
+# Its check, `main accepts development only`, must be required by the protect-main ruleset, see
+# docs/RELEASING.md section 4.
 #
-# The ruleset requires a pull request and a green `ci`, but a ruleset has no
-# condition on a pull request's source branch, so until this workflow existed
-# "main only takes development" was a habit rather than a rule. Any topic
-# branch could open a pull request into main and merge once ci passed.
-#
-# Why a separate workflow rather than a job in ci.yml:
-#  - It must also run on `edited`, because retargeting an open pull request
-#    from development to main is an edit. ci.yml does not listen for edits (it
-#    would re-run the whole matrix whenever a description changed), and a ci
-#    result recorded while the PR targeted development would otherwise still
-#    satisfy main's required check for the same commit.
-#  - `ci` treats a skipped job as a failure, so a job that only applies to
-#    pull requests into main cannot live under it without always running.
-#
-# To take effect, the check this job reports, `main accepts development only`,
-# has to be added to the required status checks of the protect-main ruleset.
-# That is a repository setting; see docs/RELEASING.md section 4.
+# Not a job in ci.yml: retargeting an open pull request to main is an `edited` event, which ci.yml
+# ignores, and `ci` counts a skipped job as a failure.
 
 name: PR guard
 
@@ -34,9 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # The branch name and repository come from the pull request, which the
-      # author controls, so they are passed through env and never expanded
-      # inside the script itself.
+      # The author controls these values, so they come through env and never expand inside the script.
       - name: Check the source branch
         env:
           HEAD_REF: ${{ github.head_ref }}

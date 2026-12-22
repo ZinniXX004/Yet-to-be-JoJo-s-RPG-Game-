@@ -1,16 +1,12 @@
 extends Control
-## Title screen: lists every encounter in data/matchups.json, runs the battle
-## scene for the chosen one, and takes the player back here after the result.
-##
-## Any argument after `--` skips the list for the first battle, so the command
-## line documented in battle_view.gd keeps working.
+## Lists every encounter in data/matchups.json, runs the chosen battle and returns here after it.
+## Any argument after `--` skips the list for the first battle, see docs/DEVELOPMENT.md section 3.1.
 
 const Palette := preload("res://scripts/palette.gd")
 const BATTLE_SCENE := preload("res://scenes/battle_view.tscn")
 const DATA_DIR := "res://data"
 
-# Coordinates are for the project's fixed 1280 x 720 canvas. Every gutter leans
-# by the same slope, as docs/DESIGN.md asks.
+# For the project's fixed 1280 x 720 canvas. Every gutter leans the same, as docs/DESIGN.md asks.
 const LIST_PANEL := [Vector2(16, 96), Vector2(716, 96), Vector2(626, 704), Vector2(16, 704)]
 const PARTY_PANEL := [Vector2(732, 96), Vector2(1000, 96), Vector2(940, 500), Vector2(672, 500)]
 const FOE_PANEL := [Vector2(1016, 96), Vector2(1264, 96), Vector2(1264, 500), Vector2(956, 500)]
