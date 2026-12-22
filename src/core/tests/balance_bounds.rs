@@ -1,15 +1,8 @@
-//! The M2 exit criterion, expressed as a test rather than as a paragraph.
+//! Every encounter in `data/matchups.json` must land inside its declared band over its seeds.
+//! A guaranteed win and a guaranteed loss are both defects.
 //!
-//! Every encounter declared in `data/matchups.json` is replayed over its fixed
-//! seed list, and its win rate must land inside the band the content author
-//! wrote down. A matchup that is a guaranteed win or a guaranteed loss fails
-//! here, which is the entire point: an unwinnable boss is a defect, and so is a
-//! boss that cannot lose.
-//!
-//! When this test fails, the correct response is almost never to widen the band.
-//! It is to change the numbers in `data/*.json` until the fight is a fight. The
-//! band is a statement of design intent; moving it to match the current content
-//! turns the test into a thermometer that reports its own reading.
+//! When this fails, change the numbers in `data/*.json`, not the band. The band states the design;
+//! moved to fit the content, it measures nothing.
 
 use rpg_core::{parse_matchups, run_batch, run_matchup, Database, Matchup};
 
@@ -117,9 +110,7 @@ fn every_encounter_lands_inside_its_declared_win_rate_band() {
     );
 }
 
-/// A batch is a measurement, and a measurement that changes between two
-/// identical runs is not one. This guards the harness itself rather than the
-/// content.
+/// Guards the harness, not the content: two identical runs must agree.
 #[test]
 fn a_batch_is_reproducible() {
     let db = database();

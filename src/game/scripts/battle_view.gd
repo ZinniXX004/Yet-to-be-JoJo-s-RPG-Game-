@@ -1,57 +1,14 @@
 extends Control
-## Presentation-only battle driver.
+## Presentation only. Never compute an outcome: read events and animate them.
+## Never copy a core formula: every number comes from an event or the state snapshot.
+## Never assume an action succeeded: check `ok` and show `error`.
 ##
-## Hard rules:
-##  1. Never compute an outcome; only read events and animate them.
-##  2. Never duplicate a core formula. Numbers must come from an event or
-##     the state snapshot (e.g. the turn order sorts by the already-computed
-##     `tempo` field the same way Battle::ready_actor does; it does not
-##     recompute effective speed, which lives behind Combatant::spd).
-##  3. Never assume an action succeeded; check `ok` and surface `error`.
-##
-## The UI below is built procedurally instead of being authored in
-## battle_view.tscn, which only owns the root Control and this script. The
-## fighters' panels are drawn (see _draw_stage), the menus are real buttons.
-## The look follows docs/DESIGN.md; coordinates are for the project's fixed
-## 1280 x 720 canvas.
-##
-## Data note: content lives in the repo-level /data directory and is copied
-## into res://data by tools/sync_data.*; do not fork the JSON by hand.
-##
-## Number note: GDScript's JSON has no integer type, so parsed numbers arrive
-## as floats; the Rust bridge normalizes them back to integers at the
-## boundary. Do not re-round them here.
-##
-## Event note: every case below reads fields by *name*, never by position, so
-## a new field on an existing event cannot break this script. A new event
-## *kind* can: unrecognised kinds fall to the catch-all, dump raw JSON into
-## the log and push a warning. When rpg-core gains a variant, it needs a case
-## here; the headless smoke test fails on that warning until it has one.
-##
-## title.gd starts this scene and sets `chosen_encounter`. When that is empty
-## the command line decides, everything after `--` on the Godot command line:
-##   --encounter=<id>  an encounter from data/matchups.json (default
-##                     matchup.dio_boss), so the screen plays the same fights
-##                     the balance harness measures instead of a roster
-##                     hard-coded here, which had drifted from every one of them
-##   --seed=<n>        replay one battle exactly; default is the clock
-##   --autoplay        the AI plays the party too
-##   --quit-on-end     exit when the battle ends: 0 for any outcome, 1 if the
-##                     battle could not be set up or advanced
-## tools/godot_smoke.py combines all four to play every encounter in CI.
-##
-## What the screen shows, and where each number comes from (#18):
-##   - Numbers landing on a fighter's panel: one per damaged, healed,
-##     status_damaged, status_healed, missed and status_resisted event, with
-##     the event's own amount. Nothing is summed, rounded or predicted here, so
-##     every number on screen is a number in the log.
-##   - Conditions on each panel: the state snapshot's `statuses`, with
-##     `remaining` (turns of that combatant's own left), plus "frozen" while
-##     `tempo_lock` is above zero.
-##   - The turn order: who acts, then everyone else by `tempo`, in the order
-##     Battle::ready_actor breaks ties (higher tempo first, then the lower
-##     index). It is the order now, not a forecast: a slow fighter ahead can
-##     still be overtaken. Downed combatants stay in it, marked down.
+## The look follows docs/DESIGN.md, on a fixed 1280 x 720 canvas.
+## Parsed numbers arrive as floats; the bridge turns them into integers, so do not round them here.
+## A new event kind needs a case below. The smoke test fails on the warning until it has one.
+## The turn order sorts by `tempo` as Battle::ready_actor does. It is the order now, not a forecast.
+## title.gd sets `chosen_encounter`. When it is empty the command line decides, see
+## docs/DEVELOPMENT.md section 3.1.
 
 signal again_requested(encounter_id: String)
 signal list_requested(encounter_id: String)
@@ -62,19 +19,15 @@ enum Menu { NONE, COMMAND, TARGET, END }
 
 const DATA_DIR := "res://data"
 const DEFAULT_ENCOUNTER := "matchup.dio_boss"
-# Seeds reach Rust through GDScript's JSON, whose numbers are doubles; above
-# 2^53 a seed would change on the way and the battle would not replay.
+# Seeds reach Rust as JSON doubles; above 2^53 one would change on the way and not replay.
 const MAX_SEED := 9007199254740992
 
-# Command::Attack and Command::Guard always resolve to these ids in
-# rpg-core regardless of a combatant's skill list (see resolve.rs). Every
-# combatant's skills also include both; this only decides which button
-# they appear under.
+# The ids Command::Attack and Command::Guard always resolve to, see resolve.rs.
+# Every combatant has both; this only decides which button they appear under.
 const BASIC_ATTACK_ID := "skill.strike"
 const GUARD_ID := "skill.guard_stance"
 
-# Statuses whose potency is meaningless (stun is on/off; data/skills.json
-# always sets its potency to 0).
+# Statuses that are only on or off, so their potency means nothing.
 const BINARY_STATUSES := ["stun"]
 
 const STATUS_NAMES := {
@@ -254,8 +207,7 @@ func _parse_args() -> bool:
 		else:
 			push_warning("ignoring unknown argument '%s'" % arg)
 
-	# Validated after the loop, so --quit-on-end is known however the
-	# arguments were ordered and a bad seed exits instead of hanging.
+	# Checked after the loop, so --quit-on-end is known whatever the order of the arguments.
 	if not seed_text.is_empty():
 		if not seed_text.is_valid_int() or seed_text.to_int() < 0 or seed_text.to_int() >= MAX_SEED:
 			_fail("--seed must be a whole number from 0 to 2^53 - 1, got '%s'" % seed_text)
@@ -300,8 +252,7 @@ func _fail(message: String) -> void:
 
 
 func _finish(outcome: String) -> void:
-	# One machine-readable line per battle. tools/godot_smoke.py requires it,
-	# so a battle that silently never ended cannot pass for one that did.
+	# tools/godot_smoke.py requires this line, so a battle that never ended cannot pass.
 	print("[battle] finished encounter=%s seed=%d outcome=%s" % [_encounter_id, _seed, outcome])
 	if _quit_on_end:
 		get_tree().quit(0)
@@ -468,8 +419,7 @@ func _show_end_menu(can_repeat: bool) -> void:
 	_focus_row(0)
 
 
-# Empties the command area for `menu`. The log has the area to itself while
-# events play, and shares it with the two buttons at the end.
+# Empties the command area for `menu`. While events play the log has the area to itself.
 func _open_menu(menu: Menu) -> void:
 	_menu = menu
 	for row in _command_box.get_children():
@@ -592,9 +542,7 @@ func _render_event(event: Dictionary) -> void:
 				int(event.get("amount", 0)), _status_name(String(event.get("status", ""))),
 			], 30)
 		"healed":
-			# The event now names a healer, so a drain's self-heal and a heal
-			# cast on someone else can finally read as the different actions
-			# they are. Before this they were the same sentence.
+			# A drain's self-heal and a heal cast on someone else read as different actions.
 			var healer: int = int(event.get("actor", -1))
 			var healed: int = int(event.get("target", -1))
 			if healer == healed:
@@ -605,8 +553,7 @@ func _render_event(event: Dictionary) -> void:
 				])
 			_spawn_float(healed, "+%d" % int(event.get("amount", 0)), 76)
 		"status_healed":
-			# The mirror of status_damaged: recovery with no actor, so the
-			# condition is named instead of anyone acting.
+			# Recovery with no actor, so the condition is named instead.
 			_log_line("%s recovers %d HP from %s." % [
 				_name(event.get("target")), int(event.get("amount", 0)),
 				_status_name(String(event.get("status", ""))),
@@ -644,8 +591,8 @@ func _refresh() -> void:
 	_lay_out()
 
 
-# Puts at most two fighters in colour: who acts and who is aimed at. `tagged`
-# lists everyone the action reaches when that is more than the one in colour.
+# Colours at most two fighters: who acts and who is aimed at.
+# `tagged` lists everyone the action reaches.
 func _aim(actor: int, target: int, tagged: Array = [target]) -> void:
 	if target == actor:
 		target = -1
@@ -660,8 +607,8 @@ func _aim(actor: int, target: int, tagged: Array = [target]) -> void:
 	_lay_out()
 
 
-# Gives every fighter a panel: one large panel per side, the rest of the side in
-# a narrow column. `left` and `right` are where the edges meet the stage's top.
+# One large panel per side, the rest of the side in a narrow column.
+# `left` and `right` are where the edges meet the stage's top.
 func _lay_out() -> void:
 	_panels.clear()
 	for team in _lead:
@@ -877,8 +824,8 @@ func _wrap(font: Font, font_size: int, text: String, width: float) -> Array:
 	return lines
 
 
-# Draws one line with its top left corner at `at` and returns its width. A
-# `ground` colour behind it keeps the text readable over figures and lines.
+# Draws one line with its top left corner at `at` and returns its width.
+# A `ground` colour keeps it readable over figures and lines.
 func _text(font: Font, font_size: int, at: Vector2, text: String, color: Color, ground := Color.TRANSPARENT) -> float:
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var height := Palette.line_height(font, font_size)
@@ -973,8 +920,7 @@ func _draw_speed_lines(shape: PackedVector2Array, index: int, longest: float) ->
 
 
 func _spawn_float(target: int, text: String, font_size: int) -> void:
-	# The text is built by the caller from one event's own fields. This
-	# function only decides where it appears and when it leaves.
+	# The caller builds the text from one event's own fields; this only places it.
 	if not _panels.has(target):
 		return
 	var label := Label.new()
@@ -982,8 +928,7 @@ func _spawn_float(target: int, text: String, font_size: int) -> void:
 	label.add_theme_color_override("font_outline_color", Palette.INK)
 	label.add_theme_constant_override("outline_size", 16 if font_size > 40 else 10)
 	label.rotation = FLOAT_TILT
-	# Numbers that land on the same panel in quick succession stack upward
-	# instead of overprinting each other.
+	# Numbers that land on one panel in quick succession stack upward.
 	var stack: int = _float_stack.get(target, 0)
 	_float_stack[target] = stack + 1
 	label.set_meta("target", target)
@@ -1001,8 +946,7 @@ func _spawn_float(target: int, text: String, font_size: int) -> void:
 	tween.tween_callback(_on_float_done.bind(target, label))
 
 
-# Kept apart from _spawn_float because a number stays on its fighter when a new
-# turn moves the panels under it.
+# Apart from _spawn_float, because a number follows its fighter when the panels move.
 func _place_float(label: Label) -> void:
 	var panel: Dictionary = _panels.get(label.get_meta("target"), {})
 	if panel.is_empty():
@@ -1091,8 +1035,7 @@ func _build_ui() -> void:
 	Palette.style(_hint, Palette.TEXT, 17)
 	add_child(_hint)
 
-	# Added last so landing numbers draw above everything; it ignores the
-	# mouse so it never steals a click meant for a button underneath.
+	# Last, so numbers draw above everything. It ignores the mouse, so it never takes a click.
 	_float_layer = Control.new()
 	_float_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_float_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE

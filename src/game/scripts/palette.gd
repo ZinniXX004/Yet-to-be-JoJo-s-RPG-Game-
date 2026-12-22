@@ -1,6 +1,5 @@
 extends RefCounted
-## The colours, fonts and panel lean of docs/DESIGN.md, in one place so every
-## screen agrees.
+## The colours, fonts and panel lean of docs/DESIGN.md, in one place.
 
 const INK := Color("15120f")
 const PAPER := Color("f3ecdd")
@@ -15,8 +14,7 @@ const ACCENTS := {
 }
 
 const DISPLAY := preload("res://fonts/DelaGothicOne-Regular.ttf")
-# Barlow's digits are proportional by default. The .import files turn on `tnum`
-# (1953396077 is that tag as a number), so figures line up and do not jump.
+# The .import files turn on `tnum` (tag 1953396077), so digits share one width and do not jump.
 const TEXT := preload("res://fonts/BarlowSemiCondensed-Medium.ttf")
 const STRONG := preload("res://fonts/BarlowSemiCondensed-SemiBold.ttf")
 const NUMBERS := preload("res://fonts/BarlowSemiCondensed-Bold.ttf")

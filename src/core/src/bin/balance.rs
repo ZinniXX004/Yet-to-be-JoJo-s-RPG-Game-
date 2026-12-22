@@ -1,56 +1,16 @@
-//! `balance` -- headless balance harness runner.
+//! `balance`: the headless balance harness. Exits 1 when a matchup misses its band or stalls.
+//! All I/O lives here. Every statistic comes from a tested method in `rpg_core::report`.
 //!
-//! All I/O for the harness lives here and nowhere else. The simulation and the
-//! statistics are in `rpg_core::sim` and `rpg_core::report`, which know nothing
-//! about files, stdout or exit codes; this binary reads content, calls
-//! [`rpg_core::run_batch`], prints, and decides whether the numbers are
-//! acceptable. That split is what keeps `rpg-core` free of I/O while still
-//! shipping a usable tool.
-//!
-//! It also means this binary must not *derive* statistics. Every figure in the
-//! table comes from a method on the report, because a column computed here is a
-//! second definition of a number that nothing tests -- which is exactly how
-//! `miss%` was wrong for two releases.
-//!
-//! ```text
-//! cargo run -p rpg-core --bin balance
-//! cargo run -p rpg-core --bin balance -- --json > ../balance-report.json
-//! cargo run -p rpg-core --bin balance -- --matchups ../data/matchups.json
-//! cargo run -p rpg-core --bin balance -- --only matchup.dio_boss
-//! ```
-//!
-//! Exit code 1 when a matchup falls outside its declared band or stalls, so the
-//! same command works as a CI gate. `--no-fail` reports without judging, which
-//! is what you want while actively retuning numbers.
-//!
-//! # Probing
-//!
-//! `--combatants`, `--stands` and `--skills` replace the compiled-in content
-//! with a file. This exists for one purpose: measuring how a stat maps to a win
-//! rate needs several variants of the same enemy in a single run, and editing
-//! shipped content once per variant would put five throwaway combatants in
-//! `data/` and five commits in the history for numbers nobody intends to keep.
-//! Probe rosters live in `tools/probe/`, where the game, the data validator and
-//! the CI gate never see them:
-//!
-//! ```text
-//! cargo run -q -p rpg-core --bin balance -- \
-//!     --combatants ../tools/probe/combatants.probe.json \
-//!     --matchups   ../tools/probe/matchups.probe.json \
-//!     --no-fail
-//! ```
-//!
-//! A probe run is a measurement, never a release gate. The gate is
-//! `cargo run -p rpg-core --bin balance` with no arguments, which can only ever
-//! read the content the build was made from.
+//! `--json` prints the report, `--only <id>` runs one matchup, `--no-fail` reports without judging.
+//! `--combatants`, `--stands`, `--skills` and `--matchups` replace compiled-in content for probes,
+//! see `tools/probe/README.md`. A probe is a measurement; the gate runs without arguments.
 
 use std::process::ExitCode;
 
 use rpg_core::report::{BatchReport, CombatantStats, MatchupReport};
 use rpg_core::{parse_matchups, run_batch, Database, Matchup};
 
-// Compiled in, exactly like the determinism test, so that an argument-free run
-// measures the content this build was made from and nothing else.
+// Compiled in, so a run without arguments measures exactly the content of this build.
 const STANDS: &str = include_str!("../../../../data/stands.json");
 const SKILLS: &str = include_str!("../../../../data/skills.json");
 const COMBATANTS: &str = include_str!("../../../../data/combatants.json");
@@ -153,12 +113,8 @@ fn main() -> ExitCode {
     }
 }
 
-/// `Ok(None)` means help was requested; hand-rolled rather than pulling in an
-/// argument parser, because a dependency in `rpg-core` is a dependency in every
-/// consumer of the library, including the Godot bridge.
-///
-/// Takes an iterator rather than reading the environment directly so that the
-/// parser is testable.
+/// `Ok(None)` means help was requested. Takes an iterator, so it can be tested.
+/// Hand-rolled, because a dependency of `rpg-core` is one of the Godot bridge too.
 fn parse_args_from<I>(args: I) -> Result<Option<Options>, String>
 where
     I: IntoIterator<Item = String>,
@@ -183,8 +139,7 @@ where
     Ok(Some(options))
 }
 
-/// Pulls the value that follows a flag, naming the flag in the error so that a
-/// missing path is diagnosable without reading the source.
+/// Pulls the value that follows a flag. The error names the flag.
 fn value_for<I>(args: &mut I, flag: &str) -> Result<String, String>
 where
     I: Iterator<Item = String>,
@@ -237,9 +192,7 @@ fn run(options: &Options) -> Result<BatchReport, String> {
 }
 
 fn print_report(report: &BatchReport) {
-    // Two units share one table: four columns are per-battle averages and one
-    // is a whole-batch total. Dio printing `rolls 179` beside `sp/b 179` is a
-    // coincidence, and without this line it reads as a relation.
+    // Per-battle averages and a whole-batch total share one table, so say which is which.
     println!("columns: dealt/b, taken/b, heal/b and sp/b are per-battle averages,");
     println!("where heal/b counts HP a combatant restored through its own actions");
     println!("and never regeneration, which has no healer; rolls counts every");
@@ -285,13 +238,8 @@ fn print_matchup(matchup: &MatchupReport) {
         matchup.median_turns, matchup.shortest_turns, matchup.longest_turns
     );
 
-    // `rolls` is printed next to `miss%` on purpose: the percentage alone cannot
-    // distinguish an accurate attacker from one that never attacked, and both
-    // read as 0%.
-    //
-    // `heal/b` sits next to `dealt/b` for the same reason: those two together
-    // are the only way to tell a support character from a combatant the AI
-    // never lets act, and before this column existed they were identical rows.
+    // `rolls` sits next to `miss%`, because 0% also describes an attacker that never attacked.
+    // `heal/b` sits next to `dealt/b`, to tell a healer from a combatant that never acts.
     println!(
         "  {:<20} {:>6} {:>8} {:>8} {:>8} {:>8} {:>7} {:>7} {:>7}",
         "combatant", "team", "dealt/b", "taken/b", "heal/b", "sp/b", "rolls", "miss%", "alive%"
@@ -315,11 +263,7 @@ fn print_matchup(matchup: &MatchupReport) {
         );
     }
 
-    // What each combatant actually did. Printed as its own block rather than as
-    // a column because the repertoire is a list of variable length, and printed
-    // at all because every behavioural claim made about this AI before this
-    // block existed was inferred from `rolls` and `sp/b` -- and the inferences
-    // were wrong.
+    // What each combatant actually did. A block, because the list of skills varies in length.
     println!("  actions by skill");
     for stats in &matchup.combatants {
         println!(
@@ -329,13 +273,8 @@ fn print_matchup(matchup: &MatchupReport) {
         );
     }
 
-    // Called out explicitly because it is invisible in a win rate and is almost
-    // always a targeting defect rather than a design choice.
-    //
-    // The wording tracks what `inert_combatants` actually selects, which is a
-    // combatant that neither dealt damage nor healed. Saying "dealt no damage"
-    // would name a wider set than the one being printed, and would read as an
-    // accusation against a support character doing its job.
+    // A win rate hides this, and it is almost always a targeting defect.
+    // Inert means neither damage nor healing, so the text must say both.
     let inert = matchup.inert_combatants();
     if !inert.is_empty() {
         let names: Vec<&str> = inert.iter().map(|stats| stats.name.as_str()).collect();
@@ -344,8 +283,7 @@ fn print_matchup(matchup: &MatchupReport) {
             names.join(", ")
         );
     }
-    // Arithmetically impossible, so it can only mean the accounting in
-    // `sim::accumulate` drifted again. Louder than a wrong percentage.
+    // Arithmetically impossible, so the accounting in `sim::accumulate` is wrong.
     let miscounted = matchup.miscounted_combatants();
     if !miscounted.is_empty() {
         let names: Vec<&str> = miscounted.iter().map(|stats| stats.name.as_str()).collect();
@@ -354,8 +292,7 @@ fn print_matchup(matchup: &MatchupReport) {
             names.join(", ")
         );
     }
-    // Same class of defect, one field over: a breakdown that does not sum to
-    // the action count is describing a different set of turns than the table.
+    // A breakdown that does not sum to the action count describes other turns than the table.
     let unattributed = matchup.unattributed_combatants();
     if !unattributed.is_empty() {
         let names: Vec<String> = unattributed
@@ -386,8 +323,7 @@ fn print_matchup(matchup: &MatchupReport) {
 fn skill_breakdown(stats: &CombatantStats) -> String {
     let ranked = stats.skill_uses_ranked();
     if ranked.is_empty() {
-        // Distinct from "used nothing but the basic attack": this combatant
-        // never got a turn, or the accounting lost it.
+        // This combatant never got a turn, or the accounting lost it.
         return "-".to_string();
     }
     ranked
@@ -404,8 +340,7 @@ fn skill_breakdown(stats: &CombatantStats) -> String {
         .join(", ")
 }
 
-/// Drops the `skill.` namespace for width. Presentation only -- the JSON report
-/// keeps the full id, because that is the one a content file can be grepped for.
+/// Drops the `skill.` prefix for width. The JSON report keeps the full id.
 fn short_skill(id: &str) -> &str {
     id.strip_prefix("skill.").unwrap_or(id)
 }
@@ -468,8 +403,7 @@ mod tests {
         );
     }
 
-    /// A path is mandatory, and swallowing the *next flag* as the path would
-    /// turn a typo into a confusing "could not read '--json'".
+    /// Taking the next flag as the path would hide a typo behind a confusing read error.
     #[test]
     fn a_flag_that_needs_a_value_never_eats_the_next_flag() {
         let error = parse_args_from(args(&["--combatants", "--json"])).unwrap_err();
@@ -487,9 +421,7 @@ mod tests {
             .contains("--sweep"));
     }
 
-    /// The breakdown is read to decide what to change next, so its order and its
-    /// shares are part of the tool, not decoration. An idle combatant must be
-    /// distinguishable from one that only ever punched.
+    /// Order and shares are part of the tool, and an idle combatant must not look like a puncher.
     #[test]
     fn a_breakdown_line_ranks_by_use_and_marks_an_idle_combatant() {
         let mut jotaro = CombatantStats::new("pc.jotaro", "Jotaro", Team::Party);
@@ -518,8 +450,7 @@ mod tests {
         assert_eq!(skill_breakdown(&idle), "-");
     }
 
-    /// Without a path the compiled-in text is used as it is; with one, the
-    /// file is read, and a file that cannot be read is an error naming it.
+    /// Without a path the compiled-in text is used; a file that cannot be read is named in the error.
     #[test]
     fn content_is_the_compiled_in_text_unless_a_path_is_given() {
         assert_eq!(content(None, "[1, 2]"), Ok("[1, 2]".to_string()));

@@ -1,15 +1,10 @@
 //! Turns a [`Command`] into [`Event`]s.
 //!
-//! Contract, in order:
-//!
-//! 1. Validate everything (actor alive, skill known, SP available, target legal)
-//!    **before** mutating anything. A rejected command must leave the state
-//!    untouched and the turn unspent, so the UI can explain and re-prompt.
+//! 1. Validate everything before mutating anything: a rejected command leaves the state untouched.
 //! 2. Mutate, emitting one event per observable fact.
 //! 3. Return the tempo cost actually consumed.
 //!
-//! There is no `match` on a specific skill id anywhere below. Basic attack and
-//! guard are ordinary data entries; the only thing the code knows is their id.
+//! Never `match` on a skill id: basic attack and guard are data, and the code knows only their ids.
 
 use crate::command::Command;
 use crate::data::{
@@ -18,15 +13,11 @@ use crate::data::{
 use crate::event::Event;
 use crate::state::{BattleState, TEMPO_THRESHOLD};
 
-/// Content ids the engine looks up by name. These two are the only ids the code
-/// knows about, and both have code fallbacks so a missing entry degrades into a
-/// sane default instead of a panic.
+/// The only content ids the code knows. Both have fallbacks, so a missing entry cannot panic.
 pub const BASIC_ATTACK_ID: &str = "skill.strike";
 pub const GUARD_ID: &str = "skill.guard_stance";
 
-/// Used only if `data/skills.json` is missing the basic attack. The validator
-/// should catch that first; this exists so that a content mistake cannot make
-/// the game unplayable.
+/// Used only if `data/skills.json` has no basic attack, so a content mistake stays playable.
 fn fallback_attack() -> SkillDef {
     SkillDef {
         id: BASIC_ATTACK_ID.to_string(),
@@ -78,9 +69,7 @@ pub fn resolve_command(
         None => return Err(format!("no combatant at index {actor}")),
     }
 
-    // Waiting is deliberately free of validation: it is the escape hatch that
-    // guarantees an actor always has a legal move, so the scheduler cannot
-    // deadlock.
+    // Waiting is never validated: it is the move that keeps the scheduler from deadlocking.
     let (skill, requested): (SkillDef, Option<usize>) = match command {
         Command::Wait => {
             log.push(Event::Waited { actor });
@@ -117,8 +106,7 @@ pub fn resolve_command(
         ));
     }
 
-    // Target resolution is the last thing that can fail. After this point the
-    // action is committed.
+    // The last step that can fail. After it the action is committed.
     let targets = resolve_targets(st, actor, skill.target, requested)?;
 
     log.push(Event::ActionUsed {
@@ -136,8 +124,7 @@ pub fn resolve_command(
     }
 
     for target in targets {
-        // Accuracy is rolled per target, so a multi-target skill can partially
-        // miss. Friendly effects never roll; see TargetKind::is_hostile.
+        // Rolled per target, so an area skill can partly miss. Friendly effects never roll.
         if skill.target.is_hostile() && !st.rng.chance(skill.accuracy) {
             log.push(Event::Missed { actor, target });
             continue;
@@ -151,10 +138,7 @@ pub fn resolve_command(
 }
 
 /// Expands a target kind into concrete indices.
-///
-/// A `None` request on a single-target skill falls back to the first legal
-/// target instead of erroring: AI and scripted actions should not be able to
-/// waste a turn on an omitted field.
+/// A missing target falls back to the first legal one, so an omitted field cannot waste a turn.
 fn resolve_targets(
     st: &BattleState,
     actor: usize,
@@ -202,14 +186,10 @@ fn apply_effect(
         Effect::Drain { power, element } => {
             let (amount, crit) = compute_damage(st, actor, target, power, element, 0);
             let dealt = deal_damage(st, actor, target, amount, crit, element, log);
-            // Recovery is based on damage *actually dealt*, not on the rolled
-            // amount, so overkill does not become a healing exploit.
+            // Based on damage actually dealt, so overkill does not heal.
             let recovered = heal(st, actor, dealt / 2);
             if recovered > 0 {
-                // A self-heal: the drainer is both the healer and the healed.
-                // Both fields name the same index deliberately -- it is one
-                // heal performed by one combatant, and a report must credit it
-                // once, not once per field.
+                // The drainer is both the healer and the healed. A report must credit it once.
                 log.push(Event::Healed {
                     actor,
                     target: actor,
@@ -218,8 +198,7 @@ fn apply_effect(
             }
         }
         Effect::Heal { power } => {
-            // Healing scales on the healer's WILL so that support characters
-            // have a stat to invest in.
+            // Scales on the healer's WILL, so support characters have a stat to invest in.
             let will = st.combatants[actor].will();
             let amount = (power * (100 + will) / 100).max(1);
             let healed = heal(st, target, amount);
@@ -240,8 +219,7 @@ fn apply_effect(
             if !st.combatants[target].alive() {
                 return;
             }
-            // Hostile statuses are resisted by WILL; buffs on your own side are
-            // not, because a buff that randomly fails is only frustrating.
+            // WILL resists hostile statuses only: a buff that randomly fails is only frustrating.
             let hostile = st.combatants[target].team != st.combatants[actor].team;
             let effective = if hostile {
                 (chance - st.combatants[target].will() / 2).clamp(5, 100)
@@ -265,25 +243,15 @@ fn apply_effect(
                 return;
             }
             let combatant = &mut st.combatants[target];
-            // Take the longer lock rather than summing, so chaining the ability
-            // cannot produce an unbounded freeze.
+            // The longer lock, not the sum, so chaining cannot freeze a target without bound.
             combatant.tempo_lock = combatant.tempo_lock.max(ticks);
             log.push(Event::TempoLocked { target, ticks });
         }
     }
 }
 
-/// Integer damage model. See docs/ARCHITECTURE.md for the rationale.
-///
-/// Order of operations, and it is load-bearing: power against attack, minus half
-/// of defence, then the target's resistance to the element, then variance, then
-/// crit. Resistance sits after defence so that it scales the damage that got
-/// through armour rather than the number the skill declared, and before variance
-/// so that the jitter is jitter on what the target really takes.
-///
-/// Stats are copied into locals before touching the RNG: the RNG lives inside
-/// `BattleState`, so holding a borrow on a combatant across the roll would not
-/// borrow-check.
+/// Integer damage model, see docs/ARCHITECTURE.md.
+/// The order is load-bearing: attack, minus half of defence, resistance, variance, crit.
 fn compute_damage(
     st: &mut BattleState,
     actor: usize,
@@ -296,20 +264,17 @@ fn compute_damage(
     let will_actor = st.combatants[actor].will();
     let def = st.combatants[target].def();
     let will_target = st.combatants[target].will();
-    // Clamped here as well as in the validator: content can reach this function
-    // through the bridge without passing the Python validator at all.
+    // Clamped here too, because content can arrive through the bridge without the Python validator.
     let resist = st.combatants[target]
         .resistance(element)
         .clamp(MIN_RESISTANCE, MAX_RESISTANCE);
 
     let base = power * atk / 100;
-    // Floor at 1: no amount of defence makes a target immune, which keeps a
-    // fight from stalling into an unwinnable state.
+    // At least 1: no defence makes a target immune, so a fight cannot stall.
     let mut damage = (base - def / 2).max(1);
 
     if resist != 0 {
-        // The floor is reapplied rather than skipped: at 100 the modifier is
-        // gone, the hit is not.
+        // The floor applies again: at 100 the modifier is gone, the hit is not.
         damage = (damage * (100 - resist) / 100).max(1);
     }
 
@@ -328,10 +293,8 @@ fn compute_damage(
     (damage, crit)
 }
 
-/// Subtracts HP without emitting anything, returning the amount actually lost.
-///
-/// `None` means the target was already down. Both damage paths share this so
-/// that HP can never go negative in one of them and not the other.
+/// Subtracts HP and returns the amount lost, or `None` if the target was already down.
+/// Both damage paths share this, so HP can never go negative in only one of them.
 fn subtract_hp(st: &mut BattleState, target: usize, amount: i32) -> Option<i32> {
     if !st.combatants[target].alive() {
         return None;
@@ -343,18 +306,14 @@ fn subtract_hp(st: &mut BattleState, target: usize, amount: i32) -> Option<i32> 
 }
 
 /// Emits [`Event::Downed`] if the target just reached zero HP.
-///
-/// Shared by every damage path on purpose: a lethal bleed must end the battle
-/// exactly like a lethal sword blow, and duplicating this check is how one of
-/// them eventually stops doing it.
+/// Every damage path shares this, so a lethal bleed ends the battle like a lethal blow.
 fn note_if_downed(st: &BattleState, target: usize, log: &mut Vec<Event>) {
     if st.combatants[target].hp == 0 {
         log.push(Event::Downed { target });
     }
 }
 
-/// Applies damage from an actor's action and returns the amount actually dealt
-/// (never more than the target's remaining HP).
+/// Applies damage from an action and returns the amount dealt, at most the HP that was left.
 pub(crate) fn deal_damage(
     st: &mut BattleState,
     actor: usize,
@@ -379,11 +338,7 @@ pub(crate) fn deal_damage(
     dealt
 }
 
-/// Applies damage caused by a status the target is carrying, such as bleed.
-///
-/// Deliberately separate from [`deal_damage`]: there is no attacker and no
-/// element, so passing the victim's own index as the actor would emit a log
-/// entry claiming the character attacked itself. See [`Event::StatusDamaged`].
+/// Applies damage from a status, such as bleed. It has no attacker, see [`Event::StatusDamaged`].
 pub(crate) fn status_damage(
     st: &mut BattleState,
     target: usize,
@@ -404,12 +359,8 @@ pub(crate) fn status_damage(
     dealt
 }
 
-/// Restores HP and returns the amount actually restored. Healing never revives:
-/// resurrection must be an explicit effect, not an accident of ordering.
-///
-/// Emits nothing. The caller knows whether the recovery came from an action or
-/// from a status, and those are two different events; deciding that here would
-/// mean this function had to guess.
+/// Restores HP and returns the amount restored. Never revives.
+/// Emits nothing, because only the caller knows whether an action or a status healed.
 pub(crate) fn heal(st: &mut BattleState, target: usize, amount: i32) -> i32 {
     let combatant = &mut st.combatants[target];
     if !combatant.alive() || amount <= 0 {
@@ -425,9 +376,7 @@ mod tests {
     use super::*;
     use crate::data::{AiProfile, CombatantDef, Resistances, Stats, Team};
 
-    /// A zero-variance attack at perfect accuracy: the only roll left in the
-    /// pipeline is the crit, and that one lands or not identically in every run
-    /// below because the seed and the roll order are the same.
+    /// No variance and perfect accuracy: only the crit is rolled, identically in every run below.
     fn attack(id: &str, element: Element) -> SkillDef {
         SkillDef {
             id: id.to_string(),
@@ -451,8 +400,7 @@ mod tests {
             id: id.to_string(),
             name: id.to_string(),
             team,
-            // atk 100 and def 0 make the pre-resistance damage exactly the
-            // skill's power, so the assertions below are about one variable.
+            // atk 100 and def 0 make the damage before resistance equal the skill's power.
             stats: Stats {
                 hp: 1000,
                 sp: 0,
@@ -475,8 +423,7 @@ mod tests {
         resist
     }
 
-    /// Resolves one hit against a defender carrying `resist` and returns the
-    /// damage the emitted event reports.
+    /// The damage one hit reports against a defender carrying `resist`.
     fn hit(skill: &str, resist: Resistances) -> i32 {
         let db = Database::new(
             Vec::new(),
@@ -518,9 +465,7 @@ mod tests {
     #[test]
     fn a_resisted_element_lands_for_less_and_a_vulnerable_one_for_more() {
         let neutral = hit("skill.flame", Resistances::new());
-        // Ratios rather than literals: the crit roll is identical across the
-        // three runs, so a literal would be asserting the roll as much as the
-        // resistance, and would have to change if the seed ever did.
+        // Ratios, not literals, so the test does not pin the crit roll.
         assert_eq!(
             hit("skill.flame", table(Element::Fire, 50)) * 2,
             neutral,
@@ -544,10 +489,7 @@ mod tests {
         assert_eq!(hit("skill.jab", table(Element::Fire, 75)), neutral);
     }
 
-    /// A support skill and a drain both name a healer, and the drain names the
-    /// same combatant twice on purpose. The report layer relies on that: it
-    /// credits `actor`, so a self-heal must arrive as one event with one actor
-    /// rather than as something a reader has to de-duplicate.
+    /// A drain names the same combatant twice in one event, and the report credits `actor` once.
     #[test]
     fn a_heal_names_the_combatant_that_performed_it() {
         fn mender(id: &str, team: Team, skills: &[&str]) -> CombatantDef {
@@ -671,8 +613,7 @@ mod tests {
         }
     }
 
-    /// One party fighter (index 0) against one foe (index 1), both knowing
-    /// every skill in `skills`, with the stats of [`fighter`], on seed 7.
+    /// One party fighter (0) against one foe (1), both knowing every skill in `skills`, on seed 7.
     fn duel(skills: Vec<SkillDef>) -> (Database, BattleState) {
         let ids: Vec<String> = skills.iter().map(|def| def.id.clone()).collect();
         let known: Vec<&str> = ids.iter().map(String::as_str).collect();
@@ -733,8 +674,7 @@ mod tests {
         assert!(log.is_empty());
     }
 
-    /// Content without `skill.guard` still guards: the built-in stance costs
-    /// three fifths of a turn and raises defence by half for two turns.
+    /// The built-in stance costs three fifths of a turn and raises defence by half for two turns.
     #[test]
     fn guarding_without_a_guard_skill_uses_the_built_in_stance() {
         let (db, mut st) = duel(vec![attack("skill.jab", Element::Physical)]);
@@ -893,8 +833,7 @@ mod tests {
         assert!(!st.combatants[1].alive());
     }
 
-    /// Variance 10 on a 100-damage hit draws every whole percent from 90 to
-    /// 110 and nothing outside it, before any crit.
+    /// Variance 10 on a 100-damage hit draws every whole percent from 90 to 110 and nothing else.
     #[test]
     fn variance_spreads_a_hit_over_its_whole_declared_range() {
         let (_, mut st) = duel(vec![attack("skill.jab", Element::Physical)]);
@@ -911,8 +850,7 @@ mod tests {
         assert_eq!(seen.len(), 21, "every value from 90 to 110 occurs");
     }
 
-    /// Crit chance is 5% plus half the actor's lead in will. Equal wills give
-    /// 5% however high they are; a 60-point lead gives 35%.
+    /// 5% plus half the actor's lead in will: equal wills give 5%, a 60-point lead gives 35%.
     #[test]
     fn the_crit_chance_follows_the_difference_in_will() {
         let crits = |will_actor: i32, will_target: i32| {

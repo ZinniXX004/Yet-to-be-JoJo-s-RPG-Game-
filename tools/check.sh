@@ -6,22 +6,10 @@
 #                              balance diff self-test (seconds);
 #                              this is what the pre-push hook runs
 #
-# Why this file exists: all five CI failures between late July and September
-# 2026 were checks that could have run locally -- the probe mirror twice (#29,
-# #33), rustfmt twice (#22, feat/ai-scored-choice), typos once
-# (feat/more-enemies). The list
-# in docs/DEVELOPMENT.md did not include --mirror and called typos optional, so
-# "run the local checks" and "run what CI runs" had quietly become different
-# things. A list a person copies by hand drifts; a script CI and humans share
-# cannot. When a job is added to ci.yml, add it here in the same commit.
+# A job added to ci.yml goes here and into tools/check.ps1 in the same commit.
 #
-# Not reproduced: the lychee link check (network-bound; see DEVELOPMENT.md) and
-# the exported build, which needs Godot's export templates.
-# cargo-deny runs only if installed, because it also needs the network. The
-# Godot smoke test runs only if a Godot binary is found ($GODOT, or godot on
-# PATH), because Godot is not installed into the repository.
-#
-# Windows: run from Git Bash, or use tools/check.ps1 from PowerShell.
+# --help prints lines 2 to 9 of this file. Only CI runs the link check and the exported build.
+# cargo-deny and the Godot smoke run when installed; the smoke finds Godot in $GODOT or on PATH.
 
 set -u
 
@@ -51,8 +39,7 @@ step() {
   fi
 }
 
-# A Python that actually runs. On Windows, `python3` can be the Microsoft Store
-# stub, which exists on PATH and prints an advert instead of running anything.
+# On Windows, `python3` can be the Microsoft Store stub, which is on PATH but runs nothing.
 py=""
 for candidate in python3 python; do
   if command -v "$candidate" > /dev/null 2>&1 \
@@ -75,9 +62,8 @@ run_py() {
   $py "$@"
 }
 
-# The typos version CI uses is read from ci.yml, so this script never needs
-# editing when Dependabot bumps the pin. The hint says +stable because
-# typos-cli needs a newer rustc than rust-toolchain.toml pins.
+# Read from ci.yml, so a Dependabot bump needs no edit here.
+# +stable, because typos-cli needs a newer rustc than rust-toolchain.toml pins.
 typos_check() {
   if ! command -v typos > /dev/null 2>&1; then
     echo "error: typos not installed. CI pins crate-ci/typos@v$typos_pin:" >&2
@@ -94,42 +80,42 @@ typos_check() {
 }
 typos_pin=$(sed -n 's/.*crate-ci\/typos@v\([0-9][0-9.]*\).*/\1/p' .github/workflows/ci.yml | head -n 1)
 
-# --- job: rustfmt -----------------------------------------------------------
+# Job: rustfmt
 step "rustfmt" sh -c 'cd src && cargo fmt --all --check'
 
-# --- job: content validation ------------------------------------------------
+# Job: content validation
 step "content: data/" run_py src/data-pipeline/validate_data.py
 step "content: tools/probe mirrors data/" run_py src/data-pipeline/validate_data.py \
   --combatants tools/probe/combatants.probe.json \
   --matchups tools/probe/matchups.probe.json \
   --mirror data
 
-# --- job: spelling ----------------------------------------------------------
+# Job: spelling
 step "spelling (typos)" typos_check
 step "prose punctuation" run_py tools/check_prose.py
 step "balance diff: self-test" run_py tools/balance_diff.py --self-test
 
 if [ "$fast" -eq 0 ]; then
-  # --- job: core ------------------------------------------------------------
+  # Job: core
   step "core: clippy" sh -c 'cd src && cargo clippy -p rpg-core --all-targets --all-features -- -D warnings'
   step "core: tests" sh -c 'cd src && cargo test -p rpg-core --all-targets --all-features'
   step "core: docs" sh -c 'cd src && cargo doc -p rpg-core --no-deps'
 
-  # --- job: balance harness -------------------------------------------------
+  # Job: balance harness
   step "balance: every encounter inside its band" sh -c 'cd src && cargo run -q -p rpg-core --bin balance'
 
-  # --- job: bridge ----------------------------------------------------------
+  # Job: bridge
   step "bridge: clippy" sh -c 'cd src && cargo clippy -p rpg-bridge --all-targets -- -D warnings'
   step "bridge: build" sh -c 'cd src && cargo build -p rpg-bridge'
 
-  # --- job: godot smoke (optional locally) ----------------------------------
+  # Job: godot smoke (optional locally)
   if [ -n "${GODOT:-}" ] || command -v godot > /dev/null 2>&1; then
     step "godot: every encounter plays to an outcome" run_py tools/godot_smoke.py
   else
     printf '\n==> godot smoke: skipped (set GODOT to the Godot binary; CI still runs it)\n'
   fi
 
-  # --- job: supply chain (optional locally) ---------------------------------
+  # Job: supply chain (optional locally)
   if command -v cargo-deny > /dev/null 2>&1; then
     step "supply chain (cargo-deny)" sh -c 'cd src && cargo deny check advisories bans licenses sources'
   else

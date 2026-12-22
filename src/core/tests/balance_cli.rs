@@ -1,17 +1,10 @@
-//! The `balance` binary as CI runs it: its exit code is the gate.
-//!
-//! `balance_bounds.rs` checks the shipped bands through the library. Nothing
-//! checked the binary's own verdict, so a `main` that always exited 0 would
-//! have kept CI's `balance` job green over an encounter outside its band. These
-//! tests run the built binary on a two-seed matchup file written for the test,
-//! which keeps them to a few milliseconds each; the shipped content is still
-//! compiled in and loaded, only the matchup list is replaced.
+//! Runs the built `balance` binary as CI does, because its exit code is the gate.
+//! Without this a `main` that always exits 0 would stay green. Two seeds keep each run fast.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
-/// Jotaro against the thug on two fixed seeds. The shipped fight is won on
-/// every one of its 300 seeds, so these two are wins as well.
+/// Jotaro against the thug on two fixed seeds, both of them wins.
 fn matchups_file(name: &str, bands: &[(&str, i32, i32)]) -> PathBuf {
     let entries: Vec<String> = bands
         .iter()

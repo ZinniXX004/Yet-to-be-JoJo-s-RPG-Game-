@@ -1,57 +1,15 @@
 #!/usr/bin/env python3
 """Validate the content data that drives the battle core.
 
-This exists because the Rust core deserializes `data/*.json` at load time, and a
-broken reference there would only surface as a runtime failure inside the game.
-Catching it in CI is cheaper.
+Checks shape, keys, types, ids, references, descriptions and likely balance mistakes, so a broken
+file fails in CI and not inside the game. --mirror also compares copied combatants with their
+originals, because a copy can be valid and still have stopped describing the game.
 
-Checks performed:
-  1. Every file parses as JSON and is a top-level list of objects.
-  2. Required keys are present and correctly typed, and no key is present
-     that the core does not declare, inside `provenance` included (see
-     ALLOWED_KEYS and PROVENANCE_KEYS).
-  3. Enum-valued fields use values the Rust core actually accepts.
-  4. Cross-file references resolve (stand -> skills, combatant -> stand/skills,
-     matchup -> combatants).
-  5. IDs are unique and follow the `namespace.name` convention.
-  6. Soft balance warnings (unreachable skills, resistances to elements nothing
-     deals, zero-cost nukes, encounters whose seed list is too small to support
-     the band declared against it).
-  7. Every skill and every shipped encounter has a one-sentence description of
-     at most MAX_DESCRIPTION_WORDS words, because the player reads it.
-  8. With `--mirror`, every combatant that also exists in a reference directory
-     is identical to the entry there, field for field.
-
-`tools/probe/` holds files of the same shape that are deliberately absurd and are
-never shipped; see `tools/probe/README.md`. Checking that directory needs the
-`--combatants` and `--matchups` overrides, because its files are named
-`*.probe.json` and it has no `skills.json` or `stands.json` of its own -- it
-borrows the shipped ones. An earlier version of this docstring claimed a bare
-directory argument was "how tools/probe/ is checked by hand"; that never worked,
-and the run died on four missing files before checking anything.
-
-Checks 1 to 7 look at one set of files in isolation. That is not enough for a
-hand-maintained copy: an entry can satisfy every one of them and still have
-stopped describing the game, which is exactly what happened in issue #14. Check
-8 is the only one that can notice, because the information it needs is in
-another directory.
-
-Usage:
     python3 src/data-pipeline/validate_data.py [data_dir]
+    python3 src/data-pipeline/validate_data.py --combatants FILE --matchups FILE --mirror data
 
-    python3 src/data-pipeline/validate_data.py \\
-        --combatants tools/probe/combatants.probe.json \\
-        --matchups   tools/probe/matchups.probe.json \\
-        --mirror     data
-
-With no argument the content directory is located relative to this file, so the
-command works from any working directory. Individual files may be overridden;
-anything not overridden is read from the content directory.
-
-Exit codes:
-    0 = valid (warnings may still be printed)
-    1 = validation errors found
-    2 = usage or I/O error
+A file that is not overridden comes from the content directory; tools/probe/ relies on that.
+Exit codes: 0 valid, warnings included; 1 validation errors; 2 usage or I/O error.
 """
 
 from __future__ import annotations
@@ -81,19 +39,8 @@ STATUSES = {
 EFFECT_KINDS = {"damage", "heal", "drain", "status", "tempo_lock"}
 STAT_KEYS = {"hp", "sp", "atk", "def", "spd", "will"}
 
-# Every key each kind of object may carry, mirroring the serde structs in
-# src/core/src/data.rs and src/core/src/sim.rs. Anything else is an error.
-# Since 0.5.0 (#65) the core refuses an unknown key as well
-# (`deny_unknown_fields` on every content struct), so the two checks must stay
-# in step: a key only the structs know fails here, a key only this file knows
-# fails the load, and either way CI goes red. This one still earns its place
-# because it reports every unknown key in every file at once, while the loader
-# stops at the first one.
-#
-# Why it exists: npc.diavolo declared its resistance table as "resistances"
-# from issue #17 until 0.4.1. serde dropped the key, check_resistances below
-# only ever looks at "resist", and the boss fought every measured battle with
-# no table while the data said physical 20, psychic 15.
+# Mirrors the serde structs in src/core/src/data.rs and sim.rs, which refuse unknown keys too.
+# The loader stops at the first one; this reports every one in every file.
 ALLOWED_KEYS = {
     "skills": {"id", "name", "description", "sp_cost", "target", "accuracy",
                "tempo_cost", "effects", "provenance"},
@@ -111,81 +58,40 @@ EFFECT_KEYS = {
     "tempo_lock": {"kind", "ticks"},
 }
 
-# The optional `provenance` block on skills, stands and combatants, mirroring
-# `Provenance` and `ProvenanceOrigin` in src/core/src/data.rs and the fields
-# docs/DATA-SOURCES.md section 2 lists. `origin` is required inside the block;
-# every other field is an optional string. The rule that a derived or imported
-# entry must fill in `source_url` and `retrieved` waits for the first such
-# entry, as section 2 says.
+# Mirrors `Provenance` in src/core/src/data.rs and docs/DATA-SOURCES.md section 2.
+# Requiring `source_url` and `retrieved` waits for the first derived or imported entry.
 PROVENANCE_KEYS = {"origin", "source", "source_url", "retrieved", "licence",
                    "transform"}
 PROVENANCE_ORIGINS = {"hand-authored", "derived", "imported"}
 
-# The four content files, in the order they must be validated: later ones
-# reference ids defined by earlier ones.
+# In validation order: later files reference ids defined by earlier ones.
 CONTENT_FILES = ("skills", "stands", "combatants", "matchups")
 
-# Mirrors MIN_RESISTANCE and MAX_RESISTANCE in src/core/src/data.rs. The core
-# clamps to the same interval, so a value outside it is not dangerous -- it is
-# simply a number that does not mean what its author thinks it means.
+# Mirrors MIN_RESISTANCE and MAX_RESISTANCE in src/core/src/data.rs; the core clamps to them.
 MIN_RESISTANCE = -100
 MAX_RESISTANCE = 100
 
-# Below this many seeds, a measured win rate cannot support a declared band.
-#
-# This constant used to be 8, justified by "a single seed flipping moves the
-# reported win rate by more than 12 points" -- that is 100/n, the spacing between
-# two adjacent possible readings. Issue #12 established that the project had
-# spent three releases treating that spacing as though it were measurement error.
-# It is not, and it flatters small samples: it shrinks as n falls, which is
-# backwards. What matters is sampling error, `sqrt(p * (1 - p) / n)`, worst-cased
-# at p = 0.5 because the true rate is unknown while a file is being read.
-#
-# That correction was applied to BALANCE-LOG.md, ROADMAP.md and BALANCE-CURVE.md
-# and never applied here, which was the one place the mistake was executable.
-# Under the old value an eight-seed encounter passed in silence, where the 95%
-# interval is about +/-35 points and a reading of 60% could be anything from 25%
-# to 95%.
-#
-# 100 is where the interval narrows to roughly +/-10 points, which is about the
-# widest any shipped band could tolerate being wrong by. All three shipped
-# matchups use 300 (+/-6) and are unaffected, so nothing warns today -- this
-# exists for the next encounter someone declares.
+# Below this many seeds a measured win rate cannot support a declared band.
+# The 95% interval is about +/-10 points at 100 seeds and +/-35 at 8.
 MIN_SEEDS_FOR_A_BAND = 100
 
 # The screen shows a description beside the focused command, so it stays short.
 MAX_DESCRIPTION_WORDS = 25
 
-# Fields that must agree when a combatant is mirrored from another directory.
-# `id` is excluded because it is the key the two entries are matched on.
-#
-# `resist` is in this list for the reason the whole comparison exists: it is
-# `#[serde(default)]` in the core, so a file that omits it loads clean, and an
-# omitted table is indistinguishable from a table of zeroes to every other check
-# in this script.
+# Fields a mirrored combatant must share. `id` is absent because the entries are matched on it.
+# An omitted `resist` loads clean and looks like a table of zeroes to every other check.
 MIRROR_FIELDS = ("name", "team", "stats", "stand", "skills", "ai", "resist")
 
-# Absent and empty mean the same thing to serde for these, so they must mean the
-# same thing here. Without this, a combatant with no resistances would be
-# reported as differing from an identical one that spells the emptiness out.
-# `stand` is deliberately absent from this map: null is a real value there --
-# npc.thug has no Stand -- and must compare equal only to another null.
+# Absent and empty mean the same to serde for these, so they must compare equal.
+# `stand` is absent on purpose: null is a real value there and equals only another null.
 MIRROR_DEFAULTS: dict[str, Any] = {"resist": {}, "skills": []}
 
-# This file lives at <repo>/src/data-pipeline/, so the content directory is two
-# levels up. Resolving it from __file__ rather than from the process working
-# directory is the difference between a validator that runs from anywhere and
-# one that only runs from the repository root.
+# Resolved from __file__, so the validator runs from any directory.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def default_data_dir() -> Path:
-    """The content directory to validate when no path is given.
-
-    Prefers the copy that belongs to this checkout. The cwd-relative fallback
-    exists so that a script copied out of the tree still behaves the way it
-    always did instead of failing on a path the caller never typed.
-    """
+    """The data/ of this checkout, or ./data for a script copied out of the tree."""
     candidate = REPO_ROOT / "data"
     if candidate.is_dir():
         return candidate
@@ -195,10 +101,7 @@ def default_data_dir() -> Path:
 def win_rate_interval(seed_count: int) -> int:
     """Half-width of the 95% interval on a win rate, in percentage points.
 
-    Worst-cased at p = 0.5, where `p * (1 - p)` is largest, because the true
-    rate is not known while a declaration is being read. 1.96 * 100 is folded
-    into the constant to keep this arithmetic obvious: 8 seeds -> 35, 12 -> 28,
-    24 -> 20, 100 -> 10, 300 -> 6.
+    Worst case, p = 0.5, because the true rate is unknown while a file is being read.
     """
     return round(196 * (0.25 / seed_count) ** 0.5)
 
@@ -310,11 +213,7 @@ def check_description(row: dict[str, Any], where: str, report: Report) -> None:
 
 
 def check_provenance(row: dict[str, Any], where: str, report: Report) -> None:
-    """Validates the optional `provenance` block of a skill, stand or combatant.
-
-    Absence is legal and the common case: an entry without the block is
-    hand-authored by definition (docs/DATA-SOURCES.md section 2).
-    """
+    """Validates the optional `provenance` block; an entry without one is hand-authored."""
     if "provenance" not in row:
         return
     block = row["provenance"]
@@ -343,22 +242,9 @@ def check_stats(block: Any, where: str, report: Report) -> None:
 
 def check_resistances(row: dict[str, Any], where: str, report: Report,
                       elements_dealt: set[str]) -> None:
-    """Validates one combatant's optional `resist` table.
+    """Validates one combatant's optional `resist` table. An absent table is legal.
 
-    An unknown key is an error, and the loader agrees: a table's keys are the
-    `Element` enum in src/core/src/data.rs, which has no fallback variant, so
-    a misspelled element such as "fyre" stops the content from loading with
-    "unknown variant `fyre`". That has been true since the table was added;
-    #65 (0.5.0) closed the different gap of a misspelled *table* key, the
-    "resistances" that npc.diavolo carried until 0.4.1. This check still runs
-    because its message is earlier and clearer: it names the combatant, it
-    reports every bad element in every file in one run, and the validator runs
-    first in the gate, before anything is compiled.
-
-    Note what this cannot do: an entirely absent table is legal and returns
-    immediately, because most combatants genuinely have none. That is why the
-    probe roster went two milestones with every table missing and no check in
-    this file complained. See `check_mirror`.
+    The loader refuses an unknown element too, but this names the combatant and lists them all.
     """
     if "resist" not in row:
         return
@@ -439,13 +325,8 @@ def validate_skills(rows: list[dict[str, Any]], filename: str,
         if int(row.get("sp_cost") or 0) == 0 and total_power > 130:
             report.warn(where, f"free skill with total power {total_power}"
                                " dominates the basic attack")
-        # Issue #33, option 1: a paid skill whose only damage effect is
-        # weaker than the free basic attack (power 100) used to be invisible
-        # to this validator, because nothing here priced power against a
-        # target's defence the way the AI scorer now does. This does not
-        # replicate that arithmetic -- it is a cheap, def-blind tripwire for
-        # authoring a skill this shape again, not a substitute for measuring
-        # one that already shipped.
+        # The free basic attack has power 100, so a weaker paid skill is probably a mistake.
+        # It ignores defence, so it does not replace a measurement.
         if (int(row.get("sp_cost") or 0) > 0 and 0 < total_power < 100):
             report.warn(where, f"paid skill with total power {total_power}"
                                " is weaker than the free basic attack (100)")
@@ -545,9 +426,7 @@ def check_side(row: dict[str, Any], key: str, expected_team: str,
         if member not in team_of:
             report.error(where, f"'{key}' references unknown combatant '{member}'")
             continue
-        # Legal -- the harness places a combatant on whichever side names it --
-        # but a foe listed under 'party' is nearly always a copy-paste error,
-        # and it silently changes which AI profile fights for whom.
+        # Legal, but a foe listed under 'party' is nearly always a copy-paste error.
         if team_of[member] != expected_team:
             report.warn(
                 where,
@@ -564,11 +443,7 @@ def validate_matchups(rows: list[dict[str, Any]], filename: str,
                       team_of: dict[str, str], report: Report) -> set[str]:
     """Returns the set of combatants that at least one encounter exercises.
 
-    The Rust harness (`tests/balance_bounds.rs`) asserts most of this too, but
-    only after compiling the crate and simulating three hundred battles per
-    encounter. A malformed declaration should be reported in the second it takes
-    to read the file, and a duplicated seed in particular is otherwise counted
-    as two independent samples of the same battle.
+    `tests/balance_bounds.rs` asserts most of this too, but only after a build and a full run.
     """
     check_ids(rows, filename, report)
     exercised: set[str] = set()
@@ -602,8 +477,7 @@ def validate_matchups(rows: list[dict[str, Any]], filename: str,
                     report.error(where, f"seed {seed!r} is not an integer")
                     continue
                 if seed in seen_seeds:
-                    # Two identical seeds replay one battle and report it as
-                    # two, which quietly biases the win rate.
+                    # Two identical seeds count one battle twice, which biases the win rate.
                     report.error(where, f"seed {seed} appears more than once")
                 seen_seeds.add(seed)
             if len(seeds) < MIN_SEEDS_FOR_A_BAND:
@@ -621,8 +495,7 @@ def validate_matchups(rows: list[dict[str, Any]], filename: str,
         if not isinstance(band, dict):
             report.error(where, "'band' must be an object")
         else:
-            # Mirrors `WinRateBand` in src/core/src/report.rs, which refuses
-            # any other key as well since 0.5.0 (#65).
+            # Mirrors `WinRateBand` in src/core/src/report.rs, which refuses any other key too.
             unknown = set(band) - {"min_percent", "max_percent"}
             if unknown:
                 report.error(where, f"unknown band keys: {sorted(unknown)}")
@@ -660,26 +533,13 @@ def normalise_for_mirror(row: dict[str, Any]) -> dict[str, Any]:
 
 def check_mirror(rows: list[dict[str, Any]], filename: str,
                  reference_dir: Path, report: Report) -> int:
-    """Compares mirrored combatants against the directory they were copied from.
+    """Compares mirrored combatants with their originals and returns how many were compared.
 
-    Returns the number of ids compared.
-
-    Only ids present in both files are compared. An id that exists only in the
-    copy is a deliberate invention -- the six `npc.probe_a*` clones have no
-    shipped counterpart, and that is the entire point of them -- so there is
-    nothing to compare it to.
-
-    The reverse case needs no machinery here. Deleting a mirrored id from the
-    copy would leave nothing to compare, but a matchup that references an
-    unknown combatant is already an error, so an entry that some encounter
-    actually uses cannot vanish unnoticed. An entry nothing references can, and
-    its absence is harmless by definition.
+    An id that exists only in the copy is a deliberate invention, so it is skipped.
     """
     reference_path = reference_dir / "combatants.json"
 
-    # Read into a throwaway report: if the reference itself is malformed that is
-    # a fault in the reference, and the run that validates it directly is the
-    # one that should say so. Here it only means the comparison is impossible.
+    # A throwaway report: faults in the reference belong to the run that validates it directly.
     reference_report = Report()
     reference_rows = load_list(reference_path, reference_report)
     if reference_report.errors:
@@ -758,8 +618,7 @@ def main(argv: list[str]) -> int:
         for name, override in overrides.items()
     }
 
-    # The content directory only has to exist if something is still being read
-    # from it. A run that overrides all four files never touches it.
+    # A run that overrides all four files never reads the content directory.
     if not all(overrides.values()) and not data_dir.is_dir():
         print(f"error: '{data_dir}' is not a directory", file=sys.stderr)
         return 2

@@ -1,46 +1,13 @@
 #!/usr/bin/env python3
 """Compare two balance reports and print the win-rate diff as Markdown.
 
-The balance harness writes its report with
-
-    cd src
-    cargo run -q -p rpg-core --bin balance -- --json --no-fail > report.json
-
-and the schema is BatchReport in src/core/src/report.rs. This script reads
-two such reports, a base and a head, and prints one table row per encounter:
-
-    encounter | base % | head % | change (pp) | head 95% interval | band | in band
-
-Win percentages here carry one decimal and are wins over battles, so they
-are finer than the harness's whole-percent win_rate_percent. The band verdict
-is the harness's own: win_rate_percent against the declared band, inclusive
-at both ends, exactly as WinRateBand::contains judges it. The interval is the
-Wilson score interval at 95 percent (z = 1.96). Not every interval in
-docs/BALANCE-LOG.md is: its #63 entry and its "Current status" table quote
-the normal approximation, which differs from Wilson by under half a point at
-the rates recorded there. A change is printed in bold when it is larger than
-the half-width of the base interval, that is, when it is larger than the noise
-of one 300-seed run alone. An encounter present on one side only is listed as
-added or removed.
-
-Floating point is fine here: this is a reporting tool outside rpg-core, and
-nothing it prints feeds back into a rule.
-
-A report redirected with `>` in Windows PowerShell 5.1 is UTF-16 with a byte
-order mark, so every input is decoded by its BOM (UTF-8, UTF-16 or UTF-32)
-and read as UTF-8 when it has none.
-
-CI's `balance diff` job (.github/workflows/ci.yml) runs this on every pull
-request and posts the result as one pull request comment. To run it locally:
-
-    python3 tools/balance_diff.py BASE.json HEAD.json
-    python3 tools/balance_diff.py --base-ref f575394 --head-ref HEAD BASE.json HEAD.json
+    python3 tools/balance_diff.py [--base-ref REF] [--head-ref REF] BASE.json HEAD.json
     python3 tools/balance_diff.py --self-test
 
-Exit codes: 0 when the table was printed (whatever it shows), 1 when the
-self-test fails, 2 when an input cannot be read or is not a balance report.
-
-Standard library only, so CI and the gate need nothing installed.
+Write a report from src/ with: cargo run -q -p rpg-core --bin balance -- --json --no-fail
+The band verdict is the harness's own, and the interval is Wilson at 95 percent. A change is bold
+when it is larger than the half-width of the base interval. Floats are fine: nothing feeds a rule.
+Exit codes: 0 table printed, 1 self-test failed, 2 unreadable input. Standard library only.
 """
 
 from __future__ import annotations
@@ -53,8 +20,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# Two-sided 95 percent normal quantile, as used for every interval in
-# docs/BALANCE-LOG.md.
+# Two-sided 95 percent normal quantile.
 Z_95 = 1.96
 
 # Longest BOM first: the UTF-32 LE mark begins with the UTF-16 LE one.
@@ -118,9 +84,7 @@ def decode(raw: bytes, source: str) -> str:
                 return raw[len(bom) :].decode(encoding)
             except UnicodeDecodeError as error:
                 raise ReportError(f"{source}: not valid {encoding}: {error}") from error
-    # UTF-16 or UTF-32 text without a BOM is still valid UTF-8 byte for byte,
-    # with a NUL after every ASCII character. A JSON report never holds a NUL,
-    # so refuse it here with the likely cause rather than as broken JSON.
+    # UTF-16 or UTF-32 without a BOM decodes as UTF-8 full of NULs, which a JSON report never holds.
     if b"\x00" in raw:
         raise ReportError(
             f"{source}: NUL bytes and no byte order mark; "
@@ -297,7 +261,7 @@ def render(
     return "\n".join(lines) + "\n"
 
 
-# --- self-test ---------------------------------------------------------------
+# Self-test
 
 
 def fixture(*matchups: tuple[str, int, int, int, int, int]) -> str:
@@ -324,8 +288,7 @@ def fixture(*matchups: tuple[str, int, int, int, int, int]) -> str:
     return json.dumps({"matchups": entries}, indent=2)
 
 
-# Win counts of the f575394 report, 300 seeds each, with the intervals
-# docs/BALANCE-LOG.md quotes for them.
+# Win counts of one measured report, 300 seeds each, and the intervals BALANCE-LOG.md quotes.
 F575394 = (
     ("matchup.thug_solo", 300, 300, 0, 85, 100),
     ("matchup.assassin_ambush", 300, 170, 0, 45, 90),
