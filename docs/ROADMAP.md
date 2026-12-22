@@ -11,27 +11,10 @@ checked against each other.
 | M2 Balance harness | `0.3.0` | Headless mass simulation reporting win rates | Released |
 | M3 Content depth | `0.4.0` | Full roster, statuses and elemental resistances | Released |
 | Scorer and schema | `0.5.0` | `score_action` in one unit; unknown content keys fail the load | Released |
-| M4 Playable build | `0.6.0` | A stranger can play it in under 60 seconds | Next |
-| M5 Polish | `1.0.0` | Sound, a stable content schema and a written account of the design | Planned |
+| M4 Playable build | `0.6.0` | A stranger can play it in under 60 seconds | Released |
+| M5 Polish | `1.0.0` | Sound, a stable content schema and a written account of the design | Next |
 
 ## Planned
-
-### M4 - Playable build (`0.6.0`)
-
-**Exit criterion:** a stranger downloads a release, opens it and finishes a
-battle in under 60 seconds, with no Rust toolchain and no Godot editor.
-
-Until this ships, the rules in `rpg-core` and the numbers in `data/` do not
-change, so the balance report stays the same.
-
-- [x] `docs/DESIGN.md`: palette, fonts, panel rules, one accent per combatant
-- [x] Skill and encounter descriptions written for the player
-- [x] Battle screen: its own theme, party and foes on opposite sides, usable
-      from the keyboard alone
-- [x] Title screen that starts any encounter, and a way back after the result
-- [ ] Original names and Stands for the six regular foes
-- [x] Headless Godot export for Windows and Linux in `release.yml`
-- [ ] README pictures retaken from the new screen
 
 ### M5 - Polish (`1.0.0`)
 
@@ -122,3 +105,10 @@ AI came first. `0.4.1` re-centred both bosses.
 The AI prices every effect in HP, and the loader refuses a content key it does
 not know. [Changelog](../CHANGELOG.md#050---2026-11-03),
 [balance log](BALANCE-LOG.md#issue-63-score_action-prices-every-effect-in-hp).
+
+### M4 - Playable build (`0.6.0`)
+
+Windows and Linux archives that start with nothing else installed, a title screen
+for every encounter, a battle screen with its own look that the keyboard alone can
+play, and original names for the six regular foes. The rules and the numbers did
+not change. [Changelog](../CHANGELOG.md#060---2026-12-23), [design](DESIGN.md).
