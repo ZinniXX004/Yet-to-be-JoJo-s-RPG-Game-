@@ -862,7 +862,7 @@ change, so the balance report stays the same.
 - [ ] Audio: SFX per event type, one battle track
 - [ ] Web export, tried once; godot-rust calls its web support experimental
 - [ ] An AI scorer that sees active statuses, then #85 and #82
-- [ ] `matchup.thug_solo`'s report pinned byte for byte in a test (#84)
+- [x] `matchup.thug_solo`'s report pinned byte for byte in a test (#84)
 - [ ] Write-up of the determinism design with a replay demo
 - [ ] `v1.0.0-rc.1` published as a pre-release before the final tag
 
