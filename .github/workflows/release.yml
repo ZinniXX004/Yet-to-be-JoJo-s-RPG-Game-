@@ -195,6 +195,7 @@ jobs:
           echo "librpg_bridge and rpg_bridge contain godot-rust, under MPL-2.0. Source: https://github.com/godot-rust/gdext" > GODOT-RUST.txt
           for folder in dist/*/; do
             cp LICENSE README.md CHANGELOG.md GODOT-LICENSE.txt GODOT-COPYRIGHT.txt GODOT-RUST.txt src/game/fonts/*-OFL.txt "$folder"
+            cp src/game/audio/SOURCES.md "$folder/AUDIO-SOURCES.md"
           done
           cd dist
           # The console wrapper is for the Windows check below, not for players.

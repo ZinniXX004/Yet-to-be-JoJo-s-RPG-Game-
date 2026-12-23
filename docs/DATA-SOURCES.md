@@ -111,6 +111,9 @@ grades to integers via an explicit, auditable table checked into this file.
 - **Character and ability names** reference *JoJo's Bizarre Adventure*, created by
   Hirohiko Araki, published by Shueisha. This is an unaffiliated,
   non-commercial fan project. No official assets are included or redistributed.
+- **Sounds and music** are CC0 and unrelated to the series.
+  [`SOURCES.md`](../src/game/audio/SOURCES.md) names the author and the page of
+  every file.
 - The engine is deliberately **IP-agnostic**: `rpg-core` contains no character
   names, so replacing `data/*.json` yields an original game with zero code
   changes. That is both a design property and the mitigation if a takedown ever

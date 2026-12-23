@@ -59,7 +59,26 @@ fonts. Nothing below 15 px at 1280 x 720. Sentence case, no wide tracking.
 - Damage lands large and tilted on the panel that took it, then leaves.
 - A panel changes to colour when its turn starts, with no fade on the others.
 - The system's reduce-motion setting makes damage appear without the landing.
-  Godot reads it on Windows and macOS. Nothing loops while the player is choosing.
+  Godot reads it on Windows and macOS. Nothing on screen loops while the player is
+  choosing.
+
+## Sound
+
+- A sound never says anything alone. The number, the word or the log says it too.
+- Eight kinds of event have a sound: damage, damage from a condition, a miss, a heal, a
+  heal from a condition, a new condition, a tempo freeze and a fighter going down. A
+  critical hit has its own. The events that come with almost every turn are silent, so
+  these can be heard.
+- Music is quiet on the title screen and after a result, and rises over three seconds when
+  a battle starts. Both bosses have their own theme; the other fights share two.
+- Every effect stands clear of the music, which dips while one plays. In a battle each is
+  at least 15 dB above the loudest theme. A step through a menu causes no dip and is at
+  least 10 dB above it. Measured A-weighted: the loudest 50 ms of the sound against the
+  level the music stays under 90% of the time.
+- `M`, or the button at the lower right, steps through sound on, music off and sound off.
+  The game remembers the choice.
+- Every file is CC0 and is listed in
+  [`SOURCES.md`](../src/game/audio/SOURCES.md) with its origin.
 
 ## Input
 
@@ -72,6 +91,8 @@ fonts. Nothing below 15 px at 1280 x 720. Sentence case, no wide tracking.
 - Official art, logos, panels, poses, lettering or character silhouettes.
 - The sound-effect lettering the series is known for. Impact here is the number.
 - Copying another game's menus.
+- Music, voices, battle cries or effects from the series, and imitations of them. The
+  tempo freeze does not sound like stopped time in the anime.
 
 Figures are original silhouettes. Until they are drawn, a plain stand-in figure
 is used and is not presented as finished art.

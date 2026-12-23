@@ -36,6 +36,7 @@ Pick a battle on the title screen. On your turn, choose a command, then a target
 | Arrow keys | Move through a menu |
 | Enter | Confirm |
 | Esc | Go back |
+| M | Sound on, music off, sound off |
 | Mouse | Everything the keyboard does |
 
 ## How the code is split
@@ -109,7 +110,8 @@ Then open `src/game/project.godot` in Godot and press F5.
 ## Licence and IP notice
 
 The code is [MIT](LICENSE) licensed. The [game fonts](src/game/fonts) are under the
-SIL Open Font License 1.1.
+SIL Open Font License 1.1, and the [sounds and music](src/game/audio/SOURCES.md) are
+CC0.
 
 This is an unaffiliated, non-commercial fan project. Some character and ability
 names reference *JoJo's Bizarre Adventure* by Hirohiko Araki (Shueisha). No

@@ -229,7 +229,8 @@ Microsoft Store stub.) It builds `rpg-bridge`, copies it into `src/game/bin`,
 syncs `data/`, imports the project, then autoplays one battle per encounter.
 Last, `src/game/tests/keyboard_run.gd` plays every encounter from the title
 screen to its result and back with simulated keys only.
-It fails on a non-zero exit, a battle that never reaches an outcome, or any
+It fails on an audio file without an entry in `src/game/audio/SOURCES.md`, a
+non-zero exit, a battle that never reaches an outcome, or any
 `ERROR` or `WARNING` on the Godot console, and an event kind
 `battle_view.gd` has no case for is pushed as a warning. This is the `godot`
 CI job. `tools/check.*` run it as well when `GODOT` points at a Godot binary:
@@ -242,8 +243,8 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 Use the `_console.exe` build, or let the script find it next to the windowed
 one: the windowed build may write nothing to a pipe, and the script reads the
 output. Close the Godot editor first; Windows will not replace a DLL that is
-loaded. The test says nothing about how the screen looks or answers the mouse;
-that still takes a playthrough.
+loaded. The test says nothing about how the screen looks or answers the mouse, and
+a headless run plays no sound; those still take a playthrough.
 
 One behaviour it works around, stated so it is not mistaken for flakiness: the
 first `--import` of a project with no `.godot/` folder can abort while shutting
