@@ -12,20 +12,36 @@ checked against each other.
 | M3 Content depth | `0.4.0` | Full roster, statuses and elemental resistances | Released |
 | Scorer and schema | `0.5.0` | `score_action` in one unit; unknown content keys fail the load | Released |
 | M4 Playable build | `0.6.0` | A stranger can play it in under 60 seconds | Released |
-| M5 Polish | `1.0.0` | Sound, a stable content schema and a written account of the design | Next |
+| Sound and browser | `0.7.0` | Every battle plays in a browser, from a link, with sound | Next |
+| M5 Polish | `1.0.0` | A stable content schema and a written account of the design | Planned |
 
 ## Planned
+
+### Sound and browser (`0.7.0`)
+
+**Exit criterion:** the page opens from a link, and in CI all seven battles end in
+the browser as they do on the desktop.
+
+- [x] Audio: a sound for each event a player must notice, and three battle themes
+- [x] An AI scorer that sees active statuses, with #85 and #82 on top of it
+- [ ] The web build. A trial in Chromium ended all seven battles as on the desktop;
+  godot-rust still calls its web support experimental
 
 ### M5 - Polish (`1.0.0`)
 
 **Exit criterion:** every item below is done or struck out with a reason.
 
-- [x] Audio: a sound for each event a player must notice, and three battle themes
-- [ ] Web export, tried once; godot-rust calls its web support experimental
-- [x] An AI scorer that sees active statuses, with #85 and #82 on top of it
 - [x] `matchup.thug_solo`'s report pinned byte for byte in a test (#84)
-- [ ] Write-up of the determinism design with a replay demo
-- [ ] `v1.0.0-rc.1` published as a pre-release before the final tag
+- [ ] Five people who have never seen the game open the page, and at least four
+  choose a first command within 60 seconds. `0.6.0` set that goal and nobody
+  measured it
+- [ ] The last battle saved as a replay that plays back the same on every platform
+- [ ] One page that explains every key in `data/*.json`, and a test that fails when
+  a key is missing from it
+- [ ] Write-up of the determinism design, with the replay as its demo
+- [ ] A drawn figure for each of the twelve fighters
+- [ ] `v1.0.0-rc.1` published as a pre-release, then seven days without a bug that
+  stops play
 
 ## Decided
 

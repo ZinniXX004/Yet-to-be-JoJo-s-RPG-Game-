@@ -29,7 +29,8 @@ Milestone mapping, from [ROADMAP.md](ROADMAP.md):
 | M3 content pass | `0.4.0` | Full roster, statuses, elemental resistances | Released |
 | Scorer and schema | `0.5.0` | One unit in `score_action`; the loader refuses unknown keys | Released |
 | M4 playable build | `0.6.0` | A desktop build a stranger can open and play | Released |
-| M5 polish | `1.0.0` | Sound, a stable content schema, the design written up | Next |
+| Sound and browser | `0.7.0` | Every battle plays in a browser, from a link, with sound | Next |
+| M5 polish | `1.0.0` | A stable content schema, the design written up | Planned |
 
 **One tag per fixation.** If work is not worth a changelog entry, it is not worth
 a tag.

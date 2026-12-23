@@ -15,9 +15,8 @@ body:
     attributes:
       label: Milestone
       options:
-        - 0.5.x patch - fixes after the scorer and schema release
-        - M4 (0.6.0) - playable build, a stranger can open it and play
-        - M5 (1.0.0) - sound, stable schema, write-up
+        - 0.7.0 - sound and a browser build
+        - M5 (1.0.0) - stable schema, replay, figures, write-up
         - Unplanned, proposing it now
     validations:
       required: true
