@@ -22,7 +22,7 @@ checked against each other.
 
 - [x] Audio: a sound for each event a player must notice, and three battle themes
 - [ ] Web export, tried once; godot-rust calls its web support experimental
-- [ ] An AI scorer that sees active statuses, then #85 and #82
+- [x] An AI scorer that sees active statuses, with #85 and #82 on top of it
 - [x] `matchup.thug_solo`'s report pinned byte for byte in a test (#84)
 - [ ] Write-up of the determinism design with a replay demo
 - [ ] `v1.0.0-rc.1` published as a pre-release before the final tag
@@ -45,7 +45,7 @@ checked against each other.
 | Risk | Symptom | Response |
 | --- | --- | --- |
 | Bands break after a rules change | `balance_bounds` fails on encounters nobody touched | Check the 95% interval first, then retune content |
-| The curve goes stale | A probe sweep disagrees with [BALANCE-CURVE.md](BALANCE-CURVE.md) | Stale now: five scorer changes since the last sweep. Sweep again before using it |
+| The curve goes stale | A probe sweep disagrees with [BALANCE-CURVE.md](BALANCE-CURVE.md) | Stale now: six scorer changes since the last sweep. Sweep again before using it |
 | A roster edit breaks a comparison | Two win rates for one encounter describe different fights | Record a new comparability boundary |
 | A skill is a downgrade the AI still picks | Its user's damage per battle falls while the skill is used constantly | Compare it with the free attack; usage is not proof |
 | Longer fights stall | `no_encounter_stalls` fails on the turn limit | Shorten the fight in content |

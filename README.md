@@ -60,12 +60,12 @@ result leaves its band.
 | Encounter | Win rate | Declared band | Median length |
 | --- | --- | --- | --- |
 | `matchup.thug_solo` | 100% | 85..100 | 3 turns |
-| `matchup.assassin_ambush` | 57% | 45..90 | 19 turns |
-| `matchup.dio_boss` | 56% | 35..75 | 52 turns |
-| `matchup.dancer_rush` | 80% | 60..90 | 19 turns |
-| `matchup.weaver_gambit` | 82% | 58..86 | 23 turns |
+| `matchup.assassin_ambush` | 56% | 45..90 | 19 turns |
+| `matchup.dio_boss` | 47% | 35..75 | 48 turns |
+| `matchup.dancer_rush` | 79% | 60..90 | 19 turns |
+| `matchup.weaver_gambit` | 85% | 58..86 | 22 turns |
 | `matchup.bell_race` | 70% | 48..80 | 15 turns |
-| `matchup.diavolo_boss` | 38% | 25..55 | 73 turns |
+| `matchup.diavolo_boss` | 41% | 25..55 | 72 turns |
 
 The seeds are fixed, so this prints the same table on any machine:
 
