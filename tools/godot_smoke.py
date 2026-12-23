@@ -143,6 +143,16 @@ def sync_data() -> None:
     print(f"synced {len(files)} content file(s) into src/game/data")
 
 
+def check_audio_sources() -> None:
+    folder = GAME / "audio"
+    listed = (folder / "SOURCES.md").read_text(encoding="utf-8")
+    files = [p.name for p in sorted(folder.iterdir()) if p.suffix in {".ogg", ".wav", ".mp3"}]
+    missing = [name for name in files if f"| `{name}` |" not in listed]
+    if missing:
+        fail(f"src/game/audio/SOURCES.md does not say where these came from: {', '.join(missing)}")
+    print(f"{len(files)} audio file(s), each with its source")
+
+
 def import_project(godot: Path) -> None:
     command = [str(godot), "--headless", "--path", str(GAME), "--import"]
     code, output = run(command, timeout=IMPORT_TIMEOUT_S)
@@ -223,6 +233,7 @@ def main() -> int:
         if not args.skip_build:
             build_and_install_bridge()
         sync_data()
+        check_audio_sources()
         import_project(godot)
         launch = [str(godot), "--path", str(GAME)]
 

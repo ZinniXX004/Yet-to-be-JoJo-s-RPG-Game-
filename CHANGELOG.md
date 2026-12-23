@@ -12,6 +12,18 @@ with its archives. A section here without a tag is not a release.
 
 ## [Unreleased]
 
+### Added
+
+- **Sound effects and music.** Hits, critical hits, misses, heals, conditions, tempo
+  freezes and defeats have a sound, and so do the menus. Both bosses have their own theme
+  and the other fights share two. The music starts quietly on the title screen, rises when
+  a battle starts and dips while an effect plays.
+- **A sound setting the game remembers.** `M`, or the button at the lower right, steps
+  through sound on, music off and sound off.
+- **`src/game/audio/SOURCES.md` lists the origin of every audio file,** all CC0. The Godot
+  smoke test fails when a file is not in it, and the page travels with the playable
+  builds.
+
 ## [0.6.0] - 2026-12-23
 
 Playable build. The Windows and Linux archives now hold a game to extract and

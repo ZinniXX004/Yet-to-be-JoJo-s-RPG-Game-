@@ -3,6 +3,7 @@ extends Control
 ## Any argument after `--` skips the list for the first battle, see docs/DEVELOPMENT.md section 3.1.
 
 const Palette := preload("res://scripts/palette.gd")
+const Sound := preload("res://scripts/sound.gd")
 const BATTLE_SCENE := preload("res://scenes/battle_view.tscn")
 const DATA_DIR := "res://data"
 
@@ -19,6 +20,7 @@ var _party_label: Label
 var _foe_label: Label
 var _description_label: Label
 var _battle: Control = null
+var _sound := Sound.new()
 
 var _matchups: Array = []
 var _names: Dictionary = {}
@@ -26,6 +28,7 @@ var _selected: int = 0
 
 
 func _ready() -> void:
+	add_child(_sound)
 	_build_menu()
 	_load_encounters()
 	if OS.get_cmdline_user_args().is_empty():
@@ -82,6 +85,7 @@ func _add_row(index: int) -> void:
 	)
 	row.focus_exited.connect(func(): row.add_theme_font_override("font", Palette.STRONG))
 	row.mouse_entered.connect(row.grab_focus)
+	row.pressed.connect(_sound.play.bind("choose"))
 	row.pressed.connect(func(): _start_battle(String(matchup.get("id", ""))))
 	_list.add_child(row)
 
@@ -91,6 +95,7 @@ func _select(index: int) -> void:
 	_party_label.text = _roster(_matchups[index].get("party", []))
 	_foe_label.text = _roster(_matchups[index].get("foes", []))
 	_description_label.text = String(_matchups[index].get("description", ""))
+	_sound.play_theme(String(_matchups[index].get("id", "")), Sound.QUIET)
 	_menu.queue_redraw()
 
 
@@ -109,6 +114,7 @@ func _start_battle(encounter_id: String) -> void:
 	_menu.hide()
 	_battle = BATTLE_SCENE.instantiate()
 	_battle.chosen_encounter = encounter_id
+	_battle.sound = _sound
 	_battle.again_requested.connect(_on_again_requested)
 	_battle.list_requested.connect(_on_list_requested)
 	add_child(_battle)
@@ -154,6 +160,7 @@ func _build_menu() -> void:
 	var hint := _place_label(Rect2(668, 640, 580, 64), Palette.TEXT, 17)
 	hint.text = "Up and Down choose, Enter starts the fight"
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_menu.add_child(Palette.corner_button(_sound.make_button(), 656.0))
 
 
 func _draw_menu() -> void:

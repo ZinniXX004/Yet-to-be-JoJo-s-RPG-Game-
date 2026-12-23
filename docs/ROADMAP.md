@@ -20,7 +20,7 @@ checked against each other.
 
 **Exit criterion:** every item below is done or struck out with a reason.
 
-- [ ] Audio: SFX per event type, one battle track
+- [x] Audio: a sound for each event a player must notice, and three battle themes
 - [ ] Web export, tried once; godot-rust calls its web support experimental
 - [ ] An AI scorer that sees active statuses, then #85 and #82
 - [x] `matchup.thug_solo`'s report pinned byte for byte in a test (#84)

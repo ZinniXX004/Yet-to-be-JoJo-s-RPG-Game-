@@ -14,6 +14,7 @@ signal again_requested(encounter_id: String)
 signal list_requested(encounter_id: String)
 
 const Palette := preload("res://scripts/palette.gd")
+const Sound := preload("res://scripts/sound.gd")
 
 enum Menu { NONE, COMMAND, TARGET, END }
 
@@ -84,6 +85,7 @@ const STAND_IN := [
 const TONE_SPACING := 9.0
 
 var chosen_encounter: String = ""
+var sound: Sound
 
 var _menu: Menu = Menu.NONE
 var _session: RefCounted = null
@@ -129,6 +131,7 @@ var _detail_name: Label
 var _detail_text: Label
 var _detail_facts: Label
 var _hint: Label
+var _sound_button: Button
 
 
 func _ready() -> void:
@@ -183,6 +186,7 @@ func _ready() -> void:
 		_fail("battle creation failed: %s" % created.get("error", "unknown"))
 		return
 
+	sound.play_theme(_encounter_id, Sound.LOUD)
 	_refresh()
 	var encounter_name := String(encounter.get("name", _encounter_id))
 	# "Full party vs Diavolo" leaves "Diavolo": the party is on screen already.
@@ -432,6 +436,7 @@ func _open_menu(menu: Menu) -> void:
 	# Whole lines of 22 pixels, so the oldest visible one is not cut in half.
 	_log.size = Vector2(1240.0 - _log.position.x, 198.0 if menu == Menu.NONE else 154.0)
 	_hint.visible = menu != Menu.NONE
+	_sound_button.visible = _hint.visible
 	_hint.text = "Up and Down choose, Enter confirms" + ("" if menu == Menu.COMMAND else ", Esc goes back")
 
 
@@ -448,6 +453,7 @@ func _add_row(label: String, cost: String, on_pressed: Callable, on_focus: Calla
 	cost_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cost_label.offset_right = -13
 	row.add_child(cost_label)
+	row.pressed.connect(sound.play.bind("choose"))
 	row.pressed.connect(on_pressed)
 	row.mouse_entered.connect(row.grab_focus)
 	row.focus_exited.connect(_paint_row.bind(row, cost_label, false))
@@ -501,6 +507,7 @@ func _animate(events: Array) -> void:
 
 func _render_event(event: Dictionary) -> void:
 	var kind: String = String(event.get("kind", ""))
+	sound.event_shown(event)
 	# A condition ticking or fading is not something the actor aimed at anyone.
 	if event.has("target") and not kind in ["status_damaged", "status_healed", "status_expired", "downed"]:
 		_aim(_actor, int(event["target"]))
@@ -980,6 +987,7 @@ func _show_result(outcome: String) -> void:
 			text = "Battle ended (%s)." % outcome
 
 	_aim(-1, -1)
+	sound.play_theme(_encounter_id, Sound.QUIET)
 	_heading.text = text
 	_log_line(text, false)
 	_show_end_menu(true)
@@ -1034,6 +1042,8 @@ func _build_ui() -> void:
 	_hint.position = Vector2(DETAIL_LEFT, 664)
 	Palette.style(_hint, Palette.TEXT, 17)
 	add_child(_hint)
+	_sound_button = Palette.corner_button(sound.make_button(), 660.0)
+	add_child(_sound_button)
 
 	# Last, so numbers draw above everything. It ignores the mouse, so it never takes a click.
 	_float_layer = Control.new()

@@ -21,6 +21,7 @@ func _run() -> void:
 	await _frames(2)
 	var count: int = _title._matchups.size()
 	_check(count > 0, "the title lists no encounters")
+	await _check_sound_key()
 	for index in count:
 		if _failed:
 			break
@@ -28,6 +29,16 @@ func _run() -> void:
 	if not _failed:
 		print("[keyboard] played %d encounters" % count)
 	quit(1 if _failed else 0)
+
+
+func _check_sound_key() -> void:
+	var button: Button = get_first_node_in_group("sound_buttons")
+	var seen: Array = [button.text]
+	for i in 3:
+		await _press(KEY_M)
+		seen.append(button.text)
+	_check(seen[0] != seen[1] and seen[1] != seen[2] and seen[2] != seen[0], "M does not change the sound")
+	_check(seen[0] == seen[3], "three presses of M do not return to the first sound setting")
 
 
 func _play_from_list(index: int) -> void:

@@ -38,6 +38,22 @@ static func style(control: Control, font: Font, font_size: int, color := INK) ->
 	control.add_theme_constant_override("line_spacing", roundi(line_height(font, font_size) - font.get_height(font_size)))
 
 
+## A small button whose right edge is in line with the panels' text.
+static func corner_button(button: Button, top: float) -> Button:
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = PAPER if state == "normal" else INK
+		box.set_content_margin_all(4)
+		button.add_theme_stylebox_override(state, box)
+		if state != "normal":
+			button.add_theme_color_override("font_%s_color" % state, PAPER)
+	style(button, STRONG, 17)
+	button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	button.position = Vector2(1128, top)
+	button.size = Vector2(120, 32)
+	return button
+
+
 ## A filled shape with smooth edges; draw_colored_polygon alone leaves steps.
 static func fill(canvas: CanvasItem, points: PackedVector2Array, color: Color) -> void:
 	canvas.draw_colored_polygon(points, color)

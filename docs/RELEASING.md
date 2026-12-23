@@ -230,6 +230,7 @@ jojo-rpg-v0.6.0-windows-x86_64.zip
 ├── rpg_bridge.dll            # release build, LTO enabled
 ├── GODOT-LICENSE.txt, GODOT-COPYRIGHT.txt, GODOT-RUST.txt
 ├── BarlowSemiCondensed-OFL.txt, DelaGothicOne-OFL.txt
+├── AUDIO-SOURCES.md
 ├── LICENSE
 ├── README.md
 └── CHANGELOG.md
