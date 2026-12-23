@@ -5,13 +5,14 @@
 //! Every score is in HP, after the defence toll and resistance that [`crate::resolve`] applies.
 //! A score in `power` points cannot be compared with one in HP.
 //! A skill is also charged for its SP, at the rate of the actor's best other affordable skill.
+//! A status its recipient still carries is worth nothing, because a second one only refreshes it.
 
 use crate::data::{
     AiProfile, Database, Effect, Element, Id, Resistances, SkillDef, StatusKind, TargetKind,
     MAX_RESISTANCE, MIN_RESISTANCE,
 };
-use crate::resolve::BASIC_ATTACK_ID;
-use crate::state::BattleState;
+use crate::resolve::{landing_chance, BASIC_ATTACK_ID};
+use crate::state::{BattleState, Status};
 use crate::Command;
 
 /// Chance to use the strongest skill instead of a basic attack. Below 100, so openings vary.
@@ -42,6 +43,10 @@ struct Situation {
     atk: i32,
     /// Attack before statuses. `state.rs` applies percentage modifiers to this, not to `atk`.
     base_atk: i32,
+    /// Defence before statuses, for the same reason.
+    base_def: i32,
+    /// Statuses the actor carries: its own buffs would only be refreshed.
+    statuses: Vec<Status>,
     /// Living hostiles: the targets of an area attack, and the incoming hits per round.
     enemies: i32,
     /// Living allies, the actor included: those an all-ally effect reaches, and who shares the hits.
@@ -54,6 +59,10 @@ struct Situation {
     target_resist: Resistances,
     /// Defence of that same target, zero without one.
     target_def: i32,
+    /// Will of that same target, which lowers the chance that a hostile status lands.
+    target_will: i32,
+    /// Statuses that same target carries. They stand for everyone an area skill hits.
+    target_statuses: Vec<Status>,
 }
 
 /// Picks a command for `actor`. `st` is mutable only because the RNG lives in it.
@@ -63,8 +72,6 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
     let team = st.combatants[actor].team;
     let profile = st.combatants[actor].ai;
     let sp = st.combatants[actor].sp;
-    let atk = st.combatants[actor].atk();
-    let base_atk = st.combatants[actor].base.atk;
     let skills: Vec<Id> = st.combatants[actor].skills.clone();
 
     let enemies = st.alive_on(team.opposite());
@@ -85,6 +92,28 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
         .copied()
         .min_by_key(|&index| (st.combatants[index].hp, index))
         .unwrap_or(enemies[0]);
+
+    // Read after the target is drawn. Draws nothing itself.
+    let situation = |st: &BattleState, hostile: usize| {
+        let own = &st.combatants[actor];
+        let target = &st.combatants[hostile];
+        Situation {
+            sp,
+            atk: own.atk(),
+            base_atk: own.base.atk,
+            base_def: own.base.def,
+            statuses: own.statuses.clone(),
+            enemies: enemy_count,
+            allies: ally_count,
+            baseline,
+            baseline_hp: 0,
+            target_resist: target.resist.clone(),
+            target_def: target.def(),
+            target_will: target.will(),
+            target_statuses: target.statuses.clone(),
+        }
+        .priced(db, &skills)
+    };
 
     match profile {
         AiProfile::Support => {
@@ -108,19 +137,7 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
             }
             // The draw order matters: pick the target before building `situation` from it.
             let hostile = pick_hostile_target(st, &enemies, weakest_enemy);
-            let situation = Situation {
-                sp,
-                atk,
-                base_atk,
-                enemies: enemy_count,
-                allies: ally_count,
-                baseline,
-                baseline_hp: 0,
-                target_resist: st.combatants[hostile].resist.clone(),
-                target_def: st.combatants[hostile].def(),
-            }
-            .priced(db, &skills);
-            if let Some(skill) = best_action(db, &skills, &situation) {
+            if let Some(skill) = best_action(db, &skills, &situation(st, hostile)) {
                 let target = resolved_target(db, &skill, actor, hostile);
                 return Command::Skill { skill, target };
             }
@@ -130,19 +147,7 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
             // The draw order matters: the target comes before the skill roll.
             let hostile = pick_hostile_target(st, &enemies, weakest_enemy);
             if st.rng.chance(AGGRESSIVE_SKILL_CHANCE) {
-                let situation = Situation {
-                    sp,
-                    atk,
-                    base_atk,
-                    enemies: enemy_count,
-                    allies: ally_count,
-                    baseline,
-                    baseline_hp: 0,
-                    target_resist: st.combatants[hostile].resist.clone(),
-                    target_def: st.combatants[hostile].def(),
-                }
-                .priced(db, &skills);
-                if let Some(skill) = best_action(db, &skills, &situation) {
+                if let Some(skill) = best_action(db, &skills, &situation(st, hostile)) {
                     let target = resolved_target(db, &skill, actor, hostile);
                     return Command::Skill { skill, target };
                 }
@@ -319,9 +324,11 @@ fn status_points(status: StatusKind, potency: i32, duration: u8, at: &Situation)
         StatusKind::AtkUp => attack_share_hp(potency, at) * own_turns,
         // More speed is more actions, each one worth a whole hit.
         StatusKind::SpdUp => at.baseline_hp * potency / 100 * own_turns,
+        // The holder gains `base_def * potency / 100`, and the toll on each hit is half of defence.
         // A guard only stops hits aimed at its holder, so enemy hits are spread evenly over `allies`.
-        // Known gap: `potency / 2` reads potency as flat defence, but `state.rs` applies a percentage.
-        StatusKind::DefUp => potency / 2 * at.enemies.max(1) * own_turns / at.allies.max(1),
+        StatusKind::DefUp => {
+            at.base_def * potency / 200 * at.enemies.max(1) * own_turns / at.allies.max(1)
+        }
         // The mirror of AtkUp, on the target's turns.
         StatusKind::AtkDown => attack_share_hp(potency, at) * duration,
         // Actions taken away from the target, each valued at one of ours.
@@ -350,7 +357,24 @@ fn effect_points(effect: &Effect, at: &Situation, targets: i32) -> i32 {
             potency,
             duration,
             chance,
-        } => status_points(status, potency, duration, at) * targets * chance / 100,
+        } => {
+            // A debuff is resisted by the target and looked up there, any other status on the actor.
+            let (carried, chance) = match status {
+                StatusKind::AtkDown
+                | StatusKind::DefDown
+                | StatusKind::SpdDown
+                | StatusKind::Bleed
+                | StatusKind::Stun => (&at.target_statuses, landing_chance(chance, at.target_will)),
+                StatusKind::AtkUp | StatusKind::DefUp | StatusKind::SpdUp | StatusKind::Regen => {
+                    (&at.statuses, chance)
+                }
+            };
+            // Pricing the turns a refresh adds was measured and plays worse, see the balance log.
+            if carried.iter().any(|active| active.kind == status) {
+                return WORTHLESS;
+            }
+            status_points(status, potency, duration, at) * targets * chance / 100
+        }
         Effect::TempoLock { ticks } => at.baseline_hp * ticks as i32 * targets / TICKS_PER_ACTION,
     }
 }
@@ -439,7 +463,7 @@ fn affordable(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::TEMPO_THRESHOLD;
+    use crate::state::{Combatant, TEMPO_THRESHOLD};
 
     fn skill(id: &str, target: TargetKind, sp_cost: i32, effects: Vec<Effect>) -> SkillDef {
         SkillDef {
@@ -481,18 +505,23 @@ mod tests {
         skills.iter().map(|def| def.id.clone()).collect()
     }
 
-    /// Two enemies, one ally, no defence, Jotaro's attack: one action is a 120 HP hit.
+    /// Two enemies, one ally, Jotaro's attack, a target with no defence and no will, nobody under a
+    /// status: one action is a 120 HP hit, and a guard of potency 60 takes 30 HP off each hit.
     fn healthy(sp: i32) -> Situation {
         Situation {
             sp,
             atk: 120,
             base_atk: 120,
+            base_def: 100,
+            statuses: Vec::new(),
             enemies: 2,
             allies: 1,
             baseline: 100,
             baseline_hp: 120,
             target_resist: Resistances::new(),
             target_def: 0,
+            target_will: 0,
+            target_statuses: Vec::new(),
         }
     }
 
@@ -667,6 +696,25 @@ mod tests {
         assert_eq!(score_action(&braced, &party_of_four), Some(15));
     }
 
+    /// The price is the toll `state.rs` really adds, a share of the holder's own defence.
+    #[test]
+    fn a_guard_is_priced_at_the_toll_it_adds() {
+        let (_, mut st) = infirmary();
+        let holder = &mut st.combatants[0];
+        holder.base.def = 80;
+        let before = holder.def() / 2;
+        holder.apply_status(StatusKind::DefUp, 60, 2);
+        let added = holder.def() / 2 - before;
+        assert_eq!(added, 24);
+
+        let at = Situation {
+            base_def: 80,
+            ..healthy(0)
+        };
+        // Two enemy hits over the one turn the guard covers.
+        assert_eq!(score_action(&guard(60), &at), Some(added * 2));
+    }
+
     /// A guard that beats a punch for a lone combatant loses to it in a party of four.
     #[test]
     fn a_guard_worth_taking_alone_is_declined_in_a_party_of_four() {
@@ -792,6 +840,60 @@ mod tests {
         );
         // 168 damage (140 power at atk 120) plus 40% of one denied 120 HP action.
         assert_eq!(score_action(&slam, &healthy(22)), Some(216));
+    }
+
+    /// The will that resists a status in `resolve.rs` lowers its price too. Nobody resists a buff.
+    #[test]
+    fn a_hostile_status_is_priced_after_the_targets_will() {
+        let against = |target_will: i32| Situation {
+            target_will,
+            ..healthy(0)
+        };
+        let stun = status(StatusKind::Stun, 0, 1, 40);
+        // A denied action is 120 HP: 40% of it, 20% against a will of 40, and never under 5%.
+        assert_eq!(effect_points(&stun, &against(0), 1), 48);
+        assert_eq!(effect_points(&stun, &against(40), 1), 24);
+        assert_eq!(effect_points(&stun, &against(200), 1), 6);
+
+        let rage = status(StatusKind::AtkUp, 35, 2, 100);
+        assert_eq!(effect_points(&rage, &against(200), 1), 42);
+    }
+
+    /// A buff is looked up on the actor and a debuff on the target. Even one turn left is enough.
+    #[test]
+    fn a_status_its_recipient_still_carries_is_worth_nothing() {
+        use StatusKind::*;
+        let carry = |kinds: &[StatusKind]| -> Vec<Status> {
+            kinds
+                .iter()
+                .map(|&kind| Status {
+                    kind,
+                    potency: 40,
+                    remaining: 1,
+                })
+                .collect()
+        };
+        let price = |kind: StatusKind, own: &[StatusKind], target: &[StatusKind]| {
+            let at = Situation {
+                statuses: carry(own),
+                target_statuses: carry(target),
+                ..armoured(0)
+            };
+            effect_points(&status(kind, 40, 3, 100), &at, 1)
+        };
+
+        for kind in [AtkUp, DefUp, SpdUp] {
+            let fresh = price(kind, &[], &[]);
+            assert!(fresh > WORTHLESS, "{kind:?}");
+            assert_eq!(price(kind, &[kind], &[]), WORTHLESS, "{kind:?}");
+            assert_eq!(price(kind, &[Regen], &[kind]), fresh, "{kind:?}");
+        }
+        for kind in [AtkDown, DefDown, SpdDown, Bleed, Stun] {
+            let fresh = price(kind, &[], &[]);
+            assert!(fresh > WORTHLESS, "{kind:?}");
+            assert_eq!(price(kind, &[], &[kind]), WORTHLESS, "{kind:?}");
+            assert_eq!(price(kind, &[kind], &[Regen]), fresh, "{kind:?}");
+        }
     }
 
     #[test]
@@ -1182,20 +1284,9 @@ mod tests {
         assert_eq!(heals(&choose(&db, &mut st, 0)), Some(2));
     }
 
-    /// Random, but only among hostile skills it can pay for: never a self-buff.
-    #[test]
-    fn a_trickster_only_picks_affordable_hostile_skills() {
+    /// One party member (0) against one foe (1), both with `ai` and every skill in `skills`.
+    fn duel(ai: AiProfile, skills: Vec<SkillDef>) -> (Database, BattleState) {
         use crate::data::{CombatantDef, Stats, Team};
-        let skills = vec![
-            skill(BASIC_ATTACK_ID, TargetKind::OneEnemy, 0, vec![damage(100)]),
-            skill("costly", TargetKind::OneEnemy, 40, vec![damage(200)]),
-            skill(
-                "pump",
-                TargetKind::SelfOnly,
-                0,
-                vec![status(StatusKind::AtkUp, 30, 2, 100)],
-            ),
-        ];
         let known = ids(&skills);
         let fighter = |id: &str, team: Team| CombatantDef {
             id: id.to_string(),
@@ -1211,7 +1302,7 @@ mod tests {
             },
             stand: None,
             skills: known.clone(),
-            ai: AiProfile::Trickster,
+            ai,
             resist: Resistances::new(),
             provenance: None,
         };
@@ -1224,8 +1315,77 @@ mod tests {
             ],
         )
         .expect("test content should validate");
-        let mut st = BattleState::build(&db, &["pc.mark".to_string()], &["npc.imp".to_string()], 5)
+        let st = BattleState::build(&db, &["pc.mark".to_string()], &["npc.imp".to_string()], 5)
             .expect("the test battle instantiates");
+        (db, st)
+    }
+
+    /// Each row changes the foe that chooses (1) or its target (0) and says whether the skill still
+    /// beats a strike. A row on the wrong combatant catches a `Situation` read off the other side.
+    #[test]
+    fn choose_reads_statuses_will_and_defence_off_the_right_combatant() {
+        use StatusKind::*;
+        type Change = fn(&mut [Combatant]);
+        let rage = (TargetKind::SelfOnly, status(AtkUp, 100, 4, 100));
+        let wither = (TargetKind::OneEnemy, status(AtkDown, 100, 3, 40));
+        let brace = (TargetKind::SelfOnly, status(DefUp, 60, 2, 100));
+        let rows: [((TargetKind, Effect), Change, bool); 10] = [
+            (rage, |_| {}, true),
+            (rage, |c| c[1].apply_status(AtkUp, 100, 1), false),
+            (rage, |c| c[0].apply_status(AtkUp, 100, 1), true),
+            (wither, |_| {}, true),
+            (wither, |c| c[0].apply_status(AtkDown, 100, 1), false),
+            (wither, |c| c[1].apply_status(AtkDown, 100, 1), true),
+            (wither, |c| c[0].base.will = 60, false),
+            (wither, |c| c[1].base.will = 60, true),
+            (
+                brace,
+                |c| {
+                    // A guard adds a share of the base, whatever else moves the stat.
+                    c[1].base.def = 400;
+                    c[1].apply_status(DefDown, 50, 1);
+                },
+                true,
+            ),
+            (brace, |c| c[0].base.def = 400, false),
+        ];
+
+        for ai in [AiProfile::Aggressive, AiProfile::Support] {
+            for (row, ((target, effect), change, chosen)) in rows.into_iter().enumerate() {
+                let (db, mut st) = duel(
+                    ai,
+                    vec![
+                        skill(BASIC_ATTACK_ID, TargetKind::OneEnemy, 0, vec![damage(100)]),
+                        skill("other", target, 0, vec![effect]),
+                    ],
+                );
+                change(&mut st.combatants);
+                // Many tries: the aggressive profile strikes without scoring on 35% of its turns.
+                let picked = (0..50).any(|_| match choose(&db, &mut st, 1) {
+                    Command::Skill { skill, .. } => skill == "other",
+                    _ => false,
+                });
+                assert_eq!(picked, chosen, "{ai:?}, row {row}");
+            }
+        }
+    }
+
+    /// Random, but only among hostile skills it can pay for: never a self-buff.
+    #[test]
+    fn a_trickster_only_picks_affordable_hostile_skills() {
+        let (db, mut st) = duel(
+            AiProfile::Trickster,
+            vec![
+                skill(BASIC_ATTACK_ID, TargetKind::OneEnemy, 0, vec![damage(100)]),
+                skill("costly", TargetKind::OneEnemy, 40, vec![damage(200)]),
+                skill(
+                    "pump",
+                    TargetKind::SelfOnly,
+                    0,
+                    vec![status(StatusKind::AtkUp, 30, 2, 100)],
+                ),
+            ],
+        );
 
         for _ in 0..200 {
             match choose(&db, &mut st, 1) {

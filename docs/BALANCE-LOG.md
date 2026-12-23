@@ -96,33 +96,33 @@ Seeds are fixed precisely so two rows of this table can be compared.
 > here**, which made this list read as though there had been none. Rules: #29
 > (`is_candidate` admits ally-facing skills), #33 (the defence toll enters
 > `score_action`), 0.4.1 (#60, a guard priced over the hits aimed at
-> its holder) and #63 (every effect priced in HP). Content: #24
+> its holder), #63 (every effect priced in HP) and #85 with #82 (active
+> statuses, landing chances, the guard's percentage). Content: #24
 > (`matchup.diavolo_boss` only) and 0.4.1's snare
 > reprice, Diavolo's resistance table and the two boss `hp` values. #22 argued
 > it opened none; #33's reasoning, which is about the same kind of change, says
 > otherwise, so do not compare across it either. **Only `matchup.thug_solo` is
-> comparable across 0.4.1, and across #63.**
+> comparable across 0.4.1, #63 and #85.**
 
 ## Current status
 
-After #63 (every effect priced in HP, `npc.iron_brawler` `atk` 135 -> 155),
-measured over **300 seeds** per encounter:
+After #85 and #82 (the scorer sees active statuses), measured over **300
+seeds** per encounter:
 
-| Matchup | Win rate | 95% interval | Band | Status |
+| Matchup | Win rate | Wilson 95% | Band | Status |
 | --- | --- | --- | --- | --- |
-| `matchup.thug_solo` | 100% | n/a | 85..100 | ok |
-| `matchup.assassin_ambush` | 57% | 51..62 | 45..90 | ok |
-| `matchup.dio_boss` | 56% | 50..61 | 35..75 | ok |
-| `matchup.dancer_rush` | 80% | 76..85 | 60..90 | ok |
-| `matchup.weaver_gambit` | 82% | 78..87 | 58..86 | ok |
-| `matchup.bell_race` | 70% | 65..76 | 48..80 | ok |
-| `matchup.diavolo_boss` | 38% | 33..44 | 25..55 | ok |
+| `matchup.thug_solo` | 100% | 98.7..100.0 | 85..100 | ok |
+| `matchup.assassin_ambush` | 56% | 50.3..61.5 | 45..90 | ok |
+| `matchup.dio_boss` | 47% | 41.8..53.0 | 35..75 | ok |
+| `matchup.dancer_rush` | 79% | 74.4..83.5 | 60..90 | ok |
+| `matchup.weaver_gambit` | 85% | 80.9..88.9 | 58..86 | ok |
+| `matchup.bell_race` | 70% | 64.2..74.6 | 48..80 | ok |
+| `matchup.diavolo_boss` | 41% | 35.6..46.6 | 25..55 | ok |
 
 Seven encounters, 2100 battles, every win rate inside its band. One interval
-crosses its ceiling at the upper end: `weaver_gambit` (86.6 against 86), the
-row to watch. The other two Iron Brawler fights that sat within a point of
-their ceilings at 0.4.1 now clear them by five (`dancer_rush`, 84.5 against
-90) and four and a half (`bell_race`, 75.5 against 80). See the #63 entry.
+crosses its ceiling: `weaver_gambit`, 88.9 against 86. The gate fails it at 260
+wins, four more than now, so it is the row to watch. See
+[the #85 entry](#issues-85-and-82-the-scorer-sees-active-statuses).
 
 ## Issue #16: three enemies
 
@@ -3028,6 +3028,156 @@ to the version it was read at.
   `emerald_splash` from 48 to 11. That is potency 45, the value
   `BALANCE-M3-ENEMIES.md` gives; at 40 the hit falls to 15.
 
+## Issues #85 and #82: the scorer sees active statuses
+
+**A rules change: comparability boundary for every encounter but
+`matchup.thug_solo`.** `ai.rs` never knew which statuses were active, so it
+bought again what its recipient still had. This entry measures the fix for that
+together with the two defects the M4 audit left waiting for it. No band and no
+file in `data/` changed.
+
+### What changed
+
+| Rule | Now | Before |
+| --- | --- | --- |
+| C1 | A status its recipient still carries is worth nothing. A buff is looked up on the actor and a debuff on the chosen target, who stands for everyone an area skill hits | Priced in full, every time |
+| C4 (#85) | A debuff is priced at the chance `resolve.rs` rolls: `chance - will / 2`, at least 5%. Both files call the same function | Priced at its raw chance |
+| C2 (#82) | A guard is priced as a share of its holder's base defence, as `state.rs` applies it | `potency / 2` a hit, whoever held it |
+
+The names are the M4 audit's. Two more rules were measured and not taken. S1,
+in place of C1, prices a refresh by the turns it adds: its duration minus what
+is left. B3 prices the guard over its real window, x 4/3, the second half of
+#82's option B.
+
+### Predictions, written before the runs
+
+One throwaway build with a switch per rule, on `development` at `91a79dc`, 300
+seeds. With every switch off it writes the shipped report byte for byte, and
+C1, C2, C4 and B3 alone repeat the M4 audit win for win. "Right" means the
+right direction and within two points, for every claim on the row. First
+sitting, 2026-12-23 21:55 UTC; the thug was predicted bit-identical throughout:
+
+| Build | ambush | dio | dancer | weaver | bell | diavolo |
+| --- | --- | --- | --- | --- | --- | --- |
+| C1 | 56.0 | 54.7 | 79.3 | 85.7 | 69.7 | 39.7 |
+| S1 | 56 | 55 | 79.3 | 85 | 70 | 39 |
+| C1 + C4 | 57 | 57 | 79.3 | 85.7 | 69.7 | 39 |
+| S1 + C4 | 57 | 57 | 79.3 | 85 | 70 | 39 |
+| C1 + C2 | 56.0 | 54.7 | 79.3 | 88.0, out | 69.7 | 40.3 |
+| C1 + C4 + C2 | 57 | 57 | 79.3 | 88.0, out | 69.7 | 39.7 |
+| C1 + C4 + C2 + B3 | 50 | 57 | 77 | 87, out | 67.5 | 39.7 |
+
+Behaviour under C1 + C4: Polnareff's `rage_focus` on at most 26% of his turns
+against either boss, Kakyoin's `emerald_splash` on about 85% of his in the
+ambush, and neither boss out of its band.
+
+### Results, 300 seeds
+
+| Build | ambush | dio | dancer | weaver | bell | diavolo | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| before | 56.7 | 55.7 | 80.0 | 82.3 | 70.3 | 38.0 | n/a |
+| C1 | 56.0 | 54.7 | 79.3 | 85.7 | 69.7 | 39.7 | right |
+| S1 | 57.0 | 53.7 | 80.0 | 83.7 | 70.0 | 40.3 | wrong: ambush direction |
+| C1 + C4 | 56.0 | 47.3 | 79.3 | 85.7 | 69.7 | 39.7 | wrong: dio |
+| S1 + C4 | 60.3 | 43.3 | 80.0 | 83.0 | 70.0 | 33.0 | wrong: ambush, dio, diavolo |
+| C1 + C2 | 56.0 | 54.7 | 79.3 | 85.3 | 69.7 | 41.0 | wrong: weaver |
+| **C1 + C4 + C2** | 56.0 | 47.3 | 79.3 | 85.3 | 69.7 | 41.0 | wrong: dio, weaver |
+| C1 + C4 + C2 + B3 | 56.0 | 47.3 | 79.3 | 86.3 | 69.7 | 39.7 | wrong: ambush, dio, dancer, bell |
+
+The thug is bit-identical in every row, and every row is inside every band.
+Behaviour: `rage_focus` 28% against Dio (wrong) and 26% against Diavolo, the
+splash 85% (right), both bosses in band (right).
+
+The harness plays 2,100 battles in under a tenth of a second, so 10,000 seeds
+cost nothing and narrow the interval from about 5.6 points to one:
+
+| Build | ambush | dio | dancer | weaver | bell | diavolo |
+| --- | --- | --- | --- | --- | --- | --- |
+| before | 58.0 | 54.8 | 76.6 | 81.8 | 72.1 | 35.5 |
+| C1 | 57.6 | 56.0 | 76.8 | 83.8 | 72.3 | 41.0 |
+| C1 + C4 | 57.6 | 49.5 | 76.8 | 83.8 | 72.3 | 41.0 |
+| S1 + C4 | 61.0 | 43.9 | 76.9 | 83.2 | 72.2 | 34.3 |
+| **C1 + C4 + C2** | 57.6 | 49.5 | 77.2 | 84.4 | 72.3 | 41.5 |
+| C1 + C4 + C2 + B3 | 57.6 | 49.5 | 76.8 | 83.8 | 72.3 | 41.0 |
+
+### Content levers, and whose play moved Dio
+
+On top of C1 + C4 + C2, each written before its run (22:19 to 22:52 UTC):
+
+| Probe | Predicted, 300 seeds | 300 seeds | 10,000 seeds | Verdict |
+| --- | --- | --- | --- | --- |
+| `skill.wither_hex` potency 26 -> 30 | weaver 83.5 | 84.3, the others unchanged | 82.5 | right |
+| `npc.iron_brawler` `atk` 155 -> 165 | ambush 49, dancer 75.5, weaver 81, bell 65 | 47.3, 75.0, 82.0, 65.3 | 51.1, 71.7, 79.4, 67.2 | right |
+| `npc.dio` `hp` 1650 -> 1600 | dio 51.5 | 50.0 | 53.0 | right |
+| `npc.dio` `hp` 1650 -> 1550 | dio 56 | 53.7 | 56.0 | wrong by 2.3 |
+| `npc.dio` `hp` 1650 -> 1500 | dio 60 | 56.7 | 59.1 | wrong by 3.3 |
+| C4 for the party's side only | dio 48 | 49.7 | 50.3 | right |
+| C4 for the foes' side only | dio 54 | 54.7 | 55.2 | right |
+| C4 for every debuff but the slow | dio 55, and 56 over 10,000 seeds | 54.0 | 58.0 | wrong by 0.02 on the larger sample |
+| C4 for every debuff but the attack cut | dio 47 | 46.0 | 46.3 | right |
+| C3 on top: a denied action priced at the target's strike, not at the actor's own hit | dio 53, ambush 50, dancer 75, weaver 84, bell 71 | 54.0, 55.7, 74.0, **86.7** (out), 70.3 | 58.0, 57.4, 74.5, 85.2, 72.1 | wrong: ambush, weaver |
+
+### What it shows
+
+1. **#85 stops being dangerous once C1 is in.** Alone it sent both bosses out
+   (9.3 and 2.0), because Polnareff bought a buff he already held.
+2. **Zero beats the finer price.** S1 is closer to what a refresh is worth and
+   plays worse with C4, so the simpler rule is the one that ships.
+3. **The guard's tempo no longer matters.** On top of the three, B3 moves
+   nothing by more than 1.4 points and takes `weaver_gambit` three wins closer
+   to its ceiling. #82 closes without it.
+4. **Dio's fight fell because Kakyoin stopped slowing him.** Against Dio alone
+   `emerald_snare` deals 20 HP and his free strike 26. The slow lands 18% of the
+   time, not 80%, and at that chance the scorer no longer thinks it pays: the
+   snare goes from 62% of his turns to none, and the strike from 11% to 68%. He
+   prices the action he denies at his own hit of 26 HP, though Dio's strike
+   takes 128 off him, so the old price was too high and the new one is too low.
+   C3 corrects it and gives those points back.
+5. **A person meets almost the same Dio.** With C4 on the foes' side alone he
+   moves by 0.8 points over 10,000 seeds, and a person plays the party by hand.
+6. **Two foes stop wasting turns.** Renzo Brand (`npc.flame_assassin`) spends
+   33% of his turns beside Dio on his attack buff, where it was 45%, and Odile
+   Marrow (`npc.hex_weaver`) casts her curse on 43% of hers, where it was 63%.
+   Dio, Diavolo and the others keep their shares within four points.
+7. **`weaver_gambit` is fragile.** 256 wins, and the gate fails at 260. At its
+   rate of 84.4 over 10,000 seeds, a later change that only reshuffles the dice
+   turns the gate red 15% of the time, where it was 1.4%. The other six are at
+   0.1% or less. If it happens, measure 10,000 seeds first; the lever measured
+   here is `wither_hex` at potency 30.
+
+### Decision, recorded on 2026-12-24
+
+The owner chose C1 + C4 + C2 with the content as it is. Not taken: `npc.dio`
+`hp` 1500, which would bring his fight back to 56.7. It would answer the
+party's autoplay and not the fight a person plays (points 4 and 5).
+
+### Re-measured, shipped build, 300 seeds
+
+Predicted before its first run: the probe win for win and byte for byte, the
+thug bit-identical, the 10,000-seed row above, and all 18 skills used without a
+stalemate. All five right. Two runs are byte-identical, and the report's sha256
+goes from `01afe90c` to `c6f8fad0`.
+
+| Encounter | Before | Now | Wilson 95% | Band | Median turns |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.thug_solo` | 100% | 100%, bit-identical | 98.7..100.0 | 85..100 | 3 |
+| `matchup.assassin_ambush` | 56.7% | 56.0% (168) | 50.3..61.5 | 45..90 | 19 |
+| `matchup.dio_boss` | 55.7% | 47.3% (142) | 41.8..53.0 | 35..75 | 52 -> 48 |
+| `matchup.dancer_rush` | 80.0% | 79.3% (238) | 74.4..83.5 | 60..90 | 19 |
+| `matchup.weaver_gambit` | 82.3% | 85.3% (256) | 80.9..88.9 | 58..86 | 23 -> 22 |
+| `matchup.bell_race` | 70.3% | 69.7% (209) | 64.2..74.6 | 48..80 | 15 |
+| `matchup.diavolo_boss` | 38.0% | 41.0% (123) | 35.6..46.6 | 25..55 | 73 -> 72 |
+
+**Scorecard: fourteen of twenty-five.** Three of ten in the first sitting, six
+of ten for the levers and the causes, five of five for the shipped build.
+
+### Found and not fixed
+
+- **A denied action is priced at the actor's own hit** (C3, first named in the
+  #63 entry). It is now the scorer's largest measured error: 8.5 points in
+  `dio_boss` over 10,000 seeds. Correcting it takes `weaver_gambit` one win over
+  its ceiling, so it needs a retune with it and an entry of its own.
+
 ## Known limitations of the harness itself
 
 Recorded here so a number is not over-read:
@@ -3065,14 +3215,10 @@ Recorded here so a number is not over-read:
   that this rarely matters, but the gate would report a 47% reading and a 34%
   reading with identical confidence. Reporting the interval alongside the
   estimate would make the instrument honest about itself.
-- **The scorer prices a skill without ever seeing its target.** `score_action`
-  reads `Effect::Damage.power` and knows nothing about the defence or the
-  resistance table of the thing it is about to hit. Two separate issues are the
-  same root: #22 (resistance-blind) and #33 (defence-blind). #33 is the more
-  expensive of the two: it let a paid skill that deals less damage than the free
-  basic attack be chosen on 99% of a character's turns, and it is present in
-  shipped content in `skill.emerald_snare`. Any fix changes every AI test's
-  arithmetic and voids the curve, so they should be done together.
+- **~~The scorer prices a skill without ever seeing its target.~~ Fixed in #22
+  (resistance), #33 (defence) and #85 (will and active statuses).** It still does
+  not see what the target would have done, so it prices a denied action at the
+  actor's own hit. The #85 entry has what that costs.
 - **Nothing warns when a paid skill is weaker than the basic attack.** The
   validator warns in the opposite direction only, when a *free* skill's total
   power exceeds 130. Tracked with #33.

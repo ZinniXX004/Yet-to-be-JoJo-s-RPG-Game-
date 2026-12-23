@@ -24,6 +24,31 @@ with its archives. A section here without a tag is not a release.
   smoke test fails when a file is not in it, and the page travels with the playable
   builds.
 
+### Changed
+
+- **The AI sees which conditions are active** and no longer spends a turn on one its
+  recipient still has. Renzo Brand buffs himself on 33% of his turns beside Dio, where it
+  was 45%, and Odile Marrow casts her curse on 43% of hers, where it was 63%. With the two
+  fixes below every win rate but `matchup.thug_solo`'s moved, none out of its band:
+  `dio_boss` most, from 56% to 47%, because the AI that plays the party in the harness
+  stops slowing him. No combat number changed. The predictions and the results are in
+  [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#issues-85-and-82-the-scorer-sees-active-statuses).
+
+### Fixed
+
+- **The AI prices a condition at the chance it really lands** (#85). `resolve.rs` rolls
+  the chance after the target's will and the AI read it before, so it counted on a 40%
+  stun that lands about 5% of the time. Both now call the same function.
+- **The AI prices a guard by its holder's own defence** (#82), as the rules apply it. It
+  had read the percentage as a flat number of points.
+
+### Known limitations
+
+- **`matchup.weaver_gambit` sits closer to its ceiling.** It is won 256 times in 300, and
+  the gate fails it at 260.
+- **The AI undervalues slowing or stunning a strong foe.** It prices the action it denies
+  at its own hit, not at the foe's.
+
 ## [0.6.0] - 2026-12-23
 
 Playable build. The Windows and Linux archives now hold a game to extract and

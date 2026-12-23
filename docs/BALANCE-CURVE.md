@@ -15,14 +15,14 @@
 > now Renzo Brand, the Iron Brawler is Goran Pike and the Hex Weaver is Odile
 > Marrow; their ids and stats did not change with the names.
 >
-> **Not re-swept since five rules changes.** After `60667aa0`, `ai.rs`
+> **Not re-swept since six rules changes.** After `60667aa0`, `ai.rs`
 > changed under #29 (allies as candidates), #22 (resistance in the score),
-> #33 (defence in the score), #60 (the guard's divisor) and #63 (every effect
-> priced in HP), and `npc.iron_brawler`, the foe every row clones, moved to
-> `def` 15 and `atk` 155. *Re-running this* below says any change to `ai.rs`
-> invalidates the table, so it describes the rules of 2026-07-30, not the
-> shipped game; read its shape as history and its numbers as void until the
-> sweep is run again.
+> #33 (defence in the score), #60 (the guard's divisor), #63 (every effect
+> priced in HP) and #85 with #82 (active statuses), and `npc.iron_brawler`,
+> the foe every row clones, moved to `def` 15 and `atk` 155. *Re-running
+> this* below says any change to `ai.rs` invalidates the table, so it
+> describes the rules of 2026-07-30, not the shipped game; read its shape as
+> history and its numbers as void until the sweep is run again.
 
 ## Why this exists
 

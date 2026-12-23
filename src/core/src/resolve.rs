@@ -222,7 +222,7 @@ fn apply_effect(
             // WILL resists hostile statuses only: a buff that randomly fails is only frustrating.
             let hostile = st.combatants[target].team != st.combatants[actor].team;
             let effective = if hostile {
-                (chance - st.combatants[target].will() / 2).clamp(5, 100)
+                landing_chance(chance, st.combatants[target].will())
             } else {
                 chance
             };
@@ -248,6 +248,11 @@ fn apply_effect(
             log.push(Event::TempoLocked { target, ticks });
         }
     }
+}
+
+/// Chance in percent that a hostile status lands. `ai.rs` prices the status with it.
+pub(crate) fn landing_chance(chance: i32, target_will: i32) -> i32 {
+    (chance - target_will / 2).clamp(5, 100)
 }
 
 /// Integer damage model, see docs/ARCHITECTURE.md.
