@@ -61,11 +61,11 @@ result leaves its band.
 | --- | --- | --- | --- |
 | `matchup.thug_solo` | 100% | 85..100 | 3 turns |
 | `matchup.assassin_ambush` | 56% | 45..90 | 19 turns |
-| `matchup.dio_boss` | 47% | 35..75 | 60 turns |
+| `matchup.dio_boss` | 50% | 35..75 | 53 turns |
 | `matchup.dancer_rush` | 79% | 60..90 | 19 turns |
 | `matchup.weaver_gambit` | 85% | 58..86 | 22 turns |
 | `matchup.bell_race` | 70% | 48..80 | 15 turns |
-| `matchup.diavolo_boss` | 42% | 25..55 | 71 turns |
+| `matchup.diavolo_boss` | 38% | 25..55 | 69 turns |
 
 The seeds are fixed, so this prints the same table on any machine:
 

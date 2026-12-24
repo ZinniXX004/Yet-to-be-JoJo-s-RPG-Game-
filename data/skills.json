@@ -83,16 +83,16 @@
     "effects": [
       {
         "kind": "tempo_lock",
-        "ticks": 12
+        "ticks": 13
       }
     ]
   },
   {
     "id": "skill.restore",
     "name": "Restore",
-    "description": "Closes an ally's wounds, giving back enough HP to buy them another turn.",
+    "description": "Closes an ally's wounds, never the user's own, and buys them another turn.",
     "sp_cost": 20,
-    "target": "one_ally",
+    "target": "other_ally",
     "accuracy": 100,
     "tempo_cost": 900,
     "effects": [

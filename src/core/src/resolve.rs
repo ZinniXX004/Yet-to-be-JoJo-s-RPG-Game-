@@ -151,10 +151,13 @@ fn resolve_targets(
         TargetKind::AllEnemies => return Ok(st.alive_on(team.opposite())),
         TargetKind::AllAllies => return Ok(st.alive_on(team)),
         TargetKind::OneEnemy => team.opposite(),
-        TargetKind::OneAlly => team,
+        TargetKind::OneAlly | TargetKind::OtherAlly => team,
     };
 
-    let candidates = st.alive_on(single_team);
+    let mut candidates = st.alive_on(single_team);
+    if kind == TargetKind::OtherAlly {
+        candidates.retain(|&index| index != actor);
+    }
     if candidates.is_empty() {
         return Err("no legal target remains".to_string());
     }
@@ -248,6 +251,7 @@ fn apply_effect(
                 log.push(Event::TempoLockResisted { target });
                 return;
             }
+            let ticks = lock_ticks(ticks, combatant.resistance(Element::Temporal));
             combatant.tempo_lock = ticks;
             combatant.owed_turn = true;
             log.push(Event::TempoLocked { target, ticks });
@@ -258,6 +262,13 @@ fn apply_effect(
 /// Chance in percent that a hostile status lands. `ai.rs` prices the status with it.
 pub(crate) fn landing_chance(chance: i32, target_will: i32) -> i32 {
     (chance - target_will / 2).clamp(5, 100)
+}
+
+/// Ticks a tempo lock holds a target with this temporal resistance. `ai.rs` prices the lock with it.
+/// At least one: like damage, a freeze is weakened by resistance and never cancelled.
+pub(crate) fn lock_ticks(ticks: u32, temporal: i32) -> u32 {
+    let percent = 100 - temporal.clamp(MIN_RESISTANCE, MAX_RESISTANCE);
+    (ticks.saturating_mul(percent as u32) / 100).max(1)
 }
 
 /// Integer damage model, see docs/ARCHITECTURE.md.
@@ -749,6 +760,56 @@ mod tests {
         assert_eq!(st.combatants[1].tempo_lock, 0);
         assert!(log.contains(&Event::TempoLockResisted { target: 1 }));
         assert!(!log.iter().any(|e| matches!(e, Event::TempoLocked { .. })));
+    }
+
+    /// Percent, floored, clamped like damage, and never down to nothing.
+    #[test]
+    fn temporal_resistance_shortens_a_tempo_lock() {
+        assert_eq!(lock_ticks(13, 0), 13);
+        assert_eq!(lock_ticks(13, 50), 6);
+        assert_eq!(lock_ticks(13, -50), 19);
+        assert_eq!(lock_ticks(13, 100), 1);
+        assert_eq!(lock_ticks(13, -400), 26);
+
+        let lock = skill(
+            "skill.lock",
+            TargetKind::OneEnemy,
+            0,
+            vec![Effect::TempoLock { ticks: 6 }],
+        );
+        for (element, ticks) in [(Element::Temporal, 3), (Element::Fire, 6)] {
+            let (db, mut st) = duel(vec![lock.clone()]);
+            st.combatants[1].resist = table(element, 50);
+            let (_, log) = act(&db, &mut st, &cast("skill.lock", 1));
+            assert_eq!(st.combatants[1].tempo_lock, ticks, "{element:?}");
+            assert!(log.contains(&Event::TempoLocked { target: 1, ticks }));
+        }
+    }
+
+    #[test]
+    fn a_skill_for_another_ally_refuses_its_user() {
+        let tend = skill(
+            "skill.tend",
+            TargetKind::OtherAlly,
+            10,
+            vec![Effect::Heal { power: 50 }],
+        );
+        let (db, mut st) = duel(vec![tend]);
+        st.combatants[0].sp = 30;
+        st.combatants[0].hp = 500;
+        st.combatants.push(st.combatants[0].clone());
+
+        let mut log: Vec<Event> = Vec::new();
+        assert!(resolve_command(&db, &mut st, 0, &cast("skill.tend", 0), &mut log).is_err());
+        assert_eq!((st.combatants[0].hp, st.combatants[0].sp), (500, 30));
+        assert!(log.is_empty());
+
+        act(&db, &mut st, &cast("skill.tend", 2));
+        assert_eq!((st.combatants[0].hp, st.combatants[2].hp), (500, 550));
+
+        // Alone, it reaches nobody.
+        st.combatants[2].hp = 0;
+        assert!(resolve_command(&db, &mut st, 0, &cast("skill.tend", 2), &mut log).is_err());
     }
 
     #[test]

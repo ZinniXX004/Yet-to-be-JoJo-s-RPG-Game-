@@ -6,7 +6,9 @@
 
 use std::collections::BTreeMap;
 
-use rpg_core::{parse_matchups, run_batch, run_matchup, Database, Id, Matchup};
+use rpg_core::{
+    parse_matchups, run_batch, run_matchup, Battle, Command, Database, Id, Matchup, Phase,
+};
 
 const STANDS: &str = include_str!("../../../data/stands.json");
 const SKILLS: &str = include_str!("../../../data/skills.json");
@@ -132,6 +134,29 @@ fn dio_stops_time_at_least_once_in_an_average_battle() {
         stops >= report.battles,
         "{stops} stops in {} battles",
         report.battles
+    );
+}
+
+/// Jotaro is known for moving in Dio's stopped time, and no win rate shows it when he no longer can.
+#[test]
+fn jotaro_thaws_in_half_of_dios_time_stop_or_less() {
+    let party = ["pc.jotaro", "pc.kakyoin"].map(Id::from);
+    let foes = ["npc.dio"].map(Id::from);
+    let mut battle = Battle::new(database(), &party, &foes, 1).expect("battle must build");
+    while battle.advance() != (Phase::AwaitingCommand { actor: 2 }) {
+        battle.submit(&Command::Wait).expect("waiting is legal");
+    }
+    let stop = Command::Skill {
+        skill: Id::from("skill.time_stop"),
+        target: 0,
+    };
+    battle.submit(&stop).expect("Dio opens with the SP for it");
+
+    let fighters = &battle.state().combatants;
+    let (jotaro, kakyoin) = (fighters[0].tempo_lock, fighters[1].tempo_lock);
+    assert!(
+        kakyoin > 0 && jotaro * 2 <= kakyoin,
+        "Jotaro is held for {jotaro} ticks and Kakyoin for {kakyoin}"
     );
 }
 

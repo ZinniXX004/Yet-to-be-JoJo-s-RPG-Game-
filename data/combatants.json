@@ -235,9 +235,7 @@
       "physical": 20,
       "psychic": 15
     },
-    "skills": [
-      "skill.crimson_rage",
-      "skill.erase_time"
-    ]
+    "stand": "stand.king_crimson",
+    "skills": []
   }
 ]

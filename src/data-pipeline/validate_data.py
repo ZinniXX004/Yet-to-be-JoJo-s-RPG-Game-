@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 ELEMENTS = {"physical", "fire", "ice", "electric", "psychic", "temporal"}
-TARGETS = {"self_only", "one_enemy", "all_enemies", "one_ally", "all_allies"}
+TARGETS = {"self_only", "one_enemy", "all_enemies", "one_ally", "other_ally", "all_allies"}
 TEAMS = {"party", "foe"}
 AI_PROFILES = {"aggressive", "support", "trickster"}
 STATUSES = {

@@ -75,5 +75,12 @@
     "description": "Raw power paired with dominion over time.",
     "bonus": { "hp": 120, "sp": 40, "atk": 30, "def": 22, "spd": 26, "will": 28 },
     "skills": ["skill.time_stop", "skill.blade_volley", "skill.concussive_slam"]
+  },
+  {
+    "id": "stand.king_crimson",
+    "name": "King Crimson",
+    "description": "Erases a stretch of time that only its user remembers.",
+    "bonus": {},
+    "skills": ["skill.crimson_rage", "skill.erase_time"]
   }
 ]

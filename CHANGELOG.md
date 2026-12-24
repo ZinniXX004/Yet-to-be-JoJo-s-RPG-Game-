@@ -14,14 +14,15 @@ with its archives. A section here without a tag is not a release.
 
 ### Added
 
-- **Dio stops time.** `skill.time_stop` freezes the whole party for 12 ticks and leaves him
+- **Dio stops time.** `skill.time_stop` freezes the whole party for 13 ticks and leaves him
   free to act inside it. He uses it in every battle, 2.7 times on average; before, he had
-  not stopped time once in 10,000 battles. He is no weaker for it: the party still wins 47%
-  of the time. The predictions and the results are in
+  not stopped time once in 10,000 battles. He is as strong as he was: the party wins 48.6%
+  of 10,000 battles, where it won 49.5%. The predictions and the results are in
   [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#dio-stops-time).
-- **Two tests that keep signature moves in play,** because no win rate shows when one
-  drops out. One fails when a fighter leaves a skill unused in every encounter, the other
-  when Dio stops time less than once a battle.
+- **Diavolo's Stand is King Crimson,** and the battle screen says so.
+- **Three tests that keep signature moves in play,** because no win rate shows when one
+  drops out. They fail when a fighter leaves a skill unused in every encounter, when Dio
+  stops time less than once a battle, and when Jotaro no longer thaws in half of it.
 - **Sound effects and music.** Hits, critical hits, misses, heals, conditions, tempo
   freezes and defeats have a sound, and so do the menus. Both bosses have their own theme
   and the other fights share two. The music starts quietly on the title screen, rises when
@@ -36,8 +37,13 @@ with its archives. A section here without a tag is not a release.
 
 - **A frozen fighter always gets a turn before it can be frozen again.** It holds for both
   sides, so also for Jotaro's Tempo Halt and Diavolo's Erase Time. A lock that does not
-  land is a new event, `tempo_lock_resisted`. The party beats Diavolo in 42% of battles,
-  where it was 41%.
+  land is a new event, `tempo_lock_resisted`.
+- **Temporal resistance shortens a freeze.** Jotaro has 50% of it, so he thaws after 6 of
+  Dio's 13 ticks and takes a turn inside half of the stops.
+- **Josuke's Restore reaches the others and never himself,** as his Stand's description
+  always said. The content says it with a new target kind, `other_ally`, and the menu
+  leaves him out. Each boss fight is about five points harder for it, see
+  [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#signature-moves-of-the-others).
 - **The AI sees which conditions are active** and no longer spends a turn on one its
   recipient still has. Renzo Brand buffs himself on 33% of his turns beside Dio, where it
   was 45%, and Odile Marrow casts her curse on 43% of hers, where it was 63%. With the two
@@ -64,6 +70,8 @@ with its archives. A section here without a tag is not a release.
   at its own hit, not at the foe's.
 - **A skill's tempo cost above about 1,100 has no effect,** so the heaviest skills do not
   delay their user as their numbers say.
+- **Jotaro's Tempo Halt is a poor choice against both bosses.** Used whenever he can pay
+  for it, it costs the party 5 points against Dio and 16 against Diavolo.
 
 ## [0.6.0] - 2026-12-23
 

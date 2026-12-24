@@ -47,6 +47,7 @@ const TARGET_NAMES := {
 	"one_enemy": "One foe",
 	"all_enemies": "All foes",
 	"one_ally": "One ally",
+	"other_ally": "Another ally",
 	"all_allies": "All allies",
 }
 
@@ -350,18 +351,21 @@ func _add_skill_row(actor: int, skill_id: String, label: String, on_pressed: Cal
 	var sp := int(_fighters[actor].get("sp", 0))
 	var kind := String(def.get("target", "one_enemy"))
 	var facts: String = TARGET_NAMES.get(kind, kind)
-	if cost <= 0:
+	var alone := kind == "other_ally" and _living("party").size() < 2
+	if alone:
+		facts += ", nobody else is standing"
+	elif cost <= 0:
 		facts += ", free"
 	elif sp >= cost:
 		facts += ", %d SP, leaves %d" % [cost, sp - cost]
 	else:
 		facts += ", %d SP, needs %d more" % [cost, cost - sp]
-	# A skill that costs too much still takes focus, so its text can be read.
+	# A skill that cannot be used still takes focus, so its text can be read.
 	var row := _add_row(title, "%d SP" % cost if cost > 0 else "free", on_pressed, func():
 		_show_detail(title, String(def.get("description", "")), facts)
 		_aim_command(actor, kind)
 	)
-	row.disabled = sp < cost
+	row.disabled = sp < cost or alone
 
 
 # Colours the fighter a command would be aimed at first, before one is chosen.
@@ -383,19 +387,21 @@ func _use_skill(actor: int, skill_id: String) -> void:
 	match target_kind:
 		"self_only", "all_enemies", "all_allies":
 			submit_skill(skill_id, actor)
-		"one_ally":
-			_begin_target_selection(actor, "one_ally", func(target: int): submit_skill(skill_id, target))
+		"one_ally", "other_ally":
+			_begin_target_selection(actor, target_kind, func(target: int): submit_skill(skill_id, target))
 		_:
 			_begin_target_selection(actor, "one_enemy", func(target: int): submit_skill(skill_id, target))
 
 
 func _begin_target_selection(actor: int, kind: String, on_pick: Callable) -> void:
-	var targets := _living("party" if kind == "one_ally" else "foe")
+	var targets := _living("foe" if kind == "one_enemy" else "party")
+	if kind == "other_ally":
+		targets.erase(actor)
 	var first := maxi(targets.find(_target), 0)
 	_open_menu(Menu.TARGET)
 	for index in targets:
 		_add_row(_name(index), "", func(): on_pick.call(index), func():
-			if kind != "one_ally":
+			if kind == "one_enemy":
 				_last_foe = index
 			_aim(actor, index)
 		)
