@@ -60,11 +60,11 @@ result leaves its band.
 | Encounter | Win rate | Declared band | Median length |
 | --- | --- | --- | --- |
 | `matchup.thug_solo` | 100% | 85..100 | 3 turns |
-| `matchup.assassin_ambush` | 58% | 45..90 | 19 turns |
-| `matchup.dio_boss` | 50% | 35..75 | 53 turns |
+| `matchup.assassin_ambush` | 59% | 45..90 | 19 turns |
+| `matchup.dio_boss` | 48% | 35..75 | 51 turns |
 | `matchup.dancer_rush` | 77% | 60..90 | 19 turns |
-| `matchup.weaver_gambit` | 84% | 58..86 | 23 turns |
-| `matchup.bell_race` | 72% | 48..80 | 15 turns |
+| `matchup.weaver_gambit` | 85% | 58..86 | 23 turns |
+| `matchup.bell_race` | 73% | 48..80 | 15 turns |
 | `matchup.diavolo_boss` | 38% | 25..55 | 69 turns |
 
 The seeds are fixed, so this prints the same table on any machine:
@@ -75,8 +75,9 @@ cargo run -q -p rpg-core --bin balance
 ```
 
 The AI never plans ahead, so read a win rate as a floor for a competent player. A
-casual one wins about one boss fight in six. The [balance log](docs/BALANCE-LOG.md)
-has the prediction and the result of each change, including the wrong predictions.
+casual one wins about one boss fight in five, and gets a tip after each defeat. The
+[balance log](docs/BALANCE-LOG.md) has the prediction and the result of each change,
+including the wrong predictions, and what every skill is worth.
 
 ## How to build it
 

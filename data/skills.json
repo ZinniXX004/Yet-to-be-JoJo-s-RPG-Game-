@@ -54,7 +54,7 @@
   {
     "id": "skill.tempo_halt",
     "name": "Tempo Halt",
-    "description": "Stops time for every opponent, and the user acts again at once.",
+    "description": "Stops time for every opponent: the user acts again at once, and only those who stop time too can dodge.",
     "sp_cost": 25,
     "target": "all_enemies",
     "accuracy": 100,

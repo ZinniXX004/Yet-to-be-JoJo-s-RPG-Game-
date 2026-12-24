@@ -102,29 +102,30 @@ Seeds are fixed precisely so two rows of this table can be compared.
 > reprice, Diavolo's resistance table and the two boss `hp` values, and Jotaro's
 > own stop (the four two-on-two encounters). Both, for the
 > two boss encounters only: Dio's time stop with the turn between two tempo locks,
-> and then the signature moves of Josuke and Jotaro. #22 argued
+> and then the signature moves of Josuke and Jotaro. For all but `thug_solo` and
+> `diavolo_boss`: a frozen fighter cannot dodge, with Dio's `hp`. #22 argued
 > it opened none; #33's reasoning, which is about the same kind of change, says
 > otherwise, so do not compare across it either. **Only `matchup.thug_solo` is
 > comparable across 0.4.1, #63 and #85.**
 
 ## Current status
 
-After [Jotaro's own stop](#jotaros-own-stop), measured over **300 seeds** per
-encounter:
+After [the rule for stopped time](#nobody-dodges-in-stopped-time), measured over
+**300 seeds** per encounter:
 
 | Matchup | Win rate | Wilson 95% | Band | Status |
 | --- | --- | --- | --- | --- |
 | `matchup.thug_solo` | 100% | 98.7..100.0 | 85..100 | ok |
-| `matchup.assassin_ambush` | 58% | 52.7..63.8 | 45..90 | ok |
-| `matchup.dio_boss` | 50% | 44.7..56.0 | 35..75 | ok |
+| `matchup.assassin_ambush` | 59% | 53.7..64.7 | 45..90 | ok |
+| `matchup.dio_boss` | 48% | 42.1..53.3 | 35..75 | ok |
 | `matchup.dancer_rush` | 77% | 71.9..81.4 | 60..90 | ok |
-| `matchup.weaver_gambit` | 84% | 79.8..88.0 | 58..86 | ok |
-| `matchup.bell_race` | 72% | 66.3..76.5 | 48..80 | ok |
+| `matchup.weaver_gambit` | 85% | 80.2..88.3 | 58..86 | ok |
+| `matchup.bell_race` | 73% | 67.4..77.4 | 48..80 | ok |
 | `matchup.diavolo_boss` | 38% | 33.0..43.9 | 25..55 | ok |
 
 Seven encounters, 2100 battles, every win rate inside its band. One interval
-crosses its ceiling: `weaver_gambit`, 88.0 against 86. The gate fails it at 260
-wins, seven more than now, so it is the row to watch. See
+crosses its ceiling: `weaver_gambit`, 88.3 against 86. The gate fails it at 260
+wins, six more than now, so it is the row to watch. See
 [the #85 entry](#issues-85-and-82-the-scorer-sees-active-statuses).
 
 ## Issue #16: three enemies
@@ -3493,7 +3494,134 @@ Two runs are byte-identical, and the report's sha256 goes from `057dd907` to
   move all six encounters and needs a retune with it.
 - **Against Diavolo the stop is for the right moment.** Used at every chance it
   costs a casual player 3 points: he is one foe, and the SP is worth more in Rush
-  Barrage.
+  Barrage. It costs nothing since [the next entry](#nobody-dodges-in-stopped-time).
+
+## Nobody dodges in stopped time
+
+**A rules change: comparability boundary for every encounter except
+`matchup.thug_solo` and `matchup.diavolo_boss`,** which are bit-identical across it.
+The owner asked for it after playing the previous build: an attack on someone who is
+frozen has to land, unless that someone can stop time too.
+
+### What changed
+
+- **A fighter with ticks of a freeze left cannot dodge.** The exception is a fighter
+  who knows a skill that freezes every opponent, which today means Jotaro and Dio. The
+  accuracy roll is drawn all the same, so a battle runs as before up to the first miss
+  that becomes a hit.
+- **`npc.dio` `hp` 1650 -> 1550.** The rule helps him more than it helps the party. His
+  own stop holds three fighters who could still sidestep his blades.
+
+### Why Diavolo is no exception
+
+He erases time and does not stop it, and the series does not say what happens when the
+two meet. Measured for a person, 10,000 seeds, with the policies of
+[the entry above](#what-a-boss-is-like-for-a-person):
+
+| A frozen Diavolo | Casual, the stop at every chance | Every habit in the table |
+| --- | --- | --- |
+| dodges as before | 12.4 | 67.2 |
+| **cannot dodge** | 15.2 | 69.3 |
+| saw it coming: the first blow misses, the rest land | 4.4 | 51.3 |
+| is never frozen, because the player does not use it | 15.3 | 63.3 |
+
+The third row is the most tempting on paper and makes Tempo Halt a trap. The second one
+also fits what the series does say: in stopped time only
+[someone with the same power](https://jojowiki.com/The_World) can move.
+
+### What it does to Dio, and the lever
+
+With his old HP the party wins 42.3% of 10,000 battles, where it won 48.6%, and a casual
+player 15.3%, where it was 19.1%. The goal was the fight the owner had just called fair.
+
+| Lever | AI, 10,000 seeds | Casual | Casual with the stop | Every habit |
+| --- | --- | --- | --- | --- |
+| before this entry | 48.6 | 19.1 | 22.3 | 86.1 |
+| `hp` 1650 | 42.3 | 15.3 | 17.5 | 84.6 |
+| `hp` 1600 | 44.7 | 18.3 | 21.1 | 86.2 |
+| **`hp` 1550** | 47.1 | 21.8 | 25.4 | 87.7 |
+| `hp` 1500 | 49.6 | 25.8 | 30.2 | 89.0 |
+| his stop at 12 ticks and not 13 | 46.9 | 17.2 | 22.0 | 88.3 |
+
+A shorter stop does it too. The owner had approved its length, so the HP moved.
+
+### Re-measured, shipped build, 300 seeds
+
+Four predictions, written before its first run (2026-12-24 11:54 UTC): the two
+bit-identical encounters, the wins of the other five, their rates over 10,000 seeds, and
+no stalemate, no band and no signature-move test touched. **Four of four.**
+
+| Encounter | Before | Now | Wilson 95% | Band | Over 10,000 seeds |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.assassin_ambush` | 58.3% | 59.3% (178) | 53.7..64.7 | 45..90 | 59.7 -> 60.2 |
+| `matchup.dio_boss` | 50.3% | 47.7% (143) | 42.1..53.3 | 35..75 | 48.6 -> 47.1 |
+| `matchup.dancer_rush` | 77.0% | 77.0% (231) | 71.9..81.4 | 60..90 | 76.6 -> 77.0 |
+| `matchup.weaver_gambit` | 84.3% | 84.7% (254) | 80.2..88.3 | 58..86 | 84.4 -> 84.6 |
+| `matchup.bell_race` | 71.7% | 72.7% (218) | 67.4..77.4 | 48..80 | 73.3 -> 73.7 |
+
+Two runs are byte-identical, and the report's sha256 goes from `072a7842` to `3e1cc47e`.
+
+Of the thirteen predictions before it, written at 11:31 and 11:32 UTC, seven were right.
+The rule alone cost the party 6.3 points against Dio where 2.6 were expected.
+
+**Scorecard: eleven of seventeen.**
+
+### What every skill is worth to a person
+
+The owner asked which skills are a must and which are useless. Every combination of one
+simple habit per fighter was played: whom to hit first, when to stop time, what each of
+the four spends SP on. That is 5,592 plans against Dio, 1,584 against Diavolo and 75 in
+each small encounter. The best plan wins 95.3% and 84.4% of 10,000 battles against the
+two bosses, and at least 97% of every small encounter:
+
+1. Jotaro stops time whenever it holds everyone. Between two stops he uses Strike, to
+   have the SP for the next one.
+2. Josuke spends SP on Restore alone, for anyone below 70%.
+3. Kakyoin slows the target with Emerald Snare, and uses Strike while it is slow.
+4. Polnareff keeps Rage Focus up, and uses Riposte on a target it has not weakened.
+5. Against Dio, Renzo Brand falls first.
+
+The table is the best plan with the skill minus the best plan without it, in points.
+
+| Skill | dio | diavolo | ambush | dancer | weaver | bell | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Josuke, Restore | +51.1 | +63.4 | n/a | n/a | n/a | n/a | a must |
+| Jotaro, Tempo Halt | +29.6 | +16.2 | +14.8 | +7.2 | +0.2 | +3.9 | a must |
+| Polnareff, Riposte | +3.8 | +19.0 | n/a | n/a | n/a | n/a | a must against Diavolo |
+| Kakyoin, Emerald Snare | +3.3 | +17.1 | -0.9 | -0.1 | 0.0 | +1.9 | a must against Diavolo |
+| Polnareff, Rage Focus | +2.8 | +5.5 | n/a | n/a | n/a | n/a | useful |
+| Jotaro, Rush Barrage | -0.8 | -1.4 | +7.9 | +1.4 | 0.0 | +8.4 | for the small encounters |
+| Kakyoin, Emerald Splash | -0.3 | -17.1 | +0.9 | +0.1 | 0.0 | -1.9 | for two foes, never for one |
+| Josuke, Concussive Slam | -4.6 | -10.2 | n/a | n/a | n/a | n/a | never worth its SP |
+
+- **Concussive Slam is the one skill of the party that is useless,** and Josuke fights
+  only in the two boss encounters. Its stun lands 5% of the time on either boss, and its
+  22 SP are more than a Restore.
+- A casual player is better off with Splash than with Snare in the small encounters, by 4
+  to 12 points. The Snare gains from what the others do and the Splash does not.
+- Guard is worth 2 points or less to Josuke. A player who tries every command in 300
+  imagined continuations still guards on 6 to 29% of the turns against the bosses.
+- **Among the foes, the AI plays one of them wrong.** Goran Pike uses Concussive Slam on
+  60% of his turns, and without it he turns to Blood Drain and takes 16 to 28 points off
+  the party's win rate. The price of a drain is why, see
+  [the signature moves](#signature-moves-of-the-others).
+- Erase Time is on 29% of Diavolo's turns and worth 4 points to him, Crimson Rage 37.
+
+### One tip per encounter
+
+After a defeat the screen now gives the one habit that helps most. Win rate of the casual
+player over 10,000 seeds, without the tip and with it:
+
+| Encounter | The tip | Without | With |
+| --- | --- | --- | --- |
+| `matchup.assassin_ambush` | stop time whenever you can | 73.9 | 94.6 |
+| `matchup.dio_boss` | Renzo Brand first | 21.8 | 51.0 |
+| `matchup.dancer_rush` | stop time often | 88.2 | 97.9 |
+| `matchup.weaver_gambit` | Goran Pike first | 80.6 | 99.5 |
+| `matchup.bell_race` | stop time, and use it on Ansel Crow | 79.0 | 95.8 |
+| `matchup.diavolo_boss` | SP for Restore, and Emerald Snare | 15.3 | 57.4 |
+
+`matchup.thug_solo` has one too, and nobody loses it.
 
 ## Known limitations of the harness itself
 
@@ -3560,7 +3688,8 @@ Recorded here so a number is not over-read:
   Auto-battle scores each affordable skill once and never sets up a combination
   across turns. An AI-vs-AI win rate is therefore a floor for a competent player,
   not an estimate of anyone's experience. Measured against both bosses in
-  [Jotaro's own stop](#what-a-boss-is-like-for-a-person).
+  [Jotaro's own stop](#what-a-boss-is-like-for-a-person), and with 7,476 simple
+  plans in [the entry after it](#what-every-skill-is-worth-to-a-person).
 - **The AI's skill choice responds to enemy `atk` through an unidentified
   channel.** Kakyoin's `emerald_snare` share falls monotonically as the enemy
   gets stronger, with nothing the skill counters having changed. Tracked as issue

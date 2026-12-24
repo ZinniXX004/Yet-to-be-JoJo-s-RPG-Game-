@@ -94,6 +94,9 @@ func _finish_battle(id: String) -> void:
 		await _press(KEY_ENTER)
 		keys += 1
 	_check(_focused_text() == "Fight again", "%s: the result has no focused button" % id)
+	if _title._battle._heading.text == "Defeat.":
+		var tip := String(_title._matchups[_title._selected]["tip"])
+		_check(_title._battle._last_event.text == tip, "%s: the tip is not shown after a defeat" % id)
 
 
 # The rules refuse Restore on its user, so the menu must not offer him.

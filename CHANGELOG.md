@@ -16,8 +16,7 @@ with its archives. A section here without a tag is not a release.
 
 - **Dio stops time.** `skill.time_stop` freezes the whole party for 13 ticks and leaves him
   free to act inside it. He uses it in every battle, 2.7 times on average; before, he had
-  not stopped time once in 10,000 battles. He is as strong as he was: the party wins 48.6%
-  of 10,000 battles, where it won 49.5%. The predictions and the results are in
+  not stopped time once in 10,000 battles. The predictions and the results are in
   [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#dio-stops-time).
 - **Jotaro stops time too, and the player can feel it.** Tempo Halt costs 25 SP and no turn:
   the foes are frozen for 7 ticks and Jotaro acts again at once. Against Dio the party takes
@@ -31,6 +30,9 @@ with its archives. A section here without a tag is not a release.
   turn. Before, it named each fighter once and put the frozen ahead of those who could act.
 - **Tempo Halt says who it would not hold,** because a frozen fighter gets a turn before the
   next freeze.
+- **A tip after each defeat:** the one habit that helps most in that encounter, measured
+  for each. A casual player who takes Renzo Brand down first beats Dio 51% of the time and
+  not 22%. `data/matchups.json` has a new key for it, `tip`.
 - **Diavolo's Stand is King Crimson,** and the battle screen says so.
 - **Four tests that keep signature moves in play,** because no win rate shows when one
   drops out. They fail when a fighter leaves a skill unused in every encounter, when Dio
@@ -48,6 +50,11 @@ with its archives. A section here without a tag is not a release.
 
 ### Changed
 
+- **Nobody dodges in stopped time.** An attack on a frozen fighter always lands, unless that
+  fighter can stop time too, as Jotaro and Dio can. It helped Dio most, so he has 1,670 HP and
+  not 1,770. The party beats him in 47.1% of 10,000 battles, where 0.6.0 had 54.8%. What was
+  tried for Diavolo, and what every skill is worth to a person, is in
+  [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#nobody-dodges-in-stopped-time).
 - **A frozen fighter always gets a turn before it can be frozen again.** It holds for both
   sides, so also for Jotaro's Tempo Halt and Diavolo's Erase Time. A lock that does not
   land is a new event, `tempo_lock_resisted`.

@@ -28,6 +28,9 @@ pub struct Matchup {
     pub name: String,
     #[serde(default)]
     pub description: String,
+    /// Advice the screen gives after a loss. The harness does not read it.
+    #[serde(default)]
+    pub tip: String,
     pub party: Vec<Id>,
     pub foes: Vec<Id>,
     pub seeds: Vec<u64>,
@@ -304,6 +307,7 @@ mod tests {
             id: id.to_string(),
             name: String::new(),
             description: String::new(),
+            tip: String::new(),
             party: vec!["hero".to_string()],
             foes: vec![foe.to_string()],
             seeds: vec![1, 2, 3, 4],
