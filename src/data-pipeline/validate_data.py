@@ -319,6 +319,8 @@ def validate_skills(rows: list[dict[str, Any]], filename: str,
                 check_int(effect, "chance", e_where, report, required=False,
                           low=1, high=100)
             elif kind == "tempo_lock":
+                # Temporal resistance shortens a freeze, so one is enough to measure it.
+                elements_dealt.add("temporal")
                 check_int(effect, "ticks", e_where, report, required=True,
                           low=1, high=60)
 

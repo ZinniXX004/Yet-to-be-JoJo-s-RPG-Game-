@@ -54,21 +54,15 @@
   {
     "id": "skill.tempo_halt",
     "name": "Tempo Halt",
-    "description": "Freezes the flow of the battle for every opponent.",
-    "sp_cost": 45,
+    "description": "Stops time for every opponent, and the user acts again at once.",
+    "sp_cost": 25,
     "target": "all_enemies",
     "accuracy": 100,
-    "tempo_cost": 1500,
+    "tempo_cost": 1,
     "effects": [
       {
         "kind": "tempo_lock",
-        "ticks": 6
-      },
-      {
-        "kind": "damage",
-        "power": 60,
-        "element": "temporal",
-        "variance": 0
+        "ticks": 7
       }
     ]
   },
@@ -295,7 +289,7 @@
       {
         "kind": "status",
         "status": "atk_down",
-        "potency": 26,
+        "potency": 30,
         "duration": 8,
         "chance": 85
       }

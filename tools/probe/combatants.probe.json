@@ -96,7 +96,6 @@
     ],
     "ai": "aggressive",
     "resist": {
-      "temporal": 50,
       "psychic": 20
     }
   },

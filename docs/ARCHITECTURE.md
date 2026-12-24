@@ -109,6 +109,7 @@ all exchange JSON strings (`GString`):
 | `submit(command_json)` | one command | `{ "ok": true, "events": [...] }` |
 | `step_with_ai()` | none | resolves the pending actor's turn with the built-in AI |
 | `state_json()` | none | full `BattleState` snapshot |
+| `turn_order(count)` | how many turns | `{ "ok": true, "order": [...] }`, a forecast that assumes full turns |
 
 `step_with_ai` exists so that a battle can run to completion with no UI at all.
 That is what makes the headless balance harness possible, and it is also how the

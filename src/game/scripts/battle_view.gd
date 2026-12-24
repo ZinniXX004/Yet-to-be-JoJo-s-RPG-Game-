@@ -6,7 +6,7 @@ extends Control
 ## The look follows docs/DESIGN.md, on a fixed 1280 x 720 canvas.
 ## Parsed numbers arrive as floats; the bridge turns them into integers, so do not round them here.
 ## A new event kind needs a case below. The smoke test fails on the warning until it has one.
-## The turn order is what Battle::ready_actor sees now, frozen fighters last. It is no forecast.
+## The turn order is the core's forecast, as if everyone took a full turn.
 ## title.gd sets `chosen_encounter`. When it is empty the command line decides, see
 ## docs/DEVELOPMENT.md section 3.1.
 
@@ -84,6 +84,13 @@ const STAND_IN := [
 	Vector2(-0.06, 0.28), Vector2(-0.12, 0.2), Vector2(-0.125, 0.07),
 ]
 const TONE_SPACING := 9.0
+# More than fit beside the caption, whoever is in them.
+const TURNS_AHEAD := 14
+# Draws a shape in its own colour with what lies below it in negative: ground and ink trade places.
+const NEGATIVE := "shader_type canvas_item;
+uniform sampler2D below : hint_screen_texture, filter_nearest;
+uniform vec3 ink;
+void fragment() { COLOR.rgb += ink - texture(below, SCREEN_UV).rgb; }"
 
 var chosen_encounter: String = ""
 var sound: Sound
@@ -106,6 +113,7 @@ var _foes: Array = []
 
 # The latest state snapshot, refreshed once the events that led to it are shown.
 var _fighters: Array = []
+var _order: Array = []
 var _stand_names: Dictionary = {}
 var _caption: String = ""
 
@@ -122,6 +130,7 @@ var _figures: Dictionary = {}
 var _tone: ImageTexture
 
 var _stage: Control
+var _negative: Control
 var _float_layer: Control
 var _heading: Label
 var _last_event: Label
@@ -360,6 +369,10 @@ func _add_skill_row(actor: int, skill_id: String, label: String, on_pressed: Cal
 		facts += ", %d SP, leaves %d" % [cost, sp - cost]
 	else:
 		facts += ", %d SP, needs %d more" % [cost, cost - sp]
+	if def.get("effects", []).any(func(effect): return effect.get("kind") == "tempo_lock"):
+		var immune := _living("foe").filter(func(index): return _fighters[index].get("owed_turn", false))
+		if not immune.is_empty():
+			facts += ". %s must act before another freeze" % " and ".join(immune.map(_name))
 	# A skill that cannot be used still takes focus, so its text can be read.
 	var row := _add_row(title, "%d SP" % cost if cost > 0 else "free", on_pressed, func():
 		_show_detail(title, String(def.get("description", "")), facts)
@@ -521,7 +534,8 @@ func _render_event(event: Dictionary) -> void:
 		"battle_started":
 			pass
 		"turn_started":
-			_aim(int(event.get("actor", -1)), -1)
+			_fighters[int(event["actor"])]["tempo_lock"] = 0
+			_aim(int(event["actor"]), -1)
 			# The heading says the same, so the last event stays as the caption.
 			_heading.text = "%s’s turn" % _name(event.get("actor"))
 			_log_line("%s's turn." % _name(event.get("actor")), false)
@@ -589,7 +603,9 @@ func _render_event(event: Dictionary) -> void:
 		"status_expired":
 			_log_line("%s's %s fades." % [_name(event.get("target")), _status_name(String(event.get("status", "")))])
 		"tempo_locked":
-			_log_line("%s's tempo is frozen for %d ticks." % [_name(event.get("target")), int(event.get("ticks", 0))])
+			_log_line("%s is frozen for %d ticks." % [_name(event.get("target")), int(event.get("ticks", 0))])
+			# Not left to the next snapshot, so the panel turns together with the log.
+			_fighters[int(event["target"])]["tempo_lock"] = event.get("ticks", 0)
 		"tempo_lock_resisted":
 			_log_line("%s resists the freeze until their next turn." % _name(event.get("target")))
 			_spawn_float(int(event.get("target", -1)), "resist", 40)
@@ -604,6 +620,7 @@ func _render_event(event: Dictionary) -> void:
 
 func _refresh() -> void:
 	_fighters = _state().get("combatants", [])
+	_order = _call_bridge("turn_order", [TURNS_AHEAD]).get("order", []).map(func(index): return int(index))
 	_lay_out()
 
 
@@ -656,6 +673,7 @@ func _lay_out() -> void:
 	for label in _float_layer.get_children():
 		_place_float(label)
 	_stage.queue_redraw()
+	_negative.queue_redraw()
 
 
 func _add_column(members: Array, left: float, right: float) -> void:
@@ -693,40 +711,45 @@ func _draw_stage() -> void:
 		_draw_fighter(index, _panels[index])
 
 
+# The one who acts, then who follows. A foe's name is on paper, so its next turn is easy to find.
 func _draw_turn_order() -> void:
-	var lock := func(index): return int(_fighters[index].get("tempo_lock", 0))
-	var by_tempo := func(a, b):
-		# A frozen fighter cannot act, however full its tempo is.
-		if lock.call(a) != lock.call(b):
-			return lock.call(a) < lock.call(b)
-		var tempo_a := int(_fighters[a].get("tempo", 0))
-		var tempo_b := int(_fighters[b].get("tempo", 0))
-		return a < b if tempo_a == tempo_b else tempo_a > tempo_b
-	var everyone := _living("party") + _living("foe")
-	everyone.sort_custom(by_tempo)
-	if everyone.has(_actor):
-		everyone.erase(_actor)
-		everyone.push_front(_actor)
+	var end := STAGE_RIGHT - Palette.TEXT.get_string_size(_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	_text(Palette.TEXT, 17, Vector2(end, 20), _caption, Palette.PAPER)
 	var x := 16.0
-	for slot in everyone.size():
-		var index: int = everyone[slot]
-		if index == _actor:
-			x += _text(Palette.DISPLAY, 26, Vector2(x, 15), _name(index), Palette.accent(String(_fighters[index].get("id", "")))) + 26
-		else:
-			var lead_in := "then " if slot == 1 and everyone[0] == _actor else ""
-			var frozen := ", frozen" if lock.call(index) > 0 else ""
-			x += _text(Palette.STRONG, 18, Vector2(x, 21), lead_in + _name(index) + frozen, Palette.PAPER) + 26
-	for index in _fighters.size():
-		if not everyone.has(index):
-			x += _text(Palette.TEXT, 18, Vector2(x, 21), "%s, down" % _name(index), Palette.PAPER) + 26
-	var width := Palette.TEXT.get_string_size(_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-	_text(Palette.TEXT, 17, Vector2(STAGE_RIGHT - width, 20), _caption, Palette.PAPER)
+	if _actor >= 0:
+		x += _text(Palette.DISPLAY, 26, Vector2(x, 15), _name(_actor), Palette.accent(String(_fighters[_actor].get("id", "")))) + 20
+		x += _text(Palette.TEXT, 18, Vector2(x, 21), "then", Palette.PAPER) + 14
+	# While events play, the one who acts can be further along than the last snapshot.
+	for index in _order.slice(_order.find(_actor) + 1):
+		var width := Palette.STRONG.get_string_size(_name(index), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		if x + width + 30.0 > end:
+			break
+		if _team(index) == "foe":
+			_stage.draw_rect(Rect2(x - 7.0, 20, width + 14.0, 26), Palette.PAPER)
+		_text(Palette.STRONG, 18, Vector2(x, 21), _name(index), Palette.INK if _team(index) == "foe" else Palette.PAPER)
+		x += width + 22.0
+
+
+func _ground(index: int) -> Color:
+	return Palette.accent(String(_fighters[index].get("id", ""))) if index == _actor or index == _target else Palette.PAPER
+
+
+# The fallen keep the lock they fell with.
+func _is_frozen(index: int) -> bool:
+	return int(_fighters[index].get("tempo_lock", 0)) > 0 and int(_fighters[index].get("hp", 0)) > 0
+
+
+func _draw_negative() -> void:
+	for index in _panels:
+		if _is_frozen(index):
+			var panel: Dictionary = _panels[index]
+			_negative.draw_colored_polygon(_shape(panel["left"], panel["right"], panel["top"], panel["bottom"]), _ground(index))
 
 
 func _draw_fighter(index: int, panel: Dictionary) -> void:
 	var fighter: Dictionary = _fighters[index]
 	var in_colour := index == _actor or index == _target
-	var ground := Palette.accent(String(fighter.get("id", ""))) if in_colour else Palette.PAPER
+	var ground := _ground(index)
 	var shape := _shape(panel["left"], panel["right"], panel["top"], panel["bottom"])
 	var tall: bool = panel["bottom"] - panel["top"] >= TALL_PANEL
 	Palette.fill(_stage, shape, ground)
@@ -742,6 +765,9 @@ func _draw_fighter(index: int, panel: Dictionary) -> void:
 		_draw_small_text(index, panel, ground)
 	if in_colour:
 		Palette.outline(_stage, shape, Palette.PAPER, 4.0)
+	elif _is_frozen(index):
+		# In negative this line is paper, and keeps the panel apart from the gutters.
+		Palette.outline(_stage, shape, Palette.INK, 4.0)
 
 
 func _draw_tall_text(index: int, panel: Dictionary, ground: Color) -> void:
@@ -1015,6 +1041,16 @@ func _build_ui() -> void:
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_stage.draw.connect(_draw_stage)
 	add_child(_stage)
+	_negative = Control.new()
+	_negative.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_negative.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var negative := ShaderMaterial.new()
+	negative.shader = Shader.new()
+	negative.shader.code = NEGATIVE
+	negative.set_shader_parameter("ink", Vector3(Palette.INK.r, Palette.INK.g, Palette.INK.b))
+	_negative.material = negative
+	_negative.draw.connect(_draw_negative)
+	add_child(_negative)
 	_tone = _make_tone()
 
 	var turn_box := _place_box(Rect2(32, 488, 216, 204), 10)

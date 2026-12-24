@@ -160,6 +160,33 @@ fn jotaro_thaws_in_half_of_dios_time_stop_or_less() {
     );
 }
 
+/// A stop has to be felt, and no win rate shows whether it is: the AI hardly ever uses this one.
+#[test]
+fn jotaros_stop_gives_the_party_a_round_of_its_own() {
+    for matchup in matchups().iter().filter(|m| m.id.ends_with("_boss")) {
+        let mut battle = Battle::new(database(), &matchup.party, &matchup.foes, 1)
+            .expect("a declared matchup must build");
+        while battle.advance() != (Phase::AwaitingCommand { actor: 0 }) {
+            battle.submit(&Command::Wait).expect("waiting is legal");
+        }
+        let stop = Command::Skill {
+            skill: Id::from("skill.tempo_halt"),
+            target: 0,
+        };
+        battle
+            .submit(&stop)
+            .expect("Jotaro opens with the SP for it");
+
+        let round = battle.turn_order(matchup.party.len());
+        assert_eq!(round[0], 0, "'{}': Jotaro does not go on", matchup.id);
+        assert!(
+            round.iter().all(|&index| index < matchup.party.len()),
+            "'{}': a foe acts within {round:?}",
+            matchup.id
+        );
+    }
+}
+
 #[test]
 fn every_encounter_lands_inside_its_declared_win_rate_band() {
     let db = database();
