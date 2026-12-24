@@ -3,6 +3,7 @@
     "id": "matchup.thug_solo",
     "name": "Jotaro vs Dobbs",
     "description": "A street thug named Dobbs picks a fight with Jotaro, a short brawl to learn the controls.",
+    "tip": "Rush Barrage hits twice as hard as Strike, so spend your SP on it.",
     "party": [
       "pc.jotaro"
     ],
@@ -321,6 +322,7 @@
     "id": "matchup.assassin_ambush",
     "name": "Jotaro and Kakyoin vs Renzo Brand and Goran Pike",
     "description": "Jotaro and Kakyoin walk into an ambush by Renzo Brand, who burns, and Goran Pike, who hits even harder.",
+    "tip": "Stop time whenever you can: while Renzo Brand and Goran Pike are frozen, every attack on them lands.",
     "party": [
       "pc.jotaro",
       "pc.kakyoin"
@@ -641,6 +643,7 @@
     "id": "matchup.dio_boss",
     "name": "Full party vs Dio and Renzo Brand",
     "description": "Dio stops time, throws blades at your whole party and drains your HP, and Renzo Brand fights at his side.",
+    "tip": "Take Renzo Brand down first, and only then turn on Dio.",
     "party": [
       "pc.jotaro",
       "pc.josuke",
@@ -963,6 +966,7 @@
     "id": "matchup.dancer_rush",
     "name": "Jotaro and Kakyoin vs Livia Sorrel and Goran Pike",
     "description": "Livia Sorrel acts faster than anyone but has thin defence, while Goran Pike lands the heavy blows.",
+    "tip": "Stop time often: a frozen Livia Sorrel can neither act nor dodge.",
     "party": [
       "pc.jotaro",
       "pc.kakyoin"
@@ -1283,6 +1287,7 @@
     "id": "matchup.weaver_gambit",
     "name": "Jotaro and Kakyoin vs Odile Marrow and Goran Pike",
     "description": "Odile Marrow saps your strength with curses while Goran Pike does the real damage.",
+    "tip": "Take Goran Pike down first, because he does the real damage.",
     "party": [
       "pc.jotaro",
       "pc.kakyoin"
@@ -1603,6 +1608,7 @@
     "id": "matchup.bell_race",
     "name": "Jotaro and Kakyoin vs Ansel Crow and Goran Pike",
     "description": "Ansel Crow is slow but the bell hits everyone hard, so bring Ansel down before it rings again.",
+    "tip": "Stop time before the bell rings again, and use those turns to bring Ansel Crow down.",
     "party": [
       "pc.jotaro",
       "pc.kakyoin"
@@ -1923,6 +1929,7 @@
     "id": "matchup.diavolo_boss",
     "name": "Full party vs Diavolo",
     "description": "Diavolo fights alone, hits brutally hard and can erase the moment you were about to act.",
+    "tip": "Keep Josuke's SP for Restore, and let Kakyoin slow Diavolo with Emerald Snare.",
     "party": [
       "pc.jotaro",
       "pc.josuke",

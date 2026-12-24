@@ -56,7 +56,8 @@ fonts. Nothing below 15 px at 1280 x 720. Sentence case, no wide tracking.
 - Screentone marks a fighter at rest; speed lines mark the two in colour. Neither
   is used as background decoration.
 - HP is a number and a bar, always both.
-- The last event is written as a caption, in the words the log uses.
+- The last event is written as a caption, in the words the log uses. After a defeat a
+  tip takes its place: one sentence per encounter, from `tip` in `data/matchups.json`.
 - The line at the top lists the turns to come, as far as they fit. A foe's name stands
   on paper.
 

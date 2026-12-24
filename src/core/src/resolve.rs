@@ -11,7 +11,7 @@ use crate::data::{
     Database, Effect, Element, SkillDef, StatusKind, TargetKind, MAX_RESISTANCE, MIN_RESISTANCE,
 };
 use crate::event::Event;
-use crate::state::{BattleState, TEMPO_THRESHOLD};
+use crate::state::{BattleState, Combatant, TEMPO_THRESHOLD};
 
 /// The only content ids the code knows. Both have fallbacks, so a missing entry cannot panic.
 pub const BASIC_ATTACK_ID: &str = "skill.strike";
@@ -125,7 +125,11 @@ pub fn resolve_command(
 
     for target in targets {
         // Rolled per target, so an area skill can partly miss. Friendly effects never roll.
-        if skill.target.is_hostile() && !st.rng.chance(skill.accuracy) {
+        // Rolled for a target that cannot dodge too: a freeze must not shift the dice after it.
+        if skill.target.is_hostile()
+            && !st.rng.chance(skill.accuracy)
+            && can_dodge(db, &st.combatants[target])
+        {
             log.push(Event::Missed { actor, target });
             continue;
         }
@@ -135,6 +139,25 @@ pub fn resolve_command(
     }
 
     Ok(skill.tempo_cost.max(1))
+}
+
+/// A frozen fighter cannot dodge, unless it can stop time itself and so moves while time stands still.
+fn can_dodge(db: &Database, fighter: &Combatant) -> bool {
+    fighter.tempo_lock == 0
+        || fighter
+            .skills
+            .iter()
+            .filter_map(|id| db.skill(id))
+            .any(stops_time)
+}
+
+/// Only a freeze that reaches every opponent is stopped time. Erasing one fighter's moment is not.
+fn stops_time(def: &SkillDef) -> bool {
+    def.target == TargetKind::AllEnemies
+        && def
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, Effect::TempoLock { .. }))
 }
 
 /// Expands a target kind into concrete indices.
@@ -783,6 +806,35 @@ mod tests {
             let (_, log) = act(&db, &mut st, &cast("skill.lock", 1));
             assert_eq!(st.combatants[1].tempo_lock, ticks, "{element:?}");
             assert!(log.contains(&Event::TempoLocked { target: 1, ticks }));
+        }
+    }
+
+    #[test]
+    fn a_frozen_fighter_dodges_only_if_it_can_stop_time() {
+        let hopeless = SkillDef {
+            accuracy: 0,
+            ..attack("skill.hopeless", Element::Physical)
+        };
+        let hold = |id: &str, target: TargetKind| {
+            skill(id, target, 0, vec![Effect::TempoLock { ticks: 6 }])
+        };
+        let stop = hold("skill.stop", TargetKind::AllEnemies);
+        let erase = hold("skill.erase", TargetKind::OneEnemy);
+        for (known, lock, dodges) in [
+            (vec![], 0, true),
+            (vec![], 6, false),
+            (vec![erase], 6, false),
+            (vec![stop], 6, true),
+        ] {
+            let case = format!("lock {lock}, knows {known:?}");
+            let (db, mut st) = duel([vec![hopeless.clone()], known].concat());
+            st.combatants[1].tempo_lock = lock;
+            let (_, log) = act(&db, &mut st, &cast("skill.hopeless", 1));
+            let missed = log.contains(&Event::Missed {
+                actor: 0,
+                target: 1,
+            });
+            assert_eq!(missed, dodges, "{case}");
         }
     }
 

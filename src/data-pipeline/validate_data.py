@@ -47,8 +47,8 @@ ALLOWED_KEYS = {
     "stands": {"id", "name", "description", "bonus", "skills", "provenance"},
     "combatants": {"id", "name", "team", "stats", "stand", "skills", "ai",
                    "resist", "provenance"},
-    "matchups": {"id", "name", "description", "party", "foes", "seeds", "band",
-                 "max_turns"},
+    "matchups": {"id", "name", "description", "tip", "party", "foes", "seeds",
+                 "band", "max_turns"},
 }
 EFFECT_KEYS = {
     "damage": {"kind", "power", "element", "variance"},
@@ -75,8 +75,8 @@ MAX_RESISTANCE = 100
 # The 95% interval is about +/-10 points at 100 seeds and +/-35 at 8.
 MIN_SEEDS_FOR_A_BAND = 100
 
-# The screen shows a description beside the focused command, so it stays short.
-MAX_DESCRIPTION_WORDS = 25
+# The screen shows a description beside the focused command and a tip under "Defeat.".
+MAX_SENTENCE_WORDS = 25
 
 # Fields a mirrored combatant must share. `id` is absent because the entries are matched on it.
 # An omitted `resist` loads clean and looks like a table of zeroes to every other check.
@@ -197,18 +197,18 @@ def check_keys(row: dict[str, Any], allowed: set[str], where: str,
                             f" them (allowed: {sorted(allowed)})")
 
 
-def check_description(row: dict[str, Any], where: str, report: Report) -> None:
+def check_sentence(row: dict[str, Any], key: str, where: str, report: Report) -> None:
     """Requires one sentence, short enough for the player to read at a glance."""
-    text = row.get("description")
+    text = row.get(key)
     if not isinstance(text, str) or not text.strip():
-        report.error(where, "missing or empty 'description'")
+        report.error(where, f"missing or empty '{key}'")
         return
     words = len(text.split())
-    if words > MAX_DESCRIPTION_WORDS:
-        report.error(where, f"'description' has {words} words, more than"
-                            f" {MAX_DESCRIPTION_WORDS}")
+    if words > MAX_SENTENCE_WORDS:
+        report.error(where, f"'{key}' has {words} words, more than"
+                            f" {MAX_SENTENCE_WORDS}")
     if not re.fullmatch(r"[^.!?]+[.!?]", text.strip()):
-        report.error(where, "'description' must be one sentence ending in"
+        report.error(where, f"'{key}' must be one sentence ending in"
                             " '.', '!' or '?'")
 
 
@@ -279,7 +279,7 @@ def validate_skills(rows: list[dict[str, Any]], filename: str,
         check_provenance(row, where, report)
         if not isinstance(row.get("name"), str):
             report.error(where, "missing or non-string 'name'")
-        check_description(row, where, report)
+        check_sentence(row, "description", where, report)
         check_int(row, "sp_cost", where, report, required=False, low=0)
         check_int(row, "accuracy", where, report, required=False, low=1, high=100)
         check_int(row, "tempo_cost", where, report, required=False, low=1)
@@ -457,7 +457,8 @@ def validate_matchups(rows: list[dict[str, Any]], filename: str,
             report.error(where, "missing or non-string 'name'")
         # Probe encounters never reach a player, so theirs stay free-form notes.
         if not str(row.get("id", "")).startswith("probe."):
-            check_description(row, where, report)
+            check_sentence(row, "description", where, report)
+            check_sentence(row, "tip", where, report)
         elif not isinstance(row.get("description", ""), str):
             report.error(where, "'description' must be a string when present")
 

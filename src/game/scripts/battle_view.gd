@@ -116,6 +116,7 @@ var _fighters: Array = []
 var _order: Array = []
 var _stand_names: Dictionary = {}
 var _caption: String = ""
+var _tip: String = ""
 
 # Who is in colour, and the large panel of each side.
 var _actor: int = -1
@@ -176,6 +177,7 @@ func _ready() -> void:
 	var encounter: Dictionary = _find_encounter(matchups, _encounter_id)
 	if encounter.is_empty():
 		return
+	_tip = String(encounter.get("tip", ""))
 	_party = encounter.get("party", [])
 	_foes = encounter.get("foes", [])
 
@@ -549,7 +551,9 @@ func _render_event(event: Dictionary) -> void:
 		"sp_consumed":
 			_log_line("  (%d SP spent)" % int(event.get("amount", 0)))
 		"missed":
-			_log_line("%s's attack misses %s." % [_name(event.get("actor")), _name(event.get("target"))])
+			# Nobody else dodges while frozen, so a miss there means they can stop time too.
+			var told := "%s's attack misses %s, who moves in stopped time." if _is_frozen(int(event["target"])) else "%s's attack misses %s."
+			_log_line(told % [_name(event.get("actor")), _name(event.get("target"))])
 			_spawn_float(int(event.get("target", -1)), "miss", 40)
 		"damaged":
 			var element: String = String(event.get("element", "physical"))
@@ -1030,6 +1034,8 @@ func _show_result(outcome: String) -> void:
 	sound.play_theme(_encounter_id, Sound.QUIET)
 	_heading.text = text
 	_log_line(text, false)
+	if outcome == "party_wipes":
+		_last_event.text = _tip
 	_show_end_menu(true)
 
 
