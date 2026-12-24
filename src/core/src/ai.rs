@@ -63,6 +63,10 @@ struct Situation {
     target_will: i32,
     /// Statuses that same target carries. They stand for everyone an area skill hits.
     target_statuses: Vec<Status>,
+    /// Whether a tempo lock would hold that same target: one owed a turn cannot be frozen.
+    target_freezable: bool,
+    /// How many living hostiles it would hold. They thaw and act one by one, so each is counted.
+    freezable: i32,
 }
 
 /// Picks a command for `actor`. `st` is mutable only because the RNG lives in it.
@@ -111,6 +115,11 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
             target_def: target.def(),
             target_will: target.will(),
             target_statuses: target.statuses.clone(),
+            target_freezable: !target.owed_turn,
+            freezable: enemies
+                .iter()
+                .filter(|&&index| !st.combatants[index].owed_turn)
+                .count() as i32,
         }
         .priced(db, &skills)
     };
@@ -375,7 +384,14 @@ fn effect_points(effect: &Effect, at: &Situation, targets: i32) -> i32 {
             }
             status_points(status, potency, duration, at) * targets * chance / 100
         }
-        Effect::TempoLock { ticks } => at.baseline_hp * ticks as i32 * targets / TICKS_PER_ACTION,
+        Effect::TempoLock { ticks } => {
+            let held = if targets > 1 {
+                at.freezable
+            } else {
+                i32::from(at.target_freezable)
+            };
+            at.baseline_hp * ticks as i32 * held / TICKS_PER_ACTION
+        }
     }
 }
 
@@ -522,6 +538,8 @@ mod tests {
             target_def: 0,
             target_will: 0,
             target_statuses: Vec::new(),
+            target_freezable: true,
+            freezable: 2,
         }
     }
 
@@ -822,12 +840,65 @@ mod tests {
         );
         let against_three = Situation {
             enemies: 3,
+            freezable: 3,
             baseline: 140,
             baseline_hp: 168,
             ..healthy(45)
         };
         // 252 HP of denied actions (168 * 6 * 3 / 12) plus 72 damage on each of three targets.
         assert_eq!(score_action(&halt, &against_three), Some(468));
+    }
+
+    /// A lock on an area counts heads, and a lock on one fighter looks at that fighter.
+    #[test]
+    fn a_tempo_lock_is_priced_only_for_those_it_would_hold() {
+        let lock = Effect::TempoLock {
+            ticks: TICKS_PER_ACTION as u32,
+        };
+        let price = |target_freezable: bool, freezable: i32, targets: i32| {
+            let at = Situation {
+                enemies: 3,
+                target_freezable,
+                freezable,
+                ..healthy(0)
+            };
+            effect_points(&lock, &at, targets)
+        };
+        // One denied action is 120 HP.
+        assert_eq!(price(true, 3, 3), 360);
+        assert_eq!(price(false, 2, 3), 240);
+        assert_eq!(price(true, 2, 1), 120);
+        assert_eq!(price(false, 2, 1), WORTHLESS);
+    }
+
+    /// Eight ticks deny two thirds of an action each: worth a turn on two fighters, not on one.
+    #[test]
+    fn choose_holds_an_area_lock_until_enough_fighters_can_be_frozen() {
+        let (_, mut st) = infirmary();
+        let hold = skill(
+            "hold",
+            TargetKind::AllEnemies,
+            0,
+            vec![Effect::TempoLock { ticks: 8 }],
+        );
+        let db = database(vec![
+            skill(BASIC_ATTACK_ID, TargetKind::OneEnemy, 0, vec![damage(100)]),
+            hold.clone(),
+        ]);
+        let foe = 3;
+        st.combatants[foe].skills = vec![BASIC_ATTACK_ID.to_string(), hold.id];
+        let mut holds = |owed: [bool; 4]| {
+            for (fighter, owed_turn) in st.combatants.iter_mut().zip(owed) {
+                fighter.owed_turn = owed_turn;
+            }
+            (0..50).any(|_| {
+                matches!(choose(&db, &mut st, foe), Command::Skill { skill, .. } if skill == "hold")
+            })
+        };
+
+        assert!(holds([false, false, false, false]));
+        assert!(holds([true, false, false, true]));
+        assert!(!holds([true, true, false, false]));
     }
 
     #[test]
@@ -1323,13 +1394,14 @@ mod tests {
     /// Each row changes the foe that chooses (1) or its target (0) and says whether the skill still
     /// beats a strike. A row on the wrong combatant catches a `Situation` read off the other side.
     #[test]
-    fn choose_reads_statuses_will_and_defence_off_the_right_combatant() {
+    fn choose_reads_every_fact_off_the_right_combatant() {
         use StatusKind::*;
         type Change = fn(&mut [Combatant]);
         let rage = (TargetKind::SelfOnly, status(AtkUp, 100, 4, 100));
         let wither = (TargetKind::OneEnemy, status(AtkDown, 100, 3, 40));
         let brace = (TargetKind::SelfOnly, status(DefUp, 60, 2, 100));
-        let rows: [((TargetKind, Effect), Change, bool); 10] = [
+        let hold = (TargetKind::OneEnemy, Effect::TempoLock { ticks: 24 });
+        let rows: [((TargetKind, Effect), Change, bool); 13] = [
             (rage, |_| {}, true),
             (rage, |c| c[1].apply_status(AtkUp, 100, 1), false),
             (rage, |c| c[0].apply_status(AtkUp, 100, 1), true),
@@ -1348,6 +1420,9 @@ mod tests {
                 true,
             ),
             (brace, |c| c[0].base.def = 400, false),
+            (hold, |_| {}, true),
+            (hold, |c| c[0].owed_turn = true, false),
+            (hold, |c| c[1].owed_turn = true, true),
         ];
 
         for ai in [AiProfile::Aggressive, AiProfile::Support] {

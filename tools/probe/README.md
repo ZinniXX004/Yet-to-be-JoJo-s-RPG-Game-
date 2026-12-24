@@ -91,7 +91,7 @@ On an unmodified checkout the run ends like this. Sixteen warnings and a
 trailing note are the expected state, not a problem to fix:
 
 ```text
-checked 18 skills, 11 stands, 14 combatants, 7 matchups, 8 mirrored: 0 error(s), 16 warning(s)
+checked 19 skills, 11 stands, 14 combatants, 7 matchups, 8 mirrored: 0 error(s), 16 warning(s)
 note: paths were overridden, so this run does not describe the shipped content
 ```
 

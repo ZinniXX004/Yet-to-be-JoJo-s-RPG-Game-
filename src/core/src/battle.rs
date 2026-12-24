@@ -140,6 +140,8 @@ impl Battle {
         let cost =
             resolve::resolve_command(&self.db, &mut self.state, actor, command, &mut self.log)?;
         self.awaiting = None;
+        // Not in `end_turn`: a turn lost to a stun does not repay a freeze.
+        self.state.combatants[actor].owed_turn = false;
         self.end_turn(actor, cost);
         Ok(())
     }
@@ -560,6 +562,57 @@ mod tests {
         assert_eq!(battle.state.turn, 1);
         assert_eq!(battle.state.tick, 17);
         assert!(!battle.state.combatants[0].has(StatusKind::Stun));
+    }
+
+    /// The hero freezes on every turn, and the foe loses its first turn to a stun as well.
+    #[test]
+    fn a_frozen_target_takes_a_real_turn_before_the_next_lock_lands() {
+        let mut hold = strike();
+        hold.id = "skill.hold".to_string();
+        hold.effects = vec![Effect::TempoLock { ticks: 6 }];
+        let mut hero = combatant("hero", Team::Party, 200, 100, 120);
+        hero.skills.push(hold.id.clone());
+        let db = Database::new(
+            vec![],
+            vec![strike(), hold],
+            vec![hero, combatant("foe", Team::Foe, 60, 20, 40)],
+        )
+        .expect("fixture content must be valid");
+        let mut battle = Battle::new(db, &["hero".to_string()], &["foe".to_string()], 42)
+            .expect("fixture battle must build");
+        battle.state.combatants[1].apply_status(StatusKind::Stun, 0, 1);
+
+        let hold = Command::Skill {
+            skill: "skill.hold".to_string(),
+            target: 1,
+        };
+        let locks = |events: &[Event]| {
+            events
+                .iter()
+                .filter(|event| matches!(event, Event::TempoLocked { .. }))
+                .count()
+        };
+
+        while battle.advance() == (Phase::AwaitingCommand { actor: 0 }) {
+            battle.submit(&hold).expect("the hero knows the skill");
+        }
+        let events = battle.take_events();
+        assert_eq!(locks(&events), 1, "{events:?}");
+        let skipped = events
+            .iter()
+            .position(|event| matches!(event, Event::TurnSkipped { actor: 1, .. }))
+            .expect("the stun costs the foe its first turn");
+        assert!(
+            events[skipped..].contains(&Event::TempoLockResisted { target: 1 }),
+            "a turn lost to a stun must not make room for the next lock: {events:?}"
+        );
+
+        battle
+            .submit(&Command::Attack { target: 0 })
+            .expect("attacking the living hero is legal");
+        assert_eq!(battle.advance(), Phase::AwaitingCommand { actor: 0 });
+        battle.submit(&hold).expect("the hero knows the skill");
+        assert_eq!(locks(&battle.take_events()), 1);
     }
 
     #[test]

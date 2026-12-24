@@ -47,8 +47,8 @@ the browser as they do on the desktop.
 
 - **Every encounter declares a win-rate band, and a red gate never widens it.**
   The content changes, or the log argues why the old band was wrong.
-- **No skill may be unreachable.** The AI has to choose each one in at least one
-  encounter.
+- **No skill may be unreachable.** Every fighter has to choose each of its own in
+  at least one encounter, and a test checks it.
 - **A rules change voids every earlier win rate.** So does a change to who stands
   in a fight. Rules settle first, then content is measured.
 - **Four balance questions are settled for now** (#81 to #84): `weaver_gambit`

@@ -19,12 +19,15 @@
 Every combatant holds a `tempo` counter. Each tick, `tempo += effective_spd`.
 When `tempo >= TEMPO_THRESHOLD` (1000), that combatant may act; acting subtracts
 the action's `tempo_cost`. Heavy skills cost more than 1000, so they push the
-actor further down the order. This yields speed-relevant, interruptible turn
+actor further down the order. Tempo stops at zero, so nothing beyond the 1000 to
+about 1100 at hand is charged. This yields speed-relevant, interruptible turn
 order without floats and without a real-time loop.
 
 `tempo_lock` freezes a combatant's tempo accumulation for N ticks. This is the
 generic primitive behind time-stop style abilities. Note that it is expressed as
-a data-level effect, not a special case in the scheduler.
+a data-level effect, not a special case in the scheduler. A frozen combatant takes
+a turn before another lock lands on it, or a cheap lock could keep a whole side
+from ever acting. A turn lost to a stun does not count.
 
 ### Command / event pipeline
 

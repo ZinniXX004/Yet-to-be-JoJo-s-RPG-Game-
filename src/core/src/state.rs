@@ -37,6 +37,8 @@ pub struct Combatant {
     pub statuses: Vec<Status>,
     pub tempo: u32,
     pub tempo_lock: u32,
+    /// Frozen since its last turn. No new lock lands on it until it has taken one.
+    pub owed_turn: bool,
     pub ai: AiProfile,
     /// Saves without this field load an empty table, which is neutral.
     #[serde(default)]
@@ -206,6 +208,7 @@ fn instantiate(db: &Database, def: &CombatantDef, team: Team) -> Combatant {
         // Everyone starts at zero, so the first turn order depends on speed alone.
         tempo: 0,
         tempo_lock: 0,
+        owed_turn: false,
         ai: def.ai,
         resist: def.resist.clone(),
     }
@@ -238,6 +241,7 @@ mod tests {
             statuses: Vec::new(),
             tempo: 0,
             tempo_lock: 0,
+            owed_turn: false,
             ai: AiProfile::Aggressive,
             resist: Resistances::default(),
         }

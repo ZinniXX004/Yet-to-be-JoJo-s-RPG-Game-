@@ -640,7 +640,7 @@
   {
     "id": "matchup.dio_boss",
     "name": "Full party vs Dio and Renzo Brand",
-    "description": "Dio can halt your whole party and drain your HP, and Renzo Brand fights at his side.",
+    "description": "Dio stops time, throws blades at your whole party and drains your HP, and Renzo Brand fights at his side.",
     "party": [
       "pc.jotaro",
       "pc.josuke",

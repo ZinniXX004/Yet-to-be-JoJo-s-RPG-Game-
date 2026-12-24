@@ -4,7 +4,9 @@
 //! When this fails, change the numbers in `data/*.json`, not the band. The band states the design;
 //! moved to fit the content, it measures nothing.
 
-use rpg_core::{parse_matchups, run_batch, run_matchup, Database, Matchup};
+use std::collections::BTreeMap;
+
+use rpg_core::{parse_matchups, run_batch, run_matchup, Database, Id, Matchup};
 
 const STANDS: &str = include_str!("../../../data/stands.json");
 const SKILLS: &str = include_str!("../../../data/skills.json");
@@ -79,6 +81,58 @@ fn no_combatant_sits_out_the_whole_batch() {
             inert.join(", ")
         );
     }
+}
+
+/// A fighter can lose its signature move to a scorer change while every win rate stays in its band.
+#[test]
+fn every_fighter_uses_each_of_its_skills_in_some_encounter() {
+    let db = database();
+    let report = run_batch(&db, &matchups()).expect("the declared encounters must run");
+
+    let mut best_share: BTreeMap<(Id, Id), i32> = BTreeMap::new();
+    for stats in report.matchups.iter().flat_map(|m| &m.combatants) {
+        let def = db.combatant(&stats.id).expect("the report names content");
+        for skill in db.skills_for(def) {
+            let share = stats.skill_use_percent(&skill);
+            let best = best_share.entry((stats.id.clone(), skill)).or_default();
+            *best = share.max(*best);
+        }
+    }
+
+    let unused: Vec<String> = best_share
+        .iter()
+        .filter(|(_, &share)| share == 0)
+        .map(|((fighter, skill), _)| format!("{fighter}: {skill}"))
+        .collect();
+    assert!(
+        unused.is_empty(),
+        "never chosen, or on less than half a percent of its owner's turns, in any encounter:\n  - {}",
+        unused.join("\n  - ")
+    );
+}
+
+/// Stopping time is what Dio is known for, and the test above is content with one stop in 200 turns.
+#[test]
+fn dio_stops_time_at_least_once_in_an_average_battle() {
+    let db = database();
+    let matchup = matchups()
+        .into_iter()
+        .find(|matchup| matchup.id == "matchup.dio_boss")
+        .expect("Dio has an encounter");
+    let report = run_matchup(&db, &matchup).expect("a declared matchup must run");
+    let stops: u32 = report
+        .combatants
+        .iter()
+        .filter(|stats| stats.id == "npc.dio")
+        .flat_map(|stats| &stats.skill_uses)
+        .filter(|used| used.skill == "skill.time_stop")
+        .map(|used| used.uses)
+        .sum();
+    assert!(
+        stops >= report.battles,
+        "{stops} stops in {} battles",
+        report.battles
+    );
 }
 
 #[test]
