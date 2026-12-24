@@ -28,6 +28,19 @@ with its archives. A section here without a tag is not a release.
 - **The line at the top shows the turns to come,** as far as they fit, with the foes on
   paper. A freeze or a stun can be seen there at once. It assumes that everyone takes a full
   turn. Before, it named each fighter once and put the frozen ahead of those who could act.
+- **A Stand steps out of its user.** When a fighter uses a skill of their Stand, the user
+  falls back into a black shadow and the Stand fills the screen with the name of the skill.
+  Before that it is faint behind them, also in the menu while such a skill is in focus. All
+  Stands share one plain figure until they are drawn; each has a file name waiting in
+  [docs/DESIGN.md](docs/DESIGN.md#out-of-bounds).
+- **Every skill has a pattern of its own.** It is printed behind the Stand and on each panel
+  the skill reaches: rings of a stopped dial for Tempo Halt, blades for Blade Volley,
+  splinters that close for Restore, missing strips for Erase Time, and so on for all
+  seventeen. Strike and Guard keep the speed lines.
+- **The battle stops for what nobody should miss.** A critical hit, a fighter going down and
+  the result each get the whole screen for one to two and a half seconds. Enter or a click
+  goes on.
+- **"Low HP" marks a fighter at a quarter of the HP or less.**
 - **Tempo Halt says who it would not hold,** because a frozen fighter gets a turn before the
   next freeze.
 - **A tip after each defeat:** the one habit that helps most in that encounter, measured
@@ -66,6 +79,9 @@ with its archives. A section here without a tag is not a release.
   [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#signature-moves-of-the-others).
 - **Odile Marrow's curse weakens attacks by 30%,** where it was 26%. It makes up for what
   Jotaro's stop adds to `matchup.weaver_gambit`.
+- **The skills of four foes belong to their Stands now,** as their descriptions say: Flurry
+  Cut, Wither Hex, Grave Toll and Goran Pike's Blood Drain. Nobody gains or loses a skill, and
+  every battle is the same.
 - **The bridge has `turn_order` in place of `constants`,** which nothing called.
 - **The AI sees which conditions are active** and no longer spends a turn on one its
   recipient still has. Renzo Brand buffs himself on 33% of his turns beside Dio, where it

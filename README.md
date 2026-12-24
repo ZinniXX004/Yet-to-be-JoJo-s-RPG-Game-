@@ -34,7 +34,7 @@ Pick a battle on the title screen. On your turn, choose a command, then a target
 | Input | What it does |
 | --- | --- |
 | Arrow keys | Move through a menu |
-| Enter | Confirm |
+| Enter | Confirm, or end a scene early |
 | Esc | Go back |
 | M | Sound on, music off, sound off |
 | Mouse | Everything the keyboard does |

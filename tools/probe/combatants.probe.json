@@ -134,8 +134,7 @@
     },
     "stand": "stand.iron_hymn",
     "skills": [
-      "skill.strike",
-      "skill.blood_drain"
+      "skill.strike"
     ],
     "ai": "aggressive",
     "resist": {

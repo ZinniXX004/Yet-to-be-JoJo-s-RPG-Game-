@@ -39,28 +39,28 @@
     "name": "Iron Hymn",
     "description": "Slow, heavy, and it takes back what it spills.",
     "bonus": { "hp": 80, "atk": 22, "def": 18, "spd": 10, "will": 12 },
-    "skills": ["skill.concussive_slam"]
+    "skills": ["skill.blood_drain", "skill.concussive_slam"]
   },
   {
     "id": "stand.paper_waltz",
     "name": "Paper Waltz",
     "description": "Folded paper sheets that circle their user in waltz time, each with an edge like a razor.",
     "bonus": {},
-    "skills": []
+    "skills": ["skill.flurry_cut"]
   },
   {
     "id": "stand.quiet_thread",
     "name": "Quiet Thread",
     "description": "A pale thread that knots itself around an arm without a sound and drains the strength from it.",
     "bonus": {},
-    "skills": []
+    "skills": ["skill.wither_hex"]
   },
   {
     "id": "stand.last_toll",
     "name": "Last Toll",
     "description": "A cracked bell taller than its user, slow to swing and felt in the bones when it rings.",
     "bonus": {},
-    "skills": []
+    "skills": ["skill.grave_toll"]
   },
   {
     "id": "stand.loose_change",

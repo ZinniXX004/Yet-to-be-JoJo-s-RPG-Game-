@@ -14,6 +14,7 @@ checked against each other.
 | M4 Playable build | `0.6.0` | A stranger can play it in under 60 seconds | Released |
 | Sound and browser | `0.7.0` | Every battle plays in a browser, from a link, with sound | Next |
 | M5 Polish | `1.0.0` | A stable content schema and a written account of the design | Planned |
+| M6 Cutscenes | `1.1.0` | Every battle opens and ends with a drawn scene that can be skipped | Planned |
 
 ## Planned
 
@@ -39,9 +40,23 @@ the browser as they do on the desktop.
 - [ ] One page that explains every key in `data/*.json`, and a test that fails when
   a key is missing from it
 - [ ] Write-up of the determinism design, with the replay as its demo
-- [ ] A drawn figure for each of the twelve fighters
+- [ ] A drawn figure for each of the twelve fighters. Their Stands have a slot each too,
+  and `1.0.0` does not wait for those
 - [ ] `v1.0.0-rc.1` published as a pre-release, then seven days without a bug that
   stops play
+
+### M6 - Cutscenes (`1.1.0`)
+
+**Exit criterion:** every battle has a scene before it, one for a win and one for a
+loss, and any key ends each of them.
+
+The battle already stops for a Stand, a critical hit, a fighter going down and the
+result, one still each. A scene is several panels of drawn art in a row, so it waits for
+the figures of `1.0.0`.
+
+- [ ] A scene is content: a file in `data/` that names its panels and lines
+- [ ] A scene for a fighter who goes down, at most once per battle
+- [ ] A battle plays the same with every scene skipped, seed for seed
 
 ## Decided
 

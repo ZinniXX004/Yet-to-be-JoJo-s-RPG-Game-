@@ -31,6 +31,7 @@ Milestone mapping, from [ROADMAP.md](ROADMAP.md):
 | M4 playable build | `0.6.0` | A desktop build a stranger can open and play | Released |
 | Sound and browser | `0.7.0` | Every battle plays in a browser, from a link, with sound | Next |
 | M5 polish | `1.0.0` | A stable content schema, the design written up | Planned |
+| M6 cutscenes | `1.1.0` | A drawn scene opens and ends every battle, and can be skipped | Planned |
 
 **One tag per fixation.** If work is not worth a changelog entry, it is not worth
 a tag.
