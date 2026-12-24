@@ -22,10 +22,12 @@ const QUIET := 0.08
 const LOUD := 0.16
 const RISE_SECONDS := 3.0
 
-# Sound: its streams, one picked at random, and its volume in decibels.
-# An event that is not here is silent on purpose, see docs/DESIGN.md.
+const HITS := [preload("res://audio/hit_1.ogg"), preload("res://audio/hit_2.ogg"), preload("res://audio/hit_3.ogg")]
+const BLADE := preload("res://audio/blade.ogg")
+# Sound: its streams, one picked at random, its volume in decibels and its pitch.
+# An event or a skill that is not here is silent on purpose, see docs/DESIGN.md.
 const EFFECTS := {
-	"damaged": [[preload("res://audio/hit_1.ogg"), preload("res://audio/hit_2.ogg"), preload("res://audio/hit_3.ogg")], -4.0],
+	"damaged": [HITS, -4.0],
 	"critical": [[preload("res://audio/critical.ogg")], -1.0],
 	"status_damaged": [[preload("res://audio/condition_damage.ogg")], -2.0],
 	"missed": [[preload("res://audio/miss.ogg")], -8.0],
@@ -36,6 +38,20 @@ const EFFECTS := {
 	"downed": [[preload("res://audio/downed.ogg")], -2.0],
 	"move": [[preload("res://audio/move.ogg")], -3.0],
 	"choose": [[preload("res://audio/choose.ogg")], -10.0],
+	"skill.rush_barrage": [HITS, -4.0],
+	"skill.concussive_slam": [[preload("res://audio/slam.ogg")], -2.0],
+	"skill.crimson_rage": [[BLADE], -7.0, 0.7],
+	"skill.riposte": [[BLADE], -8.0, 1.3],
+	"skill.blade_volley": [[BLADE], -7.0],
+	"skill.flurry_cut": [[preload("res://audio/paper.ogg")], -5.0],
+	"skill.emerald_splash": [[preload("res://audio/stone.ogg")], -7.0],
+	"skill.emerald_snare": [[preload("res://audio/cord.ogg")], -11.0],
+	"skill.restore": [[preload("res://audio/mend.ogg")], -5.0],
+	"skill.rage_focus": [[preload("res://audio/flame.ogg")], -6.0],
+	"skill.sun_flare": [[preload("res://audio/flame.ogg")], -3.0, 0.8],
+	"skill.blood_drain": [[preload("res://audio/drain.ogg")], -5.0],
+	"skill.wither_hex": [[preload("res://audio/thread.ogg")], -4.0, 0.7],
+	"skill.grave_toll": [[preload("res://audio/toll.ogg")], -3.0],
 }
 
 var mode: Mode = Mode.ON
@@ -57,7 +73,11 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		player.stream = pool
 		player.volume_db = EFFECTS[id][1]
-		player.max_polyphony = 3
+		player.pitch_scale = EFFECTS[id][2] if EFFECTS[id].size() > 2 else 1.0
+		if id.begins_with("skill."):
+			# Many blows in a row are not all the same blow.
+			pool.random_pitch = 1.12
+		player.max_polyphony = 6
 		# Steps through a menu come too fast for the music to dip at each one.
 		player.bus = "Master" if id == "move" else "Effects"
 		add_child(player)
@@ -84,6 +104,8 @@ func _make_buses() -> void:
 	dip.attack_us = 2000.0
 	dip.release_ms = 250.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), dip)
+	# The blows of a barrage overlap, and with a critical hit on top they would go past full scale.
+	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

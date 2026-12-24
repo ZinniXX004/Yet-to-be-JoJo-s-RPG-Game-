@@ -6,8 +6,8 @@ here, because this repository hands out the raw files. `tools/godot_smoke.py` fa
 file is missing from this page.
 
 The effects are from three packs by [Kenney](https://kenney.nl), and each pack's own
-licence file says CC0. All files were downloaded on 2026-12-23. They were renamed and not
-changed.
+licence file says CC0. All files were downloaded on 2026-12-23. These were renamed and not
+changed:
 
 | File | Original | Source |
 | --- | --- | --- |
@@ -26,3 +26,19 @@ changed.
 | `freeze.ogg` | `glass_004.ogg` | Interface Sounds |
 | `move.ogg` | `select_002.ogg` | Interface Sounds |
 | `choose.ogg` | `confirmation_001.ogg` | Interface Sounds |
+
+These were made for this game, most of them from the same three packs, and are CC0 as well.
+All of them are mono.
+
+| File | Made from | How |
+| --- | --- | --- |
+| `blade.ogg` | `knifeSlice2.ogg`, RPG Audio | One swing cut out |
+| `cord.ogg` | `creak3.ogg`, RPG Audio | Made louder |
+| `drain.ogg` | Noise and a tone | Both sweep down |
+| `flame.ogg` | Noise | Filtered, with sparks on top |
+| `mend.ogg` | `impactGlass_light` and `impactGlass_medium`, `000` to `004`, and `impactGlass_heavy_003.ogg`, Impact Sounds | Thirteen shards played backwards, then the heavy one |
+| `paper.ogg` | `bookFlip2.ogg`, RPG Audio | The first third of a second, saturated |
+| `slam.ogg` | `impactMining_000.ogg`, `impactMining_002.ogg`, `impactSoft_heavy_003.ogg`, `impactPlate_heavy_002.ogg`, Impact Sounds | Layered and saturated |
+| `stone.ogg` | `impactGlass_light_002.ogg`, Impact Sounds | Only turned to mono |
+| `thread.ogg` | `pluck_001.ogg`, Interface Sounds | Only turned to mono |
+| `toll.ogg` | `impactBell_heavy_001.ogg`, Impact Sounds | Two copies at 0.55 and 1.1 of its speed, layered and saturated |

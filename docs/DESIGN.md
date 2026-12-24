@@ -4,7 +4,7 @@ Every screen in `src/game` follows this page. A change that breaks a rule here
 changes the rule here first.
 
 > Reading this as: the battle screen of a turn-based fan game, for someone who
-> likes fighting manga, printed in ink on paper. ENERGY 4, RHYTHM 4, MOTION 2.
+> likes fighting manga, printed in ink on paper. ENERGY 4, RHYTHM 4, MOTION 4.
 
 ## Colour
 
@@ -67,21 +67,22 @@ fonts. Nothing below 15 px at 1280 x 720. Sentence case, no wide tracking.
 
 ## Moments
 
-The battle stops for four things. Each covers the panels, holds still, and says what
+The battle stops for four things. Each covers the panels, runs once, and says what
 happened in the largest type on the screen. Enter or a click ends it early.
 
 | Moment | What it shows | Seconds |
 | --- | --- | --- |
-| A Stand at work | Its user steps back as a shadow in ink. The Stand comes forward on paper, with the pattern of the skill behind it | 1.2, and 0.7 when that skill comes again |
+| A Stand at work | Its user steps back as a shadow in ink. The Stand comes forward on paper and does what the skill says, with the pattern of the skill behind it | 1.2, and 0.7 when that skill comes again |
 | A critical hit | The number, on the accent of the one who hit | 1.2 |
-| A fighter goes down | Their panel, broken in two | 1.8 |
-| The result | The winning side, one panel each, with the fallen in tone | 2.4 |
+| A fighter goes down | Their panel breaks in two, and the halves drift apart | 1.8 |
+| The result | The winning side, one panel each, sliding in by turns, with the fallen in tone | 2.4 |
 
 - A Stand is faint behind its user before it comes forward: in the menu, while one of
   its skills is in focus, and for the beat after the skill is chosen.
 - A skill belongs to a Stand when `data/stands.json` lists it there. The others have a
   pattern and no moment.
-- Nothing moves inside a moment. It lands once, like a number, and it is gone with a cut.
+- What moves in a moment is the deed itself, and the words land once, like a number. A moment
+  ends as a still picture and is gone with a cut.
 
 ## Patterns
 
@@ -90,15 +91,25 @@ happened in the largest type on the screen. Enter or a click ends it early.
   for Restore, missing strips for Erase Time, the rings of a bell for Grave Toll.
 - A pattern says what the skill does with flat shapes. Paper on an accent, ink on paper,
   and never a colour of its own.
+- A pattern arrives piece by piece, at the pace of the deed: blow after blow for a barrage,
+  one heavy star and then its cracks for a slam, two plates that close for a guard. What a
+  Stand throws flies past in front of it and is gone when the pattern is complete.
 - A skill without a pattern keeps the speed lines, so new content still needs no code.
 
 ## Motion
 
-- Damage lands large and tilted on the panel that took it, then leaves.
+- Damage lands large and tilted on the panel that took it, then leaves. The figure is knocked
+  back, and the bar slides after the number.
+- A fighter who acts without a Stand steps in, and the blow lands at the end of the step.
 - A panel changes to colour when its turn starts, with no fade on the others.
-- The system's reduce-motion setting makes damage and moments appear without the
-  landing. Godot reads it on Windows and macOS. Nothing on screen loops while the player is
-  choosing.
+- **Nothing flickers.** Light and dark that trade places more than three times in a second can
+  cause a seizure, so at most a quarter of any window of 341 by 256 pixels may do that
+  ([WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)).
+  Pieces come one after another and stay, nothing spins fast, and large letters do not sweep
+  over the picture. Only a recording shows whether a new pattern keeps to this.
+- The system's reduce-motion setting shows every moment and pattern complete at once, with
+  the same sounds. Godot reads it on Windows and macOS.
+- Nothing on screen loops while the player is choosing.
 
 ## Sound
 
@@ -107,6 +118,10 @@ happened in the largest type on the screen. Enter or a click ends it early.
   heal from a condition, a new condition, a tempo freeze and a fighter going down. A
   critical hit has its own. The events that come with almost every turn are silent, so
   these can be heard.
+- A skill has a sound of its own, heard as often as the picture strikes: up to sixteen blows
+  for a barrage, four rips for Crimson Rage, one bell for Grave Toll. More than fourteen in a
+  second would blur into a buzz. Strike and Guard have none, and neither have Tempo Halt, Time
+  Stop and Erase Time.
 - Music is quiet on the title screen and after a result, and rises over three seconds when
   a battle starts. Both bosses have their own theme; the other fights share two.
 - Every effect stands clear of the music, which dips while one plays. In a battle each is

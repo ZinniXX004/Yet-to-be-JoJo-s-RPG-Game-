@@ -229,8 +229,9 @@ Microsoft Store stub.) It builds `rpg-bridge`, copies it into `src/game/bin`,
 syncs `data/`, imports the project, then autoplays one battle per encounter.
 Last, `src/game/tests/keyboard_run.gd` plays every encounter from the title
 screen to its result and back with simulated keys only. A headless battle skips the
-moments of [DESIGN.md](DESIGN.md#moments), so that run also draws each of them once and
-plays one battle with them on.
+moments of [DESIGN.md](DESIGN.md#moments), so that run plays one battle with them on. It also
+draws each of them at nine points of its way, and HP bars far thinner than a pixel, because
+Godot reports a shape that is too small to fill as an error.
 It fails on an audio file without an entry in `src/game/audio/SOURCES.md`, a
 non-zero exit, a battle that never reaches an outcome, or any
 `ERROR` or `WARNING` on the Godot console, and an event kind

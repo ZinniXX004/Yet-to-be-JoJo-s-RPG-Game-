@@ -56,7 +56,9 @@ static func corner_button(button: Button, top: float) -> Button:
 
 ## A filled shape with smooth edges; draw_colored_polygon alone leaves steps.
 static func fill(canvas: CanvasItem, points: PackedVector2Array, color: Color) -> void:
-	canvas.draw_colored_polygon(points, color)
+	# Cut off, or sliding to nothing, a shape can be too thin to fill, and Godot calls that an error.
+	if not Geometry2D.triangulate_polygon(points).is_empty():
+		canvas.draw_colored_polygon(points, color)
 	outline(canvas, points, color, 1.0)
 
 
