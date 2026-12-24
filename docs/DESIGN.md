@@ -34,6 +34,10 @@ word "Target" and only the first is in colour.
 Colour never carries a meaning alone. The target also has the word "Target", the
 acting fighter also has the larger panel and the first place in the turn order.
 
+**A frozen fighter's panel is printed in negative** until the freeze ends. Its ground
+and its ink trade places, so every contrast above holds and nobody gets a new
+colour. The panel also says "frozen" and for how many ticks.
+
 ## Type
 
 - **Dela Gothic One** for names, damage and headings: a heavy poster face whose
@@ -53,6 +57,8 @@ fonts. Nothing below 15 px at 1280 x 720. Sentence case, no wide tracking.
   is used as background decoration.
 - HP is a number and a bar, always both.
 - The last event is written as a caption, in the words the log uses.
+- The line at the top lists the turns to come, as far as they fit. A foe's name stands
+  on paper.
 
 ## Motion
 

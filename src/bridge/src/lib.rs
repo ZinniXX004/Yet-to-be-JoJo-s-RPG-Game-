@@ -7,7 +7,7 @@
 //! Godot's JSON has no integer type, so incoming payloads go through [`rpg_core::json_compat`].
 
 use godot::prelude::*;
-use rpg_core::{json_compat, Battle, Command, TEMPO_THRESHOLD};
+use rpg_core::{json_compat, Battle, Command};
 
 struct RpgBridge;
 
@@ -126,13 +126,16 @@ impl BattleSession {
         }
     }
 
-    /// Rule numbers the screen draws against: `{ ok, tempo_threshold }`. Works before `create`.
-    /// Read them here, because a copy in GDScript would drift from the core.
+    /// The next `count` turns as indices into the state's combatants: `{ ok, order }`.
+    /// Ask here, because a copy of the scheduler in GDScript would drift from the core.
     #[func]
-    fn constants(&self) -> GString {
+    fn turn_order(&self, count: u32) -> GString {
+        let Some(battle) = self.battle.as_ref() else {
+            return error_json("session not created");
+        };
         let payload = serde_json::json!({
             "ok": true,
-            "tempo_threshold": TEMPO_THRESHOLD,
+            "order": battle.turn_order(count as usize),
         });
         json_to_gstring(&payload)
     }

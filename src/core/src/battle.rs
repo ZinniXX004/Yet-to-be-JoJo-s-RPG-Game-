@@ -91,6 +91,33 @@ impl Battle {
         std::mem::take(&mut self.log)
     }
 
+    /// Who takes the next `count` turns if everyone takes a full one: the turn order on the screen.
+    /// A forecast, so a slow skill, a new freeze or a fallen fighter still changes it.
+    pub fn turn_order(&self, count: usize) -> Vec<usize> {
+        let mut order = Vec::new();
+        if self.check_end().is_some() {
+            // Nobody may be left standing, and then no tick would ever bring a turn.
+            return order;
+        }
+        let mut ahead = self.state.clone();
+        while order.len() < count {
+            let Some(actor) = ready_actor(&ahead) else {
+                tick(&mut ahead);
+                continue;
+            };
+            let fighter = &mut ahead.combatants[actor];
+            fighter.tempo = fighter.tempo.saturating_sub(TEMPO_THRESHOLD);
+            if fighter.has(StatusKind::Stun) {
+                fighter
+                    .statuses
+                    .retain(|status| status.kind != StatusKind::Stun);
+            } else {
+                order.push(actor);
+            }
+        }
+        order
+    }
+
     /// Runs the scheduler until a command is required or the battle ends.
     pub fn advance(&mut self) -> Phase {
         if let Some(outcome) = self.finished {
@@ -108,8 +135,8 @@ impl Battle {
                 return self.finish(BattleOutcome::Stalemate);
             }
 
-            match self.ready_actor() {
-                None => self.tick(),
+            match ready_actor(&self.state) {
+                None => tick(&mut self.state),
                 Some(actor) => {
                     if self.state.combatants[actor].has(StatusKind::Stun) {
                         // A stunned actor pays a full turn of tempo, so stun costs time.
@@ -258,34 +285,34 @@ impl Battle {
             }
         }
     }
+}
 
-    fn tick(&mut self) {
-        self.state.tick += 1;
-        for combatant in &mut self.state.combatants {
-            if !combatant.alive() {
-                continue;
-            }
-            if combatant.tempo_lock > 0 {
-                combatant.tempo_lock -= 1;
-            } else {
-                let speed = combatant.spd().max(1) as u32;
-                combatant.tempo = combatant.tempo.saturating_add(speed);
-            }
+fn tick(state: &mut BattleState) {
+    state.tick += 1;
+    for combatant in &mut state.combatants {
+        if !combatant.alive() {
+            continue;
+        }
+        if combatant.tempo_lock > 0 {
+            combatant.tempo_lock -= 1;
+        } else {
+            let speed = combatant.spd().max(1) as u32;
+            combatant.tempo = combatant.tempo.saturating_add(speed);
         }
     }
+}
 
-    /// Highest tempo acts first. Ties break on the lower index, or replay would depend on iteration.
-    fn ready_actor(&self) -> Option<usize> {
-        self.state
-            .combatants
-            .iter()
-            .enumerate()
-            .filter(|(_, combatant)| {
-                combatant.alive() && combatant.tempo_lock == 0 && combatant.tempo >= TEMPO_THRESHOLD
-            })
-            .max_by_key(|(index, combatant)| (combatant.tempo, std::cmp::Reverse(*index)))
-            .map(|(index, _)| index)
-    }
+/// Highest tempo acts first. Ties break on the lower index, or replay would depend on iteration.
+fn ready_actor(state: &BattleState) -> Option<usize> {
+    state
+        .combatants
+        .iter()
+        .enumerate()
+        .filter(|(_, combatant)| {
+            combatant.alive() && combatant.tempo_lock == 0 && combatant.tempo >= TEMPO_THRESHOLD
+        })
+        .max_by_key(|(index, combatant)| (combatant.tempo, std::cmp::Reverse(*index)))
+        .map(|(index, _)| index)
 }
 
 #[cfg(test)]
@@ -532,6 +559,42 @@ mod tests {
             .log()
             .iter()
             .any(|event| matches!(event, Event::TurnStarted { actor: 0, tick: 9 })));
+    }
+
+    /// Every strike here costs a full turn, so the forecast has to come true, stun and freeze included.
+    #[test]
+    fn the_turn_order_is_what_happens_when_everyone_takes_full_turns() {
+        let mut battle = standoff();
+        battle.advance();
+        battle.state.combatants[1].apply_status(StatusKind::Stun, 0, 1);
+        battle.state.combatants[1].tempo_lock = 7;
+
+        let forecast = battle.turn_order(12);
+        assert_eq!(battle.turn_order(3), forecast[..3]);
+
+        let mut taken = Vec::new();
+        while taken.len() < 12 {
+            let Phase::AwaitingCommand { actor } = battle.advance() else {
+                panic!("the standoff ended after {taken:?}");
+            };
+            taken.push(actor);
+            battle
+                .submit(&Command::Attack { target: 1 - actor })
+                .expect("both sides can always strike");
+        }
+        assert_eq!(forecast, taken);
+        // Unhindered the foe acts at tick 25. The freeze makes that 32, and losing that turn to the stun
+        // makes it 57, after the hero's sixth.
+        assert_eq!(taken.iter().position(|&actor| actor == 1), Some(6));
+    }
+
+    #[test]
+    fn a_decided_battle_has_no_turn_order() {
+        let mut battle = battle(120, 40);
+        for fighter in &mut battle.state.combatants {
+            fighter.hp = 0;
+        }
+        assert!(battle.turn_order(8).is_empty());
     }
 
     #[test]

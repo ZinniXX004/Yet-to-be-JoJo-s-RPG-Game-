@@ -19,10 +19,23 @@ with its archives. A section here without a tag is not a release.
   not stopped time once in 10,000 battles. He is as strong as he was: the party wins 48.6%
   of 10,000 battles, where it won 49.5%. The predictions and the results are in
   [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#dio-stops-time).
+- **Jotaro stops time too, and the player can feel it.** Tempo Halt costs 25 SP and no turn:
+  the foes are frozen for 7 ticks and Jotaro acts again at once. Against Dio the party takes
+  about five turns in a row after it, where it took two. It had cost 45 SP and a whole turn,
+  and lowered a player's chances against both bosses. It no longer deals damage. The
+  measurements are in [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#jotaros-own-stop).
+- **A frozen fighter's panel turns negative** for as long as the freeze holds. Ground and ink
+  trade places, so everything on it stays as readable.
+- **The line at the top shows the turns to come,** as far as they fit, with the foes on
+  paper. A freeze or a stun can be seen there at once. It assumes that everyone takes a full
+  turn. Before, it named each fighter once and put the frozen ahead of those who could act.
+- **Tempo Halt says who it would not hold,** because a frozen fighter gets a turn before the
+  next freeze.
 - **Diavolo's Stand is King Crimson,** and the battle screen says so.
-- **Three tests that keep signature moves in play,** because no win rate shows when one
+- **Four tests that keep signature moves in play,** because no win rate shows when one
   drops out. They fail when a fighter leaves a skill unused in every encounter, when Dio
-  stops time less than once a battle, and when Jotaro no longer thaws in half of it.
+  stops time less than once a battle, when Jotaro no longer thaws in half of it, and when a
+  foe acts within a round of Jotaro's own stop.
 - **Sound effects and music.** Hits, critical hits, misses, heals, conditions, tempo
   freezes and defeats have a sound, and so do the menus. Both bosses have their own theme
   and the other fights share two. The music starts quietly on the title screen, rises when
@@ -44,6 +57,9 @@ with its archives. A section here without a tag is not a release.
   always said. The content says it with a new target kind, `other_ally`, and the menu
   leaves him out. Each boss fight is about five points harder for it, see
   [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#signature-moves-of-the-others).
+- **Odile Marrow's curse weakens attacks by 30%,** where it was 26%. It makes up for what
+  Jotaro's stop adds to `matchup.weaver_gambit`.
+- **The bridge has `turn_order` in place of `constants`,** which nothing called.
 - **The AI sees which conditions are active** and no longer spends a turn on one its
   recipient still has. Renzo Brand buffs himself on 33% of his turns beside Dio, where it
   was 45%, and Odile Marrow casts her curse on 43% of hers, where it was 63%. With the two
@@ -59,19 +75,18 @@ with its archives. A section here without a tag is not a release.
   stun that lands about 5% of the time. Both now call the same function.
 - **The AI prices a guard by its holder's own defence** (#82), as the rules apply it. It
   had read the percentage as a flat number of points.
-- **The turn order at the top of the screen lists frozen fighters last** and says that they
-  are frozen. It had put them ahead of fighters who could act.
 
 ### Known limitations
 
-- **`matchup.weaver_gambit` sits closer to its ceiling.** It is won 256 times in 300, and
+- **`matchup.weaver_gambit` sits closer to its ceiling.** It is won 253 times in 300, and
   the gate fails it at 260.
 - **The AI undervalues slowing or stunning a strong foe.** It prices the action it denies
   at its own hit, not at the foe's.
 - **A skill's tempo cost above about 1,100 has no effect,** so the heaviest skills do not
   delay their user as their numbers say.
-- **Jotaro's Tempo Halt is a poor choice against both bosses.** Used whenever he can pay
-  for it, it costs the party 5 points against Dio and 16 against Diavolo.
+- **The win rates say little about a person.** The harness AI beats Dio in half of its
+  battles, a casual player in one of five and a careful one in more than four of five. The AI
+  hardly uses Jotaro's stop, because it does not price the turn he gets back.
 
 ## [0.6.0] - 2026-12-23
 
