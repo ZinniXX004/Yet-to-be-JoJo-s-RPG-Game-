@@ -73,6 +73,21 @@
     ]
   },
   {
+    "id": "skill.time_stop",
+    "name": "Time Stop",
+    "description": "Stops time for every opponent and leaves the user free to act again almost at once.",
+    "sp_cost": 40,
+    "target": "all_enemies",
+    "accuracy": 100,
+    "tempo_cost": 250,
+    "effects": [
+      {
+        "kind": "tempo_lock",
+        "ticks": 12
+      }
+    ]
+  },
+  {
     "id": "skill.restore",
     "name": "Restore",
     "description": "Closes an ally's wounds, giving back enough HP to buy them another turn.",

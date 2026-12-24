@@ -6,7 +6,7 @@ extends Control
 ## The look follows docs/DESIGN.md, on a fixed 1280 x 720 canvas.
 ## Parsed numbers arrive as floats; the bridge turns them into integers, so do not round them here.
 ## A new event kind needs a case below. The smoke test fails on the warning until it has one.
-## The turn order sorts by `tempo` as Battle::ready_actor does. It is the order now, not a forecast.
+## The turn order is what Battle::ready_actor sees now, frozen fighters last. It is no forecast.
 ## title.gd sets `chosen_encounter`. When it is empty the command line decides, see
 ## docs/DEVELOPMENT.md section 3.1.
 
@@ -584,6 +584,9 @@ func _render_event(event: Dictionary) -> void:
 			_log_line("%s's %s fades." % [_name(event.get("target")), _status_name(String(event.get("status", "")))])
 		"tempo_locked":
 			_log_line("%s's tempo is frozen for %d ticks." % [_name(event.get("target")), int(event.get("ticks", 0))])
+		"tempo_lock_resisted":
+			_log_line("%s resists the freeze until their next turn." % _name(event.get("target")))
+			_spawn_float(int(event.get("target", -1)), "resist", 40)
 		"downed":
 			_log_line("%s is downed!" % _name(event.get("target")))
 		"battle_ended":
@@ -685,7 +688,11 @@ func _draw_stage() -> void:
 
 
 func _draw_turn_order() -> void:
+	var lock := func(index): return int(_fighters[index].get("tempo_lock", 0))
 	var by_tempo := func(a, b):
+		# A frozen fighter cannot act, however full its tempo is.
+		if lock.call(a) != lock.call(b):
+			return lock.call(a) < lock.call(b)
 		var tempo_a := int(_fighters[a].get("tempo", 0))
 		var tempo_b := int(_fighters[b].get("tempo", 0))
 		return a < b if tempo_a == tempo_b else tempo_a > tempo_b
@@ -701,7 +708,8 @@ func _draw_turn_order() -> void:
 			x += _text(Palette.DISPLAY, 26, Vector2(x, 15), _name(index), Palette.accent(String(_fighters[index].get("id", "")))) + 26
 		else:
 			var lead_in := "then " if slot == 1 and everyone[0] == _actor else ""
-			x += _text(Palette.STRONG, 18, Vector2(x, 21), lead_in + _name(index), Palette.PAPER) + 26
+			var frozen := ", frozen" if lock.call(index) > 0 else ""
+			x += _text(Palette.STRONG, 18, Vector2(x, 21), lead_in + _name(index) + frozen, Palette.PAPER) + 26
 	for index in _fighters.size():
 		if not everyone.has(index):
 			x += _text(Palette.TEXT, 18, Vector2(x, 21), "%s, down" % _name(index), Palette.PAPER) + 26

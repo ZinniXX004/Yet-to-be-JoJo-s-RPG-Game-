@@ -14,6 +14,14 @@ with its archives. A section here without a tag is not a release.
 
 ### Added
 
+- **Dio stops time.** `skill.time_stop` freezes the whole party for 12 ticks and leaves him
+  free to act inside it. He uses it in every battle, 2.7 times on average; before, he had
+  not stopped time once in 10,000 battles. He is no weaker for it: the party still wins 47%
+  of the time. The predictions and the results are in
+  [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#dio-stops-time).
+- **Two tests that keep signature moves in play,** because no win rate shows when one
+  drops out. One fails when a fighter leaves a skill unused in every encounter, the other
+  when Dio stops time less than once a battle.
 - **Sound effects and music.** Hits, critical hits, misses, heals, conditions, tempo
   freezes and defeats have a sound, and so do the menus. Both bosses have their own theme
   and the other fights share two. The music starts quietly on the title screen, rises when
@@ -26,6 +34,10 @@ with its archives. A section here without a tag is not a release.
 
 ### Changed
 
+- **A frozen fighter always gets a turn before it can be frozen again.** It holds for both
+  sides, so also for Jotaro's Tempo Halt and Diavolo's Erase Time. A lock that does not
+  land is a new event, `tempo_lock_resisted`. The party beats Diavolo in 42% of battles,
+  where it was 41%.
 - **The AI sees which conditions are active** and no longer spends a turn on one its
   recipient still has. Renzo Brand buffs himself on 33% of his turns beside Dio, where it
   was 45%, and Odile Marrow casts her curse on 43% of hers, where it was 63%. With the two
@@ -41,6 +53,8 @@ with its archives. A section here without a tag is not a release.
   stun that lands about 5% of the time. Both now call the same function.
 - **The AI prices a guard by its holder's own defence** (#82), as the rules apply it. It
   had read the percentage as a flat number of points.
+- **The turn order at the top of the screen lists frozen fighters last** and says that they
+  are frozen. It had put them ahead of fighters who could act.
 
 ### Known limitations
 
@@ -48,6 +62,8 @@ with its archives. A section here without a tag is not a release.
   the gate fails it at 260.
 - **The AI undervalues slowing or stunning a strong foe.** It prices the action it denies
   at its own hit, not at the foe's.
+- **A skill's tempo cost above about 1,100 has no effect,** so the heaviest skills do not
+  delay their user as their numbers say.
 
 ## [0.6.0] - 2026-12-23
 

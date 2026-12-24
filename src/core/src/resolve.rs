@@ -239,12 +239,17 @@ fn apply_effect(
             }
         }
         Effect::TempoLock { ticks } => {
-            if !st.combatants[target].alive() {
+            let combatant = &mut st.combatants[target];
+            if !combatant.alive() {
                 return;
             }
-            let combatant = &mut st.combatants[target];
-            // The longer lock, not the sum, so chaining cannot freeze a target without bound.
-            combatant.tempo_lock = combatant.tempo_lock.max(ticks);
+            // One turn between two locks, so a chain of them cannot keep a target from ever acting.
+            if combatant.owed_turn {
+                log.push(Event::TempoLockResisted { target });
+                return;
+            }
+            combatant.tempo_lock = ticks;
+            combatant.owed_turn = true;
             log.push(Event::TempoLocked { target, ticks });
         }
     }
@@ -722,7 +727,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tempo_lock_lands_on_a_living_target_and_keeps_the_longer_lock() {
+    fn a_second_tempo_lock_waits_for_the_targets_next_turn() {
         let lock = skill(
             "skill.lock",
             TargetKind::OneEnemy,
@@ -733,17 +738,33 @@ mod tests {
 
         let (_, log) = act(&db, &mut st, &cast("skill.lock", 1));
         assert_eq!(st.combatants[1].tempo_lock, 6);
-        assert!(log.iter().any(|e| matches!(
-            e,
-            Event::TempoLocked {
-                target: 1,
-                ticks: 6
-            }
-        )));
+        assert!(log.contains(&Event::TempoLocked {
+            target: 1,
+            ticks: 6
+        }));
 
-        st.combatants[1].tempo_lock = 10;
-        act(&db, &mut st, &cast("skill.lock", 1));
-        assert_eq!(st.combatants[1].tempo_lock, 10, "locks do not sum");
+        // Thawed, but it has not had its turn yet.
+        st.combatants[1].tempo_lock = 0;
+        let (_, log) = act(&db, &mut st, &cast("skill.lock", 1));
+        assert_eq!(st.combatants[1].tempo_lock, 0);
+        assert!(log.contains(&Event::TempoLockResisted { target: 1 }));
+        assert!(!log.iter().any(|e| matches!(e, Event::TempoLocked { .. })));
+    }
+
+    #[test]
+    fn a_blow_that_kills_does_not_also_freeze() {
+        let finisher = skill(
+            "skill.finisher",
+            TargetKind::OneEnemy,
+            0,
+            vec![damage(100, 0), Effect::TempoLock { ticks: 6 }],
+        );
+        let (db, mut st) = duel(vec![finisher]);
+        st.combatants[1].hp = 1;
+
+        let (_, log) = act(&db, &mut st, &cast("skill.finisher", 1));
+        assert!(log.contains(&Event::Downed { target: 1 }));
+        assert!(!log.iter().any(|e| matches!(e, Event::TempoLocked { .. })));
     }
 
     #[test]
