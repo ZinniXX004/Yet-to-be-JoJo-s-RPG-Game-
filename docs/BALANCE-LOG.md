@@ -100,26 +100,26 @@ Seeds are fixed precisely so two rows of this table can be compared.
 > statuses, landing chances, the guard's percentage). Content: #24
 > (`matchup.diavolo_boss` only) and 0.4.1's snare
 > reprice, Diavolo's resistance table and the two boss `hp` values. Both, for the
-> two boss encounters only: Dio's time stop and the turn between two tempo locks
-> that came with it. #22 argued
+> two boss encounters only: Dio's time stop with the turn between two tempo locks,
+> and then the signature moves of Josuke and Jotaro. #22 argued
 > it opened none; #33's reasoning, which is about the same kind of change, says
 > otherwise, so do not compare across it either. **Only `matchup.thug_solo` is
 > comparable across 0.4.1, #63 and #85.**
 
 ## Current status
 
-After [Dio's time stop](#dio-stops-time), measured over **300 seeds** per
-encounter:
+After [the signature moves](#signature-moves-of-the-others), measured over **300
+seeds** per encounter:
 
 | Matchup | Win rate | Wilson 95% | Band | Status |
 | --- | --- | --- | --- | --- |
 | `matchup.thug_solo` | 100% | 98.7..100.0 | 85..100 | ok |
 | `matchup.assassin_ambush` | 56% | 50.3..61.5 | 45..90 | ok |
-| `matchup.dio_boss` | 47% | 41.4..52.6 | 35..75 | ok |
+| `matchup.dio_boss` | 50% | 44.7..56.0 | 35..75 | ok |
 | `matchup.dancer_rush` | 79% | 74.4..83.5 | 60..90 | ok |
 | `matchup.weaver_gambit` | 85% | 80.9..88.9 | 58..86 | ok |
 | `matchup.bell_race` | 70% | 64.2..74.6 | 48..80 | ok |
-| `matchup.diavolo_boss` | 42% | 36.6..47.7 | 25..55 | ok |
+| `matchup.diavolo_boss` | 38% | 33.0..43.9 | 25..55 | ok |
 
 Seven encounters, 2100 battles, every win rate inside its band. One interval
 crosses its ceiling: `weaver_gambit`, 88.9 against 86. The gate fails it at 260
@@ -3291,12 +3291,102 @@ two measurements below, five of five for the shipped build.
 - **Josuke heals himself,** 1.3 times a battle against Dio, though his Stand's
   description says it never restores itself. Without that the party wins 5.5
   points less against Dio and 5.0 less against Diavolo; 6 each was predicted.
+  Fixed in [the next entry](#signature-moves-of-the-others), as is Diavolo's Stand.
 - **Jotaro's `tempo_halt` is a trap against the bosses.** Used whenever he can pay
   for it, it costs the party 5.2 points against Dio and 17.6 against Diavolo. The
   AI never picks it there; a person might.
 - **Diavolo has no Stand in `data/`,** so the screen never names one.
 - **`spd_up` is still in no skill,** though Silver Chariot's description promises
   speed without the armour.
+
+## Signature moves of the others
+
+**A rules change and a content change: comparability boundary for
+`matchup.dio_boss` and `matchup.diavolo_boss`.** The other five encounters are
+bit-identical across it. After Dio, the other five fighters from the series were
+held against what it shows them doing, and every move of all twelve was banned
+and then forced over 10,000 seeds. Three differed in a way that needed no new
+skill. Kakyoin fits, and Polnareff's speed without the armour needs one.
+
+### What changed
+
+| Fighter | Now | Before |
+| --- | --- | --- |
+| Josuke | `skill.restore` has a new target kind, `other_ally`: one ally, never the user | `one_ally`. A quarter of his heals against Dio went to himself, though his Stand's description says it never restores itself |
+| Jotaro | A tempo lock is shortened by the target's temporal resistance, to one tick at least. His 50% turns Dio's 13 ticks into 6, so he moves while time stands still | Resistance only lowered damage |
+| Diavolo | `stand.king_crimson` carries his two moves, without a bonus | No Stand, so the screen never named one |
+| Dio | A stop holds for 13 ticks | 12, too little once Jotaro thaws early |
+
+Resistance works both ways: Dio has 50% too, so Jotaro's `tempo_halt` holds him
+for 3 ticks and no longer for 6. `resolve.rs` and `ai.rs` call one function for
+the ticks, so the price and the rule cannot drift apart.
+
+### Measured before choosing, 10,000 seeds
+
+In the throwaway build of the entry above, on top of its 12 ticks. Predictions
+were written at 2026-12-24 00:06 and 00:07 UTC, before the runs.
+
+| Change | dio | diavolo | Predicted | Verdict |
+| --- | --- | --- | --- | --- |
+| none | 47.1 | 43.5 | n/a | n/a |
+| Josuke heals the others only | 41.6 | 38.5 | 6 lower each | right |
+| A lock is shortened by resistance | 59.5 | 45.4 | 8 and 2 higher | wrong: dio, 12.4 higher |
+| King Crimson | 47.1 | 43.5 | bit-identical | right |
+| all three, 12 ticks | 53.6 | 40.6 | 54 and 40 | right |
+| **all three, 13 ticks** | 48.5 | 40.6 | 49 and 40 | right |
+| all three, 14 ticks | 42.4 | 40.6 | 44 and 40 | right |
+
+Measured and not taken:
+
+- **Jotaro's `tempo_halt` at 250 tempo.** He uses it no more often, and over 10,000
+  seeds `weaver_gambit` goes to 86.3, past its ceiling of 86. Without its damage
+  he drops it.
+- **Renzo Brand frozen in Dio's stop as well.** In the series only Dio, or someone
+  with his power, moves in it. The party then wins 62.5% at 12 ticks and 49.6% at
+  15, or 67.2% and 54.1% with the changes above, and the content has no target
+  kind for "everyone else".
+
+### Re-measured, shipped build, 300 seeds
+
+Seven predictions, written before its first run (2026-12-24 08:08 UTC):
+
+| Prediction | Result | Verdict |
+| --- | --- | --- |
+| King Crimson alone leaves the report byte-identical | it does | right |
+| five encounters bit-identical | they are | right |
+| `dio_boss` 50%, and 48.5 over 10,000 seeds | 50.3 and 48.6 | right |
+| `diavolo_boss` 38%, and 40.6 over 10,000 seeds | 38.3 and 40.6 | right |
+| a stop in every battle, 2.6 to 2.9 on average, under 1 in 100 of them partial | every battle, 2.72, one of 27,227 | right |
+| Jotaro takes a turn inside a third of the stops or more, and nobody else does | inside half; Josuke did too, once, in the partial one | wrong |
+| the longest run of foe turns has a median of 4 and reaches 7 at most | 5, and 6 at most | wrong |
+
+Two runs are byte-identical, and the report's sha256 goes from `3ad7ff81` to
+`057dd907`.
+
+| Encounter | Before | Now | Wilson 95% | Band | Median turns |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.dio_boss` | 47.0% | 50.3% (151) | 44.7..56.0 | 35..75 | 60 -> 53 |
+| `matchup.diavolo_boss` | 42.0% | 38.3% (115) | 33.0..43.9 | 25..55 | 71 -> 69 |
+| the other five | | bit-identical | | | |
+
+Over 10,000 seeds they go from 47.1 to 48.6 and from 43.5 to 40.6.
+
+**Scorecard: ten of seventeen.** Five of six in the first table, none of four for
+what was not taken, five of seven for the shipped build.
+
+### Found and not fixed
+
+- **Jotaro's `tempo_halt` is still a trap against the bosses.** Used whenever he
+  can pay for it, it costs the party 5.2 points against Dio and 15.9 against
+  Diavolo.
+- **The support AI attacks with the SP its heals need.** Without
+  `concussive_slam` Josuke heals 4.8 times a battle against Diavolo and not 2.9,
+  and the party wins 61.8%. It is the party's autoplay, so a person never meets
+  it, but it makes that win rate a low floor.
+- **A drain is priced without the HP it returns.** Goran Pike uses `blood_drain`
+  on 1% of his turns. Used whenever he can pay for it, it takes 33 to 54 points
+  off the party's win rate in his four encounters. A right price needs a retune
+  of all four with it.
 
 ## Known limitations of the harness itself
 

@@ -27,7 +27,8 @@ order without floats and without a real-time loop.
 generic primitive behind time-stop style abilities. Note that it is expressed as
 a data-level effect, not a special case in the scheduler. A frozen combatant takes
 a turn before another lock lands on it, or a cheap lock could keep a whole side
-from ever acting. A turn lost to a stun does not count.
+from ever acting. A turn lost to a stun does not count. Temporal resistance
+shortens a lock by its percentage, to one tick at least.
 
 ### Command / event pipeline
 
@@ -86,14 +87,15 @@ release blocker, not a flaky test.
 ```
 base      = power * effective_atk / 100
 mitigated = max(1, base - effective_def / 2)
-jittered  = mitigated * rng(100 - variance ..= 100 + variance) / 100
+resisted  = max(1, mitigated * (100 - resistance) / 100)
+jittered  = resisted * rng(100 - variance ..= 100 + variance) / 100
 crit      = clamp(5 + (atk_will - def_will) / 2, 1, 50) percent  -> x3/2
 ```
 
-The `max(1, ...)` floor guarantees no fully immune wall, so a fight can never
-deadlock through pure mitigation. Elemental resistance is a deliberate open
-extension point: `Element` is already carried through every damage event, but no
-resistance table is applied yet.
+The `max(1, ...)` floors guarantee no fully immune wall, so a fight can never
+deadlock through pure mitigation. `resistance` is the target's percentage for the
+element of the hit, from -100 to 100, in its `resist` table. A negative one adds
+damage.
 
 ## FFI contract
 

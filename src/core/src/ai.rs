@@ -11,8 +11,8 @@ use crate::data::{
     AiProfile, Database, Effect, Element, Id, Resistances, SkillDef, StatusKind, TargetKind,
     MAX_RESISTANCE, MIN_RESISTANCE,
 };
-use crate::resolve::{landing_chance, BASIC_ATTACK_ID};
-use crate::state::{BattleState, Status};
+use crate::resolve::{landing_chance, lock_ticks, BASIC_ATTACK_ID};
+use crate::state::{BattleState, Combatant, Status};
 use crate::Command;
 
 /// Chance to use the strongest skill instead of a basic attack. Below 100, so openings vary.
@@ -63,10 +63,10 @@ struct Situation {
     target_will: i32,
     /// Statuses that same target carries. They stand for everyone an area skill hits.
     target_statuses: Vec<Status>,
-    /// Whether a tempo lock would hold that same target: one owed a turn cannot be frozen.
-    target_freezable: bool,
-    /// How many living hostiles it would hold. They thaw and act one by one, so each is counted.
-    freezable: i32,
+    /// Temporal resistance of that same target. `None` while it is owed a turn and cannot be frozen.
+    target_freezable: Option<i32>,
+    /// The same for every living hostile that can be frozen: they thaw and act one by one.
+    freezable: Vec<i32>,
 }
 
 /// Picks a command for `actor`. `st` is mutable only because the RNG lives in it.
@@ -115,20 +115,23 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
             target_def: target.def(),
             target_will: target.will(),
             target_statuses: target.statuses.clone(),
-            target_freezable: !target.owed_turn,
+            target_freezable: freezable(target),
             freezable: enemies
                 .iter()
-                .filter(|&&index| !st.combatants[index].owed_turn)
-                .count() as i32,
+                .filter_map(|&index| freezable(&st.combatants[index]))
+                .collect(),
         }
         .priced(db, &skills)
     };
 
     match profile {
         AiProfile::Support => {
+            let heal = affordable(db, &skills, sp, is_healing);
+            let others_only = heal.is_some_and(|def| def.target == TargetKind::OtherAlly);
             let wounded = allies
                 .iter()
                 .copied()
+                .filter(|&index| !(others_only && index == actor))
                 .filter(|&index| {
                     st.combatants[index].hp * 100
                         < st.combatants[index].max_hp * SUPPORT_HEAL_THRESHOLD_PERCENT
@@ -139,10 +142,9 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
                         index,
                     )
                 });
-            if let Some(target) = wounded {
-                if let Some(skill) = affordable(db, &skills, sp, is_healing) {
-                    return Command::Skill { skill, target };
-                }
+            if let (Some(target), Some(def)) = (wounded, heal) {
+                let skill = def.id.clone();
+                return Command::Skill { skill, target };
             }
             // The draw order matters: pick the target before building `situation` from it.
             let hostile = pick_hostile_target(st, &enemies, weakest_enemy);
@@ -301,8 +303,8 @@ fn attack_share_hp(potency: i32, at: &Situation) -> i32 {
     at.baseline * at.base_atk / 100 * potency / 100
 }
 
-/// Whether the scorer may pick this skill. An ally skill picked here always lands on the caster.
-/// Healing is decided by the support branch of `choose`.
+/// Whether the scorer may pick this skill. Healing is decided by the support branch of `choose`.
+/// An ally skill picked here lands on the caster, so one for the others only is no candidate.
 fn is_candidate(def: &SkillDef) -> bool {
     matches!(
         def.target,
@@ -385,12 +387,16 @@ fn effect_points(effect: &Effect, at: &Situation, targets: i32) -> i32 {
             status_points(status, potency, duration, at) * targets * chance / 100
         }
         Effect::TempoLock { ticks } => {
-            let held = if targets > 1 {
-                at.freezable
+            let frozen = if targets > 1 {
+                &at.freezable
             } else {
-                i32::from(at.target_freezable)
+                at.target_freezable.as_slice()
             };
-            at.baseline_hp * ticks as i32 * held / TICKS_PER_ACTION
+            let held: u32 = frozen
+                .iter()
+                .map(|&temporal| lock_ticks(ticks, temporal))
+                .sum();
+            at.baseline_hp * held as i32 / TICKS_PER_ACTION
         }
     }
 }
@@ -463,23 +469,27 @@ fn best_action(db: &Database, skills: &[Id], at: &Situation) -> Option<Id> {
     best.map(|(_, id)| id)
 }
 
-fn affordable(
-    db: &Database,
+fn affordable<'a>(
+    db: &'a Database,
     skills: &[Id],
     sp: i32,
     predicate: fn(&SkillDef) -> bool,
-) -> Option<Id> {
+) -> Option<&'a SkillDef> {
     skills
         .iter()
         .filter_map(|id| db.skill(id))
         .find(|def| def.sp_cost <= sp && predicate(def))
-        .map(|def| def.id.clone())
+}
+
+/// Temporal resistance of a fighter a tempo lock would hold, or `None` if it would not.
+fn freezable(fighter: &Combatant) -> Option<i32> {
+    (!fighter.owed_turn).then(|| fighter.resistance(Element::Temporal))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::{Combatant, TEMPO_THRESHOLD};
+    use crate::state::TEMPO_THRESHOLD;
 
     fn skill(id: &str, target: TargetKind, sp_cost: i32, effects: Vec<Effect>) -> SkillDef {
         SkillDef {
@@ -538,8 +548,8 @@ mod tests {
             target_def: 0,
             target_will: 0,
             target_statuses: Vec::new(),
-            target_freezable: true,
-            freezable: 2,
+            target_freezable: Some(0),
+            freezable: vec![0, 0],
         }
     }
 
@@ -594,6 +604,18 @@ mod tests {
             vec![status(StatusKind::AtkUp, 40, 3, 100)],
         );
         assert!(score_action(&encourage, &healthy(100)).is_some());
+    }
+
+    /// The scorer aims an ally skill at its user, and the rules would refuse this one.
+    #[test]
+    fn a_buff_for_another_ally_is_not_a_candidate() {
+        let cheer = skill(
+            "cheer",
+            TargetKind::OtherAlly,
+            0,
+            vec![status(StatusKind::AtkUp, 40, 3, 100)],
+        );
+        assert_eq!(score_action(&cheer, &healthy(100)), None);
     }
 
     #[test]
@@ -840,7 +862,7 @@ mod tests {
         );
         let against_three = Situation {
             enemies: 3,
-            freezable: 3,
+            freezable: vec![0, 0, 0],
             baseline: 140,
             baseline_hp: 168,
             ..healthy(45)
@@ -849,29 +871,33 @@ mod tests {
         assert_eq!(score_action(&halt, &against_three), Some(468));
     }
 
-    /// A lock on an area counts heads, and a lock on one fighter looks at that fighter.
+    /// A lock on an area counts heads, a lock on one fighter looks at that fighter, and both shorten
+    /// it by the temporal resistance they meet.
     #[test]
     fn a_tempo_lock_is_priced_only_for_those_it_would_hold() {
         let lock = Effect::TempoLock {
             ticks: TICKS_PER_ACTION as u32,
         };
-        let price = |target_freezable: bool, freezable: i32, targets: i32| {
+        let price = |target_freezable: Option<i32>, freezable: &[i32], targets: i32| {
             let at = Situation {
                 enemies: 3,
                 target_freezable,
-                freezable,
+                freezable: freezable.to_vec(),
                 ..healthy(0)
             };
             effect_points(&lock, &at, targets)
         };
         // One denied action is 120 HP.
-        assert_eq!(price(true, 3, 3), 360);
-        assert_eq!(price(false, 2, 3), 240);
-        assert_eq!(price(true, 2, 1), 120);
-        assert_eq!(price(false, 2, 1), WORTHLESS);
+        assert_eq!(price(Some(0), &[0, 0, 0], 3), 360);
+        assert_eq!(price(None, &[0, 0], 3), 240);
+        assert_eq!(price(Some(50), &[50, 0], 3), 180);
+        assert_eq!(price(Some(0), &[50, 0], 1), 120);
+        assert_eq!(price(Some(50), &[50, 0], 1), 60);
+        assert_eq!(price(None, &[0, 0], 1), WORTHLESS);
     }
 
-    /// Eight ticks deny two thirds of an action each: worth a turn on two fighters, not on one.
+    /// Eight ticks deny two thirds of an action each: worth a turn on two fighters, not on one, and
+    /// not on three who shrug off three quarters of it.
     #[test]
     fn choose_holds_an_area_lock_until_enough_fighters_can_be_frozen() {
         let (_, mut st) = infirmary();
@@ -887,18 +913,20 @@ mod tests {
         ]);
         let foe = 3;
         st.combatants[foe].skills = vec![BASIC_ATTACK_ID.to_string(), hold.id];
-        let mut holds = |owed: [bool; 4]| {
+        let mut holds = |owed: [bool; 4], temporal: i32| {
             for (fighter, owed_turn) in st.combatants.iter_mut().zip(owed) {
                 fighter.owed_turn = owed_turn;
+                fighter.resist.insert(Element::Temporal, temporal);
             }
             (0..50).any(|_| {
                 matches!(choose(&db, &mut st, foe), Command::Skill { skill, .. } if skill == "hold")
             })
         };
 
-        assert!(holds([false, false, false, false]));
-        assert!(holds([true, false, false, true]));
-        assert!(!holds([true, true, false, false]));
+        assert!(holds([false, false, false, false], 0));
+        assert!(holds([true, false, false, true], 0));
+        assert!(!holds([true, true, false, false], 0));
+        assert!(!holds([false, false, false, false], 75));
     }
 
     #[test]
@@ -1355,6 +1383,23 @@ mod tests {
         assert_eq!(heals(&choose(&db, &mut st, 0)), Some(2));
     }
 
+    /// A medic worse off than everyone still heals the others, when the heal cannot reach the medic.
+    #[test]
+    fn support_skips_itself_when_its_heal_reaches_only_the_others() {
+        let (db, mut st) = infirmary();
+        st.combatants[0].hp = 10;
+        st.combatants[2].hp = 40;
+        assert_eq!(heals(&choose(&db, &mut st, 0)), Some(0));
+
+        let mut mend = db.skill("mend").expect("the medic's heal").clone();
+        mend.target = TargetKind::OtherAlly;
+        let strike = skill(BASIC_ATTACK_ID, TargetKind::OneEnemy, 0, vec![damage(100)]);
+        let db = database(vec![strike, mend]);
+        assert_eq!(heals(&choose(&db, &mut st, 0)), Some(2));
+        st.combatants[2].hp = 100;
+        assert_eq!(heals(&choose(&db, &mut st, 0)), None);
+    }
+
     /// One party member (0) against one foe (1), both with `ai` and every skill in `skills`.
     fn duel(ai: AiProfile, skills: Vec<SkillDef>) -> (Database, BattleState) {
         use crate::data::{CombatantDef, Stats, Team};
@@ -1397,11 +1442,14 @@ mod tests {
     fn choose_reads_every_fact_off_the_right_combatant() {
         use StatusKind::*;
         type Change = fn(&mut [Combatant]);
+        fn temporal(percent: i32) -> Resistances {
+            [(Element::Temporal, percent)].into_iter().collect()
+        }
         let rage = (TargetKind::SelfOnly, status(AtkUp, 100, 4, 100));
         let wither = (TargetKind::OneEnemy, status(AtkDown, 100, 3, 40));
         let brace = (TargetKind::SelfOnly, status(DefUp, 60, 2, 100));
         let hold = (TargetKind::OneEnemy, Effect::TempoLock { ticks: 24 });
-        let rows: [((TargetKind, Effect), Change, bool); 13] = [
+        let rows: [((TargetKind, Effect), Change, bool); 15] = [
             (rage, |_| {}, true),
             (rage, |c| c[1].apply_status(AtkUp, 100, 1), false),
             (rage, |c| c[0].apply_status(AtkUp, 100, 1), true),
@@ -1423,6 +1471,8 @@ mod tests {
             (hold, |_| {}, true),
             (hold, |c| c[0].owed_turn = true, false),
             (hold, |c| c[1].owed_turn = true, true),
+            (hold, |c| c[0].resist = temporal(75), false),
+            (hold, |c| c[1].resist = temporal(75), true),
         ];
 
         for ai in [AiProfile::Aggressive, AiProfile::Support] {

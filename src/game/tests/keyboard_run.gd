@@ -9,6 +9,7 @@ const MAX_KEYS_PER_BATTLE := 3000
 
 var _title: Control
 var _failed := false
+var _restore_checked := false
 
 
 func _initialize() -> void:
@@ -26,6 +27,7 @@ func _run() -> void:
 		if _failed:
 			break
 		await _play_from_list(index)
+	_check(_restore_checked, "Josuke never had a turn")
 	if not _failed:
 		print("[keyboard] played %d encounters" % count)
 	quit(1 if _failed else 0)
@@ -87,9 +89,28 @@ func _finish_battle(id: String) -> void:
 	while not _failed and not _title._battle._finished:
 		_check(_focused_text() != "", "%s: a menu opened with nothing focused" % id)
 		_check(keys < MAX_KEYS_PER_BATTLE, "%s: no result after %d keys" % [id, keys])
+		if not _restore_checked and _acting_id() == "pc.josuke":
+			await _check_restore_menu()
 		await _press(KEY_ENTER)
 		keys += 1
 	_check(_focused_text() == "Fight again", "%s: the result has no focused button" % id)
+
+
+# The rules refuse Restore on its user, so the menu must not offer him.
+func _check_restore_menu() -> void:
+	_restore_checked = true
+	for i in 6:
+		if _focused_text() != "Restore":
+			await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	var offered: Array = _title._battle._command_box.get_children().map(func(row): return row.text)
+	_check(offered.size() > 1 and not offered.has("Josuke"), "Restore offers %s" % [offered])
+	await _press(KEY_ESCAPE)
+
+
+func _acting_id() -> String:
+	var actor: int = _title._battle._awaiting_actor
+	return String(_title._battle._fighters[actor]["id"]) if actor >= 0 else ""
 
 
 func _focused_text() -> String:
