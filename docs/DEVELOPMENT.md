@@ -228,7 +228,9 @@ py -3 tools\godot_smoke.py --godot "C:\Tools\Godot\Godot_v4.7.1-stable_win64_con
 Microsoft Store stub.) It builds `rpg-bridge`, copies it into `src/game/bin`,
 syncs `data/`, imports the project, then autoplays one battle per encounter.
 Last, `src/game/tests/keyboard_run.gd` plays every encounter from the title
-screen to its result and back with simulated keys only.
+screen to its result and back with simulated keys only. A headless battle skips the
+moments of [DESIGN.md](DESIGN.md#moments), so that run also draws each of them once and
+plays one battle with them on.
 It fails on an audio file without an entry in `src/game/audio/SOURCES.md`, a
 non-zero exit, a battle that never reaches an outcome, or any
 `ERROR` or `WARNING` on the Godot console, and an event kind

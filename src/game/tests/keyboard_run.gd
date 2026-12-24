@@ -56,12 +56,13 @@ func _play_from_list(index: int) -> void:
 		return
 
 	await _check_target_cancel(id)
+	await _check_moments(id)
 	await _finish_battle(id)
 	if index == 0 and not _failed:
 		var first: Control = _title._battle
 		await _press(KEY_ENTER)
 		_check(_title._battle != first and _title._battle._encounter_id == id, "%s: Fight again did not restart it" % id)
-		await _finish_battle(id)
+		await _watch_battle(id)
 	if _failed:
 		return
 
@@ -84,6 +85,40 @@ func _check_target_cancel(id: String) -> void:
 	_check(_focused_text() == "Strike", "%s: Esc did not return to the commands" % id)
 
 
+# A battle nobody watches skips these, so each is drawn here once and ended with a key.
+func _check_moments(id: String) -> void:
+	var battle: Control = _title._battle
+	var moment: Control = battle._moment
+	var first: Dictionary = battle._fighters[0]
+	for index in battle._fighters.size():
+		var fighter: Dictionary = battle._fighters[index]
+		for skill in fighter["skills"]:
+			# The pattern in every kind of panel, then the scene.
+			battle._use(skill, true)
+			battle._marked = range(battle._fighters.size())
+			battle._aim(index, 0)
+			await _frames(1)
+			moment.stand(fighter, "Stand", skill, "Two Words")
+			await _end_moment(id)
+		moment.critical(fighter, first, 100)
+		await _end_moment(id)
+		moment.down(fighter)
+		await _end_moment(id)
+	moment.result("Victory!", battle._fighters)
+	await _end_moment(id)
+	battle._use("", false)
+	battle._show_command_menu(battle._awaiting_actor)
+	await _frames(1)
+
+
+func _end_moment(id: String) -> void:
+	var moment: Control = _title._battle._moment
+	await _frames(1)
+	_check(moment.visible, "%s: a moment is not shown" % id)
+	await _press(KEY_ENTER)
+	_check(not moment.visible, "%s: Enter does not end a moment" % id)
+
+
 func _finish_battle(id: String) -> void:
 	var keys := 0
 	while not _failed and not _title._battle._finished:
@@ -97,6 +132,24 @@ func _finish_battle(id: String) -> void:
 	if _title._battle._heading.text == "Defeat.":
 		var tip := String(_title._matchups[_title._selected]["tip"])
 		_check(_title._battle._last_event.text == tip, "%s: the tip is not shown after a defeat" % id)
+
+
+# A battle at a player's pace: each Stand, critical hit and fall stops it, so does the result, and Enter goes on.
+func _watch_battle(id: String) -> void:
+	var battle: Control = _title._battle
+	battle._event_delay = 0.01
+	var shown: Array = []
+	battle._moment.visibility_changed.connect(func(): shown.append(battle._moment.visible))
+	var keys := 0
+	await _press(KEY_DOWN)
+	_check(_focused_text() == "Rush Barrage", "%s: Down did not reach Rush Barrage" % id)
+	while not _failed and _focused_text() != "Fight again":
+		_check(keys < MAX_KEYS_PER_BATTLE, "%s: no result after %d keys" % [id, keys])
+		await _press(KEY_ENTER)
+		keys += 1
+	var told: String = battle._log.get_parsed_text()
+	var due := 1 + told.count("uses Rush Barrage!") + told.count("Critical hit!") + told.count("is downed!")
+	_check(shown.count(true) == due, "%s: %d moments where %d were due" % [id, shown.count(true), due])
 
 
 # The rules refuse Restore on its user, so the menu must not offer him.

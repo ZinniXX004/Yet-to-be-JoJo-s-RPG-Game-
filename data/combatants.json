@@ -91,8 +91,7 @@
     },
     "stand": "stand.paper_waltz",
     "skills": [
-      "skill.strike",
-      "skill.flurry_cut"
+      "skill.strike"
     ],
     "ai": "aggressive"
   },
@@ -153,8 +152,7 @@
     },
     "stand": "stand.quiet_thread",
     "skills": [
-      "skill.strike",
-      "skill.wither_hex"
+      "skill.strike"
     ],
     "ai": "aggressive"
   },
@@ -172,8 +170,7 @@
     },
     "stand": "stand.iron_hymn",
     "skills": [
-      "skill.strike",
-      "skill.blood_drain"
+      "skill.strike"
     ],
     "ai": "aggressive",
     "resist": {
@@ -195,8 +192,7 @@
     },
     "stand": "stand.last_toll",
     "skills": [
-      "skill.strike",
-      "skill.grave_toll"
+      "skill.strike"
     ],
     "ai": "aggressive"
   },

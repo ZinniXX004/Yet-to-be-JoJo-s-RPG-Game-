@@ -87,11 +87,11 @@ included. Today that is eight of the twelve shipped combatants. The other four,
 no copy here, so nothing compares them. Edit a mirrored stat in `data/` without
 updating the copy here and CI goes red, naming the combatant and the field.
 
-On an unmodified checkout the run ends like this. Thirteen warnings and a
+On an unmodified checkout the run ends like this. Ten warnings and a
 trailing note are the expected state, not a problem to fix:
 
 ```text
-checked 19 skills, 12 stands, 14 combatants, 7 matchups, 8 mirrored: 0 error(s), 13 warning(s)
+checked 19 skills, 12 stands, 14 combatants, 7 matchups, 8 mirrored: 0 error(s), 10 warning(s)
 note: paths were overridden, so this run does not describe the shipped content
 ```
 
@@ -100,11 +100,9 @@ would also report zero errors, so the count is the difference between green and
 lucky. It should stay at eight; if it is lower, an entry here has been deleted or
 renamed rather than updated.
 
-Of the thirteen warnings, **seven** are the `0..100` bands declaring no intent,
-which is deliberate here: one per matchup. **Three** are combatants this directory
-carries that no probe encounter uses: `pc.josuke`, `npc.dio` and `npc.thug`.
-The last **three** are skills nobody here can use, because they belong to shipped
-combatants without a copy.
+Of the ten warnings, **seven** are the `0..100` bands declaring no intent,
+which is deliberate here: one per matchup. The last **three** are combatants this
+directory carries that no probe encounter uses: `pc.josuke`, `npc.dio` and `npc.thug`.
 
 ### What the check still cannot protect, and why that is tolerable
 
