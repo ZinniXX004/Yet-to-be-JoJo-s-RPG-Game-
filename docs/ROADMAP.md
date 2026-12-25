@@ -25,6 +25,7 @@ the browser as they do on the desktop.
 
 - [x] Audio: a sound for each event a player must notice, and three battle themes
 - [x] An AI scorer that sees active statuses, with #85 and #82 on top of it
+- [x] Skills that move, with a sound for each that keeps time with the picture
 - [ ] The web build. A trial in Chromium ended all seven battles as on the desktop;
   godot-rust still calls its web support experimental
 
@@ -51,8 +52,8 @@ the browser as they do on the desktop.
 loss, and any key ends each of them.
 
 The battle already stops for a Stand, a critical hit, a fighter going down and the
-result, one still each. A scene is several panels of drawn art in a row, so it waits for
-the figures of `1.0.0`.
+result, for one picture each. A scene is several panels of drawn art in a row, so it waits
+for the figures of `1.0.0`.
 
 - [ ] A scene is content: a file in `data/` that names its panels and lines
 - [ ] A scene for a fighter who goes down, at most once per battle

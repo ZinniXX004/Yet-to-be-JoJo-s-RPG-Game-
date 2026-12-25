@@ -36,7 +36,17 @@ with its archives. A section here without a tag is not a release.
 - **Every skill has a pattern of its own.** It is printed behind the Stand and on each panel
   the skill reaches: rings of a stopped dial for Tempo Halt, blades for Blade Volley,
   splinters that close for Restore, missing strips for Erase Time, and so on for all
-  seventeen. Strike and Guard keep the speed lines.
+  seventeen. Strike has a star, and Guard two plates that close.
+- **Skills move.** The blows of a barrage land one after another, stones and blades fly past
+  the Stand, a slam strikes and then the ground cracks. A fighter who acts without a Stand
+  steps in, whoever is hit is knocked back, and the HP bar slides. A battle takes no longer
+  for it.
+- **Fourteen skills have a sound that keeps time with the picture:** a barrage is heard blow
+  by blow, Crimson Rage as four rips, Grave Toll as one bell. Most of the ten new files are
+  made from the same CC0 packs, and [SOURCES.md](src/game/audio/SOURCES.md) says how.
+- **Nothing on screen flickers.** Pieces come one after another and stay, below the limit
+  that keeps people with photosensitive epilepsy safe. The system's reduce-motion setting
+  shows every picture complete at once, with the same sounds.
 - **The battle stops for what nobody should miss.** A critical hit, a fighter going down and
   the result each get the whole screen for one to two and a half seconds. Enter or a click
   goes on.

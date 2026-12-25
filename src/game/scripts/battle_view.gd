@@ -57,6 +57,11 @@ const TARGET_NAMES := {
 const EVENT_DELAY_SECONDS := 0.45
 const FLOAT_SECONDS := 1.1
 const LANDING_SECONDS := 0.12
+const PATTERN_SECONDS := 0.4
+const BAR_SECONDS := 0.4
+# Pixels towards the other side, and the seconds to get there. The blow lands when the next event is shown.
+const LUNGE := [[-16.0, 0.26], [70.0, 0.16], [0.0, 0.3]]
+const FLINCH := [[-22.0, 0.05], [8.0, 0.1], [0.0, 0.2]]
 const SMALL_FLOAT_SIZE := 32
 const FLOAT_TILT := deg_to_rad(-7.0)
 
@@ -120,10 +125,13 @@ var _lead: Dictionary = {"party": -1, "foe": -1}
 var _last_foe: int = -1
 var _panels: Dictionary = {}
 
-# The skill in use, whom it has reached, and whether the one who acts has their Stand behind them.
+# The skill in use, how far its pattern has come on each panel it reached, and whether the one who acts has
+# their Stand behind them.
 var _skill: String = ""
-var _marked: Array = []
+var _marked: Dictionary = {}
 var _stand_shown: bool = false
+# How far each figure is from its place, in pixels towards the other side.
+var _moved: Dictionary = {}
 
 var _float_stack: Dictionary = {}
 var _art := Art.new()
@@ -280,8 +288,11 @@ func _advance() -> void:
 			_fail("advance failed: %s" % result.get("error", "unknown"))
 			return
 
-		await _animate(result.get("events", []))
-		_refresh()
+		var events: Array = result.get("events", [])
+		await _animate(events)
+		# Without events nothing has changed, and a new snapshot would stop the bars that still slide.
+		if events:
+			_refresh()
 
 		var phase: Dictionary = result.get("phase", {})
 		if phase.get("phase", "") == "finished":
@@ -548,7 +559,7 @@ func _render_event(event: Dictionary) -> void:
 	if event.has("target") and not kind in ["status_damaged", "status_healed", "status_expired", "downed"]:
 		_aim(_actor, int(event["target"]))
 		if not kind in ["missed", "status_resisted", "tempo_lock_resisted"]:
-			_marked.append(int(event["target"]))
+			_mark(int(event["target"]))
 	match kind:
 		"battle_started":
 			pass
@@ -565,6 +576,11 @@ func _render_event(event: Dictionary) -> void:
 		"action_used":
 			_log_line("%s uses %s!" % [_name(event.get("actor")), event.get("name", "?")])
 			_use(String(event["skill"]), _stand_of(int(event["actor"])).get("skills", []).has(event["skill"]))
+			# A Stand does this in its own scene. Without one the fighter moves, and the skill sounds here.
+			if not _stand_shown:
+				sound.play(_skill)
+				if _skills_by_id.get(_skill, {}).get("target") in ["one_enemy", "all_enemies"]:
+					_move(int(event["actor"]), LUNGE)
 		"waited":
 			_log_line("%s waits." % _name(event.get("actor")))
 		"sp_consumed":
@@ -583,6 +599,7 @@ func _render_event(event: Dictionary) -> void:
 				int(event.get("amount", 0)), suffix, crit,
 			])
 			_spawn_float(int(event.get("target", -1)), "%d%s" % [int(event.get("amount", 0)), "!" if event.get("crit", false) else ""], 76)
+			_move(int(event.get("target", -1)), FLINCH)
 		"status_damaged":
 			_log_line("%s takes %d damage from %s." % [
 				_name(event.get("target")), int(event.get("amount", 0)),
@@ -648,8 +665,42 @@ func _use(skill_id: String, by_stand: bool) -> void:
 	_stage.queue_redraw()
 
 
+# Calls `step` with 0 to 1 over some seconds and redraws the panels each time. Nobody sees a headless run,
+# and some players ask for no motion, so then it is only called with 1.
+func _run(seconds: float, step: Callable) -> void:
+	if _event_delay <= 0.0 or Moment.is_calm():
+		step.call(1.0)
+		return
+	step.call(0.0)
+	create_tween().tween_method(func(at): step.call(at); _stage.queue_redraw(), 0.0, 1.0, seconds)
+
+
+func _mark(index: int) -> void:
+	var skill := _skill
+	_run(PATTERN_SECONDS, func(at):
+		if _skill == skill:
+			_marked[index] = at
+	)
+
+
+func _move(index: int, path: Array) -> void:
+	if _event_delay <= 0.0 or Moment.is_calm():
+		return
+	var tween := create_tween().set_trans(Tween.TRANS_SINE)
+	var from := 0.0
+	for step in path:
+		tween.tween_method(func(way): _moved[index] = way; _stage.queue_redraw(), from, step[0], step[1])
+		from = step[0]
+
+
 func _refresh() -> void:
+	var before := _fighters
 	_fighters = _state().get("combatants", [])
+	for index in before.size():
+		var fighter: Dictionary = _fighters[index]
+		var was := float(before[index]["hp"])
+		if was != float(fighter["hp"]):
+			_run(BAR_SECONDS, func(at): fighter["bar"] = lerpf(was, fighter["hp"], ease(at, 0.4)))
 	_order = _call_bridge("turn_order", [TURNS_AHEAD]).get("order", []).map(func(index): return int(index))
 	_lay_out()
 
@@ -793,7 +844,7 @@ func _draw_fighter(index: int, panel: Dictionary) -> void:
 	# Paper stands out from the ink figure, but in negative it would be ink on ink.
 	var light := in_colour and not _is_frozen(index)
 	Palette.fill(_stage, shape, ground)
-	var hit: bool = _marked.has(index) and Marks.draw(_stage, _skill, open, Palette.PAPER if light else Palette.INK, Palette.INK if light else ground)
+	var hit: bool = _marked.has(index) and Marks.draw(_stage, _skill, open, Palette.PAPER if light else Palette.INK, Palette.INK if light else ground, _marked[index])
 	if in_colour and not hit:
 		_draw_speed_lines(shape, index, 46.0 if tall else 16.0)
 	elif not tall and not hit:
@@ -946,7 +997,8 @@ func _draw_hp_bar(at: Vector2, width: float, fighter: Dictionary, full: Color, e
 		return PackedVector2Array([
 			at + Vector2(TILT, 0), at + Vector2(TILT + length, 0), at + Vector2(length, HEIGHT), at + Vector2(0, HEIGHT),
 		])
-	var share := clampf(float(fighter.get("hp", 0)) / maxf(float(fighter.get("max_hp", 1)), 1.0), 0.0, 1.0)
+	# The number changes at once, and the bar slides after it.
+	var share := clampf(float(fighter.get("bar", fighter.get("hp", 0))) / maxf(float(fighter.get("max_hp", 1)), 1.0), 0.0, 1.0)
 	Palette.fill(_stage, bar.call(width - TILT), empty)
 	if share > 0.0:
 		Palette.fill(_stage, bar.call((width - TILT) * share), full)
@@ -959,6 +1011,7 @@ func _draw_figure(index: int, panel: Dictionary, shape: PackedVector2Array, in_c
 	var height := minf(room * (0.8 if in_colour else 0.74), room - name_height - 16.0)
 	var middle: float = (panel["top"] + panel["bottom"]) / 2.0
 	var feet := Vector2(lerpf(_edge(panel["left"], middle), _edge(panel["right"], middle), 0.6), panel["bottom"])
+	feet.x += float(_moved.get(index, 0.0)) * (1.0 if _team(index) == "party" else -1.0)
 	if index == _actor and _stand_shown:
 		_art.stand(_stage, shape, String(_fighters[index]["stand"]), feet + Vector2(-60, 60), room * 1.12, false)
 	_art.fighter(_stage, shape, String(_fighters[index].get("id", "")), feet, height, in_colour, edge)
@@ -998,8 +1051,7 @@ func _spawn_float(target: int, text: String, font_size: int) -> void:
 	_place_float(label)
 
 	var tween := label.create_tween()
-	# The system's "reduce motion" setting: the number then simply appears.
-	if DisplayServer.accessibility_should_reduce_animation() != 1:
+	if not Moment.is_calm():
 		label.scale = Vector2(1.5, 1.5)
 		tween.tween_property(label, "scale", Vector2.ONE, LANDING_SECONDS)
 	tween.tween_interval(FLOAT_SECONDS)
@@ -1119,6 +1171,7 @@ func _build_ui() -> void:
 	_float_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_float_layer)
 	_moment.art = _art
+	_moment.sound = sound
 	add_child(_moment)
 	_open_menu(Menu.NONE)
 

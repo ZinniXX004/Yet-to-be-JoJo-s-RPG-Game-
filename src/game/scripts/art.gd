@@ -39,6 +39,9 @@ func tone(canvas: CanvasItem, shape: PackedVector2Array, strength := 1.0) -> voi
 ## Draws the fighter on the point `feet`, cut off at the edges of `shape`. At rest the stand-in is not `solid`.
 ## An `edge` keeps an ink stand-in apart from ink that is drawn behind it.
 func fighter(canvas: CanvasItem, shape: PackedVector2Array, id: String, feet: Vector2, height: float, solid := true, edge := Color.TRANSPARENT) -> void:
+	# A little past the panel, whose smooth edge would show as a thin line in its colour beside the ink.
+	shape = Geometry2D.offset_polygon(shape, 1.5)[0]
+	feet.y += 1.5
 	if _drawn(canvas, shape, "figures", id, feet, height, 1.0):
 		return
 	var figure := _place(FIGHTER, feet, height)
@@ -93,9 +96,9 @@ func _drawn(canvas: CanvasItem, shape: PackedVector2Array, folder: String, id: S
 		return false
 	var size := Vector2(picture.get_size()) * (height / picture.get_height())
 	var frame := Rect2(feet - Vector2(size.x / 2.0, size.y), size)
-	var corners := PackedVector2Array([
-		frame.position, Vector2(frame.end.x, frame.position.y), frame.end, Vector2(frame.position.x, frame.end.y),
-	])
+	# Without its first row: textures repeat here, so the ink at the bottom would show as a line at the top.
+	var top := frame.position.y + 1.0
+	var corners := PackedVector2Array([Vector2(frame.position.x, top), Vector2(frame.end.x, top), frame.end, Vector2(frame.position.x, frame.end.y)])
 	for piece in Geometry2D.intersect_polygons(shape, corners):
 		_textured(canvas, piece, picture, frame.position, frame.size, Color(1, 1, 1, strength))
 	return true

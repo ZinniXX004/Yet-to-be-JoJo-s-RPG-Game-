@@ -6,6 +6,8 @@ extends SceneTree
 ## is the defect it looks for.
 
 const MAX_KEYS_PER_BATTLE := 3000
+# Points on the way of a pattern or a moment, where a shape that cannot be filled would be an error.
+const WAY := [0.0, 0.1, 0.3, 0.5, 0.7, 0.9]
 
 var _title: Control
 var _failed := false
@@ -85,7 +87,7 @@ func _check_target_cancel(id: String) -> void:
 	_check(_focused_text() == "Strike", "%s: Esc did not return to the commands" % id)
 
 
-# A battle nobody watches skips these, so each is drawn here once and ended with a key.
+# A battle nobody watches skips these, so each is drawn here at several points of its way and ended with a key.
 func _check_moments(id: String) -> void:
 	var battle: Control = _title._battle
 	var moment: Control = battle._moment
@@ -95,9 +97,14 @@ func _check_moments(id: String) -> void:
 		for skill in fighter["skills"]:
 			# The pattern in every kind of panel, then the scene.
 			battle._use(skill, true)
-			battle._marked = range(battle._fighters.size())
 			battle._aim(index, 0)
-			await _frames(1)
+			for at in WAY:
+				for panel in battle._fighters.size():
+					battle._marked[panel] = at
+					# A bar on its way to nothing, far thinner than a pixel.
+					battle._fighters[panel]["bar"] = 10.0 ** (-1.0 - 4.0 * at)
+				battle._stage.queue_redraw()
+				await _frames(1)
 			moment.stand(fighter, "Stand", skill, "Two Words")
 			await _end_moment(id)
 		moment.critical(fighter, first, 100)
@@ -107,13 +114,21 @@ func _check_moments(id: String) -> void:
 	moment.result("Victory!", battle._fighters)
 	await _end_moment(id)
 	battle._use("", false)
-	battle._show_command_menu(battle._awaiting_actor)
+	# As after the blow of a foe: the bar has to slide on while the next command is chosen.
+	battle._fighters[0]["hp"] += 1
+	battle._refresh()
+	battle._advance()
+	_check(battle._fighters[0].has("bar"), "%s: a bar jumps instead of sliding" % id)
 	await _frames(1)
 
 
 func _end_moment(id: String) -> void:
 	var moment: Control = _title._battle._moment
-	await _frames(1)
+	# What comes with the first sound is at its smallest right after it.
+	var start: float = moment._cues[0][0] if moment._cues else 0.0
+	for at in WAY + [start + 0.0001, start + 0.00025, start + 0.0005]:
+		moment._step(at)
+		await _frames(1)
 	_check(moment.visible, "%s: a moment is not shown" % id)
 	await _press(KEY_ENTER)
 	_check(not moment.visible, "%s: Enter does not end a moment" % id)
