@@ -105,7 +105,7 @@ func _check_moments(id: String) -> void:
 					battle._fighters[panel]["bar"] = 10.0 ** (-1.0 - 4.0 * at)
 				battle._stage.queue_redraw()
 				await _frames(1)
-			moment.stand(fighter, "Stand", skill, "Two Words")
+			moment.stand(fighter, "Stand", skill, "Two Words", first)
 			await _end_moment(id)
 		moment.critical(fighter, first, 100)
 		await _end_moment(id)
@@ -113,7 +113,8 @@ func _check_moments(id: String) -> void:
 		await _end_moment(id)
 	moment.result("Victory!", battle._fighters)
 	await _end_moment(id)
-	battle._use("", false)
+	battle._render_event({"kind": "turn_started", "actor": battle._awaiting_actor})
+	_check(not _title._sound._slowed, "%s: the music stays slow after a stop" % id)
 	# As after the blow of a foe: the bar has to slide on while the next command is chosen.
 	battle._fighters[0]["hp"] += 1
 	battle._refresh()

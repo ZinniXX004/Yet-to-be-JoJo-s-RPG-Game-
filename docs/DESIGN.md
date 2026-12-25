@@ -67,12 +67,14 @@ fonts. Nothing below 15 px at 1280 x 720. Sentence case, no wide tracking.
 
 ## Moments
 
-The battle stops for four things. Each covers the panels, runs once, and says what
+The battle stops for six things. Each covers the panels, runs once, and says what
 happened in the largest type on the screen. Enter or a click ends it early.
 
 | Moment | What it shows | Seconds |
 | --- | --- | --- |
 | A Stand at work | Its user steps back as a shadow in ink. The Stand comes forward on paper and does what the skill says, with the pattern of the skill behind it | 1.2, and 0.7 when that skill comes again |
+| Time stops | The same, until a circle spreads from the Stand over the whole screen and leaves it in negative. From then on nothing moves | 2.4, and 1.4 when it comes again |
+| Time is erased | The same, until the battle breaks like a pane and falls away. In the dark behind it only the one who erased the time and their Stand are whole, and the one they strike stands in six places at once | 2.4, and 1.4 when it comes again |
 | A critical hit | The number, on the accent of the one who hit | 1.2 |
 | A fighter goes down | Their panel breaks in two, and the halves drift apart | 1.8 |
 | The result | The winning side, one panel each, sliding in by turns, with the fallen in tone | 2.4 |
@@ -81,6 +83,8 @@ happened in the largest type on the screen. Enter or a click ends it early.
   its skills is in focus, and for the beat after the skill is chosen.
 - A skill belongs to a Stand when `data/stands.json` lists it there. The others have a
   pattern and no moment.
+- A stop takes hold of everyone in the same instant, together with the blow that may come
+  with it.
 - What moves in a moment is the deed itself, and the words land once, like a number. A moment
   ends as a still picture and is gone with a cut.
 
@@ -108,7 +112,8 @@ happened in the largest type on the screen. Enter or a click ends it early.
   Pieces come one after another and stay, nothing spins fast, and large letters do not sweep
   over the picture. Only a recording shows whether a new pattern keeps to this.
 - The system's reduce-motion setting shows every moment and pattern complete at once, with
-  the same sounds. Godot reads it on Windows and macOS.
+  the same sounds, and time is erased without breaking the battle. Godot reads it on Windows
+  and macOS.
 - Nothing on screen loops while the player is choosing.
 
 ## Sound
@@ -120,8 +125,11 @@ happened in the largest type on the screen. Enter or a click ends it early.
   these can be heard.
 - A skill has a sound of its own, heard as often as the picture strikes: up to sixteen blows
   for a barrage, four rips for Crimson Rage, one bell for Grave Toll. More than fourteen in a
-  second would blur into a buzz. Strike and Guard have none, and neither have Tempo Halt, Time
-  Stop and Erase Time.
+  second would blur into a buzz. Strike and Guard have none.
+- **The music is in the same time as the fighters.** When time stops it winds down like a
+  tape and stands still, then it drags at half speed until nobody is frozen. Silence for that
+  long would sound like a fault, because a player can take a minute over those turns. When
+  time is erased only the break is heard, and the music goes on six seconds further along.
 - Music is quiet on the title screen and after a result, and rises over three seconds when
   a battle starts. Both bosses have their own theme; the other fights share two.
 - Every effect stands clear of the music, which dips while one plays. In a battle each is
@@ -144,8 +152,8 @@ happened in the largest type on the screen. Enter or a click ends it early.
 - Official art, logos, panels, poses, lettering or character silhouettes.
 - The sound-effect lettering the series is known for. Impact here is the number.
 - Copying another game's menus.
-- Music, voices, battle cries or effects from the series, and imitations of them. The
-  tempo freeze does not sound like stopped time in the anime.
+- Music, voices, battle cries or effects from the series, and imitations of them. Stopped
+  time and erased time do not sound as they do in the anime.
 
 Figures are original silhouettes. Until they are drawn, a plain stand-in figure
 is used and is not presented as finished art. Every Stand has the same one, a suit of

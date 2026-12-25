@@ -41,9 +41,17 @@ with its archives. A section here without a tag is not a release.
   the Stand, a slam strikes and then the ground cracks. A fighter who acts without a Stand
   steps in, whoever is hit is knocked back, and the HP bar slides. A battle takes no longer
   for it.
-- **Fourteen skills have a sound that keeps time with the picture:** a barrage is heard blow
-  by blow, Crimson Rage as four rips, Grave Toll as one bell. Most of the ten new files are
-  made from the same CC0 packs, and [SOURCES.md](src/game/audio/SOURCES.md) says how.
+- **Every skill but Strike and Guard has a sound that keeps time with the picture:** a barrage
+  is heard blow by blow, Crimson Rage as four rips, Grave Toll as one bell. Most of the
+  thirteen new files are made from the same CC0 packs, and
+  [SOURCES.md](src/game/audio/SOURCES.md) says how.
+- **Stopped time takes the whole screen.** A circle spreads from the Stand of Jotaro or Dio
+  and leaves everything in negative, then nothing moves, and everyone it holds freezes in the
+  same instant. The music winds down like a tape and drags at half speed until nobody is
+  frozen.
+- **Erased time breaks the screen.** The battle falls away in pieces. In the dark behind it
+  only Diavolo and King Crimson are whole, and the one he strikes stands in six places at
+  once. Then the battle is back, with the music six seconds further along.
 - **Nothing on screen flickers.** Pieces come one after another and stay, below the limit
   that keeps people with photosensitive epilepsy safe. The system's reduce-motion setting
   shows every picture complete at once, with the same sounds.

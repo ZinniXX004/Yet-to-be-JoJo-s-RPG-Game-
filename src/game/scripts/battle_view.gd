@@ -57,6 +57,7 @@ const TARGET_NAMES := {
 const EVENT_DELAY_SECONDS := 0.45
 const FLOAT_SECONDS := 1.1
 const LANDING_SECONDS := 0.12
+const FREEZES := ["tempo_locked", "tempo_lock_resisted"]
 const PATTERN_SECONDS := 0.4
 const BAR_SECONDS := 0.4
 # Pixels towards the other side, and the seconds to get there. The blow lands when the next event is shown.
@@ -85,11 +86,6 @@ const DETAIL_LEFT := 752.0
 
 # More than fit beside the caption, whoever is in them.
 const TURNS_AHEAD := 14
-# Draws a shape in its own colour with what lies below it in negative: ground and ink trade places.
-const NEGATIVE := "shader_type canvas_item;
-uniform sampler2D below : hint_screen_texture, filter_nearest;
-uniform vec3 ink;
-void fragment() { COLOR.rgb += ink - texture(below, SCREEN_UV).rgb; }"
 
 var chosen_encounter: String = ""
 var sound: Sound
@@ -541,6 +537,9 @@ func _animate(events: Array) -> void:
 # How long an event stays. What nobody may miss gets the screen to itself, see moment.gd.
 func _linger(event: Dictionary) -> void:
 	var kind := String(event.get("kind", ""))
+	# A freeze takes everyone in the same instant, together with the blow that may come with it.
+	if kind in FREEZES and _event_queue and _event_queue[0]["kind"] in FREEZES + ["damaged"]:
+		return
 	if kind == "damaged" and event.get("crit", false):
 		await _moment.critical(_fighters[int(event["actor"])], _fighters[int(event["target"])], int(event["amount"]))
 	elif kind == "downed":
@@ -549,7 +548,9 @@ func _linger(event: Dictionary) -> void:
 		await get_tree().create_timer(_event_delay).timeout
 	if kind == "action_used" and _stand_shown:
 		var actor := int(event["actor"])
-		await _moment.stand(_fighters[actor], String(_stand_of(actor)["name"]), _skill, String(event["name"]))
+		var aimed := _event_queue.filter(func(later): return later.has("target"))
+		var target: Dictionary = _fighters[int(aimed[0]["target"])] if aimed else {}
+		await _moment.stand(_fighters[actor], String(_stand_of(actor)["name"]), _skill, String(event["name"]), target)
 
 
 func _render_event(event: Dictionary) -> void:
@@ -557,7 +558,11 @@ func _render_event(event: Dictionary) -> void:
 	sound.event_shown(event)
 	# A condition ticking or fading is not something the actor aimed at anyone.
 	if event.has("target") and not kind in ["status_damaged", "status_healed", "status_expired", "downed"]:
-		_aim(_actor, int(event["target"]))
+		# Of all those a freeze takes at once, the first stays in colour.
+		if kind in FREEZES and _marked:
+			_aim(_actor, _target, _tagged + [int(event["target"])])
+		else:
+			_aim(_actor, int(event["target"]))
 		if not kind in ["missed", "status_resisted", "tempo_lock_resisted"]:
 			_mark(int(event["target"]))
 	match kind:
@@ -565,6 +570,8 @@ func _render_event(event: Dictionary) -> void:
 			pass
 		"turn_started":
 			_fighters[int(event["actor"])]["tempo_lock"] = 0
+			if not range(_fighters.size()).any(_is_frozen):
+				sound.let_time_run()
 			_use("", false)
 			_aim(int(event["actor"]), -1)
 			# The heading says the same, so the last event stays as the caption.
@@ -1112,14 +1119,7 @@ func _build_ui() -> void:
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_stage.draw.connect(_draw_stage)
 	add_child(_stage)
-	_negative = Control.new()
-	_negative.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_negative.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var negative := ShaderMaterial.new()
-	negative.shader = Shader.new()
-	negative.shader.code = NEGATIVE
-	negative.set_shader_parameter("ink", Vector3(Palette.INK.r, Palette.INK.g, Palette.INK.b))
-	_negative.material = negative
+	_negative = Art.negative_layer()
 	_negative.draw.connect(_draw_negative)
 	add_child(_negative)
 
