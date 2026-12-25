@@ -52,15 +52,26 @@ const EFFECTS := {
 	"skill.blood_drain": [[preload("res://audio/drain.ogg")], -5.0],
 	"skill.wither_hex": [[preload("res://audio/thread.ogg")], -4.0, 0.7],
 	"skill.grave_toll": [[preload("res://audio/toll.ogg")], -3.0],
+	"time_slows": [[preload("res://audio/time_slows.ogg")], -4.0],
+	"time_stops": [[preload("res://audio/time_stops.ogg")], -4.0],
+	"skill.erase_time": [[preload("res://audio/time_breaks.ogg")], -2.0],
 }
+# The speed of the music while somebody is frozen. Silence would sound like a fault: a player can take a
+# minute over the turns that one stop gives.
+const DRAG := 0.5
+# How far the music is ahead when a stretch of time has been erased.
+const ERASED_SECONDS := 6.0
 
 var mode: Mode = Mode.ON
 
 # Quitting while a sound plays makes Godot report leaks, and a headless run fails on any warning.
 var _silent := DisplayServer.get_name() == "headless"
 var _players: Dictionary = {}
+var _heard: Dictionary = {}
 var _music := AudioStreamPlayer.new()
 var _rise: Tween
+var _wind: Tween
+var _slowed := false
 var _focused: Control
 
 
@@ -119,9 +130,52 @@ func event_shown(event: Dictionary) -> void:
 	play("critical" if kind == "damaged" and event.get("crit", false) else kind)
 
 
+# The same sound twice in one frame is only louder, as when a stop freezes four fighters at once.
 func play(id: String) -> void:
-	if _players.has(id) and not _silent:
+	var frame := Engine.get_process_frames()
+	if _players.has(id) and not _silent and _heard.get(id) != frame:
+		_heard[id] = frame
 		_players[id].play()
+
+
+## The music winds down like a tape until it stands still.
+func stop_time() -> void:
+	play("time_slows")
+	_wind_music(0.02, 0.7)
+	_wind.tween_property(_music, "stream_paused", true, 0.0)
+
+
+## It drags for as long as somebody is frozen, and then runs again.
+func let_time_drag() -> void:
+	_music.stream_paused = false
+	_wind_music(DRAG, 0.6)
+
+
+func let_time_run() -> void:
+	if _slowed:
+		_music.stream_paused = false
+		_wind_music(1.0, 0.6)
+
+
+## Nothing but the break itself is heard until `mend_time`, and then the music has moved on.
+func break_time() -> void:
+	_music.stream_paused = true
+	play("skill.erase_time")
+
+
+func mend_time() -> void:
+	_players["skill.erase_time"].stop()
+	_music.stream_paused = false
+	if _music.playing:
+		_music.seek(fposmod(_music.get_playback_position() + ERASED_SECONDS, _music.stream.get_length()))
+
+
+func _wind_music(speed: float, seconds: float) -> void:
+	_slowed = speed < 1.0
+	if _wind != null:
+		_wind.kill()
+	_wind = create_tween()
+	_wind.tween_property(_music, "pitch_scale", speed, seconds)
 
 
 # A new theme starts from silence, so moving fast through the list is quiet.
@@ -132,6 +186,7 @@ func play_theme(encounter_id: String, volume: float) -> void:
 		_music.volume_linear = 0.0
 		if not _silent:
 			_music.play()
+	let_time_run()
 	if _rise != null:
 		_rise.kill()
 	_rise = create_tween()

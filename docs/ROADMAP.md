@@ -26,6 +26,7 @@ the browser as they do on the desktop.
 - [x] Audio: a sound for each event a player must notice, and three battle themes
 - [x] An AI scorer that sees active statuses, with #85 and #82 on top of it
 - [x] Skills that move, with a sound for each that keeps time with the picture
+- [x] Stopped time and erased time that take the whole screen, and the music with it
 - [ ] The web build. A trial in Chromium ended all seven battles as on the desktop;
   godot-rust still calls its web support experimental
 

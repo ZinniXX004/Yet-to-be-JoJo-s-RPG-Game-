@@ -14,10 +14,14 @@ const TOP := 74.0
 const BOTTOM := 704.0
 const GUTTER := 12.0
 const USER_WIDTH := 330.0
+const SCREEN := Vector2(1280, 720)
 
 const STAND_SECONDS := 1.2
 # The same skill of the same Stand, later in the battle.
 const AGAIN_SECONDS := 0.7
+# Time that stops or goes missing.
+const TIME_SECONDS := 2.4
+const TIME_AGAIN_SECONDS := 1.4
 const CRITICAL_SECONDS := 1.2
 const DOWN_SECONDS := 1.8
 const RESULT_SECONDS := 2.4
@@ -34,6 +38,13 @@ var _wait: Tween
 # How far the moment has come, from 0 to 1, and what is still to be heard: pairs of a time and a call.
 var _at := 1.0
 var _cues: Array = []
+# Shapes to show in negative, each with the colour of its ground.
+var _reversed: Array = []
+# The battle as it was when time broke, and how far its pieces have fallen.
+var _broken: Texture2D
+var _fallen := 0.0
+var _negative := Art.negative_layer()
+var _pieces := Control.new()
 
 
 ## The system's "reduce motion" setting. Only Windows and macOS answer it.
@@ -45,12 +56,26 @@ func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	texture_repeat = TEXTURE_REPEAT_ENABLED
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# The battle has a negative layer of its own, so this one needs a newer copy of the screen.
+	var copy := BackBufferCopy.new()
+	copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	add_child(copy)
+	_negative.draw.connect(func():
+		for piece in _reversed:
+			_negative.draw_colored_polygon(piece[0], piece[1])
+	)
+	add_child(_negative)
+	_pieces.draw.connect(_draw_pieces)
+	add_child(_pieces)
 	hide()
 
 
 func _draw() -> void:
+	_reversed.clear()
 	draw_rect(Rect2(0, TOP - 6.0, 1280, 720), Palette.INK)
 	_paint.call()
+	_negative.queue_redraw()
+	_pieces.queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -61,14 +86,97 @@ func _input(event: InputEvent) -> void:
 
 
 ## The user steps back into shadow, and the Stand comes forward with the pattern and the sound of its skill.
-func stand(user: Dictionary, stand_name: String, skill_id: String, skill_name: String) -> void:
+## `target` is only needed by a skill that erases time.
+func stand(user: Dictionary, stand_name: String, skill_id: String, skill_name: String, target := {}) -> void:
 	var again := _seen.has([stand_name, skill_id])
 	_seen.append([stand_name, skill_id])
-	var seconds := AGAIN_SECONDS if again else STAND_SECONDS
-	var beats := mini(Marks.BEATS.get(skill_id, 1), int(seconds * BEATS_PER_SECOND))
-	for i in beats:
-		_cues.append([_run_at(Marks.LAST_START * i / beats), sound.play.bind(skill_id)])
-	await _hold(seconds, func(): _paint_stand(_at, user, stand_name, skill_id, skill_name))
+	var paint := _paint_stand.bind(user, stand_name, skill_id, skill_name)
+	match skill_id:
+		"skill.tempo_halt", "skill.time_stop":
+			await _stop_time(TIME_AGAIN_SECONDS if again else TIME_SECONDS, paint, user)
+		"skill.erase_time" when not is_calm():
+			await _erase_time(TIME_AGAIN_SECONDS if again else TIME_SECONDS, paint, user, target)
+		_:
+			var seconds := AGAIN_SECONDS if again else STAND_SECONDS
+			var beats := mini(Marks.BEATS.get(skill_id, 1), int(seconds * BEATS_PER_SECOND))
+			for i in beats:
+				_cues.append([_run_at(Marks.LAST_START * i / beats), sound.play.bind(skill_id)])
+			await _hold(seconds, func(): paint.call(_at))
+
+
+# Time stops from the Stand outwards: a circle that leaves everything behind it in negative. Then nothing moves.
+func _stop_time(seconds: float, paint: Callable, user: Dictionary) -> void:
+	var ground := _stand_panel(user)
+	_cues = [[0.24, sound.stop_time], [0.52, sound.play.bind("time_stops")]]
+	await _hold(seconds, func():
+		paint.call(minf(_at / 0.5, 1.0))
+		var reach := ease(clampf((_at - 0.24) / 0.3, 0.0, 1.0), 1.6)
+		# Any smaller, it could not be filled.
+		if reach < 0.001:
+			return
+		var circle := PackedVector2Array()
+		for i in 72:
+			circle.append(Vector2(_feet(ground).x, 330.0) + Vector2.from_angle(TAU * i / 72.0) * 1150.0 * reach)
+		_reversed.append([circle, Palette.PAPER])
+		for piece in Geometry2D.intersect_polygons(circle, ground):
+			_reversed.append([piece, Palette.accent(user["id"])])
+	)
+	sound.let_time_drag()
+
+
+# The battle breaks like a pane and falls away. In the emptiness behind it only the one who erased the time is
+# whole; the other one is all the places where they would have been. Then the battle is back, further along.
+func _erase_time(seconds: float, paint: Callable, user: Dictionary, target: Dictionary) -> void:
+	# A headless run has no picture of the screen.
+	if DisplayServer.get_name() != "headless":
+		_broken = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	_cues = [[0.36, sound.break_time]]
+	var whole := PackedVector2Array([Vector2.ZERO, Vector2(SCREEN.x, 0), SCREEN, Vector2(0, SCREEN.y)])
+	var forward := 1.0 if String(user["team"]) == "party" else -1.0
+	await _hold(seconds, func():
+		_fallen = clampf((_at - 0.36) / 0.4, 0.0, 1.0)
+		if _fallen <= 0.0:
+			paint.call(_at / 0.36)
+			return
+		Palette.fill(self, whole, Palette.PAPER)
+		for i in (6 if target else 0):
+			var place := Vector2(640.0 + forward * (560.0 - i * 78.0 + (_at - 0.36) * 60.0 * (i - 2.0)), 740.0)
+			art.echo(self, whole, target["id"], place, 400.0 + i * 14.0)
+		art.stand(self, whole, String(user["stand"]), Vector2(640.0 - forward * 250.0, 790.0), 720.0, true)
+		art.fighter(self, whole, user["id"], Vector2(640.0 - forward * 470.0, 730.0), 430.0)
+		_reversed.append([whole, Palette.PAPER])
+	)
+	_fallen = 0.0
+	_broken = null
+	sound.mend_time()
+
+
+func _draw_pieces() -> void:
+	if _fallen <= 0.0 or _fallen >= 1.0:
+		return
+	var random := RandomNumberGenerator.new()
+	random.seed = 5
+	var centre := Vector2(760, 330)
+	var cells := Marks.splinters(centre, 170.0, random)
+	for i in cells.size():
+		var ring := i / 11
+		var middle: Vector2 = (cells[i][0] + cells[i][1] + cells[i][2] + cells[i][3]) / 4.0
+		var spin := random.randf_range(-2.6, 2.6)
+		var push := (middle - centre).normalized() * random.randf_range(120.0, 420.0)
+		# First the cracks run outwards, then the pieces go, the inner ones before the outer ones.
+		var fall := clampf((_fallen - 0.16 - ring * 0.05) / 0.55, 0.0, 1.0)
+		var points := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		for corner in cells[i]:
+			# They shrink fast: large pieces that tumble over the dark would make it flicker.
+			points.append(middle + ((corner - middle) * (1.0 - fall) ** 2).rotated(spin * fall) + push * fall + Vector2(0, 760.0 * fall * fall))
+			uvs.append(corner / SCREEN)
+		# At the end of its way a piece is too small to fill.
+		if Geometry2D.triangulate_polygon(points).is_empty():
+			continue
+		_pieces.draw_polygon(points, PackedColorArray([Color.WHITE]), uvs, _broken)
+		if _fallen > ring * 0.03:
+			Palette.outline(_pieces, points, Palette.INK, 3.0)
 
 
 # When in a Stand's scene its pattern has come to `progress`. It starts late and leaves time to look at the end.
@@ -78,9 +186,8 @@ func _run_at(progress: float) -> float:
 
 func _paint_stand(at: float, user: Dictionary, stand_name: String, skill_id: String, skill_name: String) -> void:
 	var party := String(user["team"]) == "party"
-	var line := LEFT + USER_WIDTH if party else RIGHT - USER_WIDTH + 90.0
-	var user_shape := _panel(LEFT, line) if party else _panel(line, RIGHT)
-	var stand_shape := _panel(line + GUTTER, RIGHT) if party else _panel(LEFT, line - GUTTER)
+	var user_shape := _panel(LEFT, LEFT + USER_WIDTH) if party else _panel(RIGHT - USER_WIDTH + 90.0, RIGHT)
+	var stand_shape := _stand_panel(user)
 	var accent := Palette.accent(user["id"])
 	var progress := clampf(inverse_lerp(_run_at(0.0), _run_at(1.0), at), 0.0, 1.0)
 	# It comes out of its user's side.
@@ -95,6 +202,12 @@ func _paint_stand(at: float, user: Dictionary, stand_name: String, skill_id: Str
 	Marks.draw_front(self, skill_id, stand_shape, feet + Vector2(0, -370), forward, progress)
 	_box(stand_name, stand_shape[0] + Vector2(4 if party else 16, 18))
 	_shout(skill_name.split(" "), Vector2(stand_shape[3].x + 60.0, BOTTOM - 56.0), 92, _landed(at, 0.1, 0.1))
+
+
+func _stand_panel(user: Dictionary) -> PackedVector2Array:
+	if String(user["team"]) == "party":
+		return _panel(LEFT + USER_WIDTH + GUTTER, RIGHT)
+	return _panel(LEFT, RIGHT - USER_WIDTH + 90.0 - GUTTER)
 
 
 func critical(attacker: Dictionary, target: Dictionary, amount: int) -> void:

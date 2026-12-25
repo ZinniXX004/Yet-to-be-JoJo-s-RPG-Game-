@@ -5,6 +5,11 @@ extends RefCounted
 const Palette := preload("res://scripts/palette.gd")
 
 const TONE_SPACING := 9.0
+# Draws a shape in its own colour with what lies below it in negative: ground and ink trade places.
+const NEGATIVE := "shader_type canvas_item;
+uniform sampler2D below : hint_screen_texture, filter_nearest;
+uniform vec3 ink;
+void fragment() { COLOR.rgb += ink - texture(below, SCREEN_UV).rgb; }"
 # Both stand-ins are one unit tall and centred on x = 0. The fighter is a bust.
 const FIGHTER := [
 	Vector2(-0.07, 0), Vector2(0.07, 0), Vector2(0.125, 0.07), Vector2(0.12, 0.2), Vector2(0.06, 0.28),
@@ -32,6 +37,19 @@ var _tone := _make_tone()
 var _pictures: Dictionary = {}
 
 
+## A layer for the whole screen. A shape on it, in the colour of the ground below, is seen in negative.
+static func negative_layer() -> Control:
+	var layer := Control.new()
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var negative := ShaderMaterial.new()
+	negative.shader = Shader.new()
+	negative.shader.code = NEGATIVE
+	negative.set_shader_parameter("ink", Vector3(Palette.INK.r, Palette.INK.g, Palette.INK.b))
+	layer.material = negative
+	return layer
+
+
 func tone(canvas: CanvasItem, shape: PackedVector2Array, strength := 1.0) -> void:
 	_textured(canvas, shape, _tone, Vector2.ZERO, Vector2(TONE_SPACING, TONE_SPACING), Color(Palette.INK, strength))
 
@@ -54,6 +72,12 @@ func fighter(canvas: CanvasItem, shape: PackedVector2Array, id: String, feet: Ve
 		else:
 			tone(canvas, piece)
 			Palette.outline(canvas, piece, Palette.INK, 3.0)
+
+
+## A fighter who is not there, at one of the places where they would have been.
+func echo(canvas: CanvasItem, shape: PackedVector2Array, id: String, feet: Vector2, height: float) -> void:
+	if not _drawn(canvas, shape, "figures", id, feet, height, 0.3):
+		fighter(canvas, shape, id, feet, height, false)
 
 
 ## The same for a Stand: a faint shape behind its user, or `clear` and in front.
