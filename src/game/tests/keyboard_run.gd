@@ -70,6 +70,8 @@ func _play_from_list(index: int) -> void:
 
 	# Both ways back are used: Esc, and the second button.
 	if index % 2 == 0:
+		# Twice in one frame, because a key can bounce.
+		_send(KEY_ESCAPE, true)
 		await _press(KEY_ESCAPE)
 	else:
 		await _press(KEY_DOWN)
@@ -201,13 +203,17 @@ func _focused_text() -> String:
 
 func _press(key: Key) -> void:
 	for pressed in [true, false]:
-		var event := InputEventKey.new()
-		event.keycode = key
-		event.physical_keycode = key
-		event.pressed = pressed
-		Input.parse_input_event(event)
+		_send(key, pressed)
 		await _frames(1)
 	await _frames(1)
+
+
+func _send(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
 
 
 func _frames(count: int) -> void:

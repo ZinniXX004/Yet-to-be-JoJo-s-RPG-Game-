@@ -256,6 +256,9 @@ notarised, so macOS may refuse a copy downloaded through a browser until its
 quarantine flag is cleared with `xattr -dr com.apple.quarantine bin`; the release
 notes say so. Each archive has a SHA-256 checksum file beside it.
 
+The page is not part of a release yet. CI builds and plays it on every pull request
+([DEVELOPMENT.md](DEVELOPMENT.md#35-building-the-page)), and publishing it is the last step of `0.7.0`.
+
 The release job re-runs `cargo test -p rpg-core --release` before packaging.
 Release-profile builds enable LTO, which changes optimisation; testing only debug
 builds would mean shipping an untested configuration.

@@ -120,12 +120,17 @@ func _start_battle(encounter_id: String) -> void:
 	add_child(_battle)
 
 
+# Two keys in one frame can both ask to leave, and after the first the battle is gone.
 func _on_again_requested(encounter_id: String) -> void:
+	if _battle == null:
+		return
 	_battle.queue_free()
 	_start_battle(encounter_id)
 
 
 func _on_list_requested(encounter_id: String) -> void:
+	if _battle == null:
+		return
 	_battle.queue_free()
 	_battle = null
 	for index in _matchups.size():

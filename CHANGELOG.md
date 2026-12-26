@@ -14,6 +14,11 @@ with its archives. A section here without a tag is not a release.
 
 ### Added
 
+- **The game builds for the browser.** CI's new `web` job exports the page, plays all seven
+  battles in Chrome and on the desktop, and fails unless every event is the same. The page is
+  an artifact of that job. It is not published yet.
+- **The line that ends a battle on the console carries a digest** of every event the core
+  sent. Two runs with the same digest were the same battle, on any platform.
 - **Dio stops time.** `skill.time_stop` freezes the whole party for 13 ticks and leaves him
   free to act inside it. He uses it in every battle, 2.7 times on average; before, he had
   not stopped time once in 10,000 battles. The predictions and the results are in
@@ -81,6 +86,7 @@ with its archives. A section here without a tag is not a release.
 
 ### Changed
 
+- **godot-rust goes back from 0.5.6 to 0.5.5,** because 0.5.6 does not compile for the browser.
 - **Nobody dodges in stopped time.** An attack on a frozen fighter always lands, unless that
   fighter can stop time too, as Jotaro and Dio can. It helped Dio most, so he has 1,670 HP and
   not 1,770. The party beats him in 47.1% of 10,000 battles, where 0.6.0 had 54.8%. What was
@@ -122,6 +128,7 @@ with its archives. A section here without a tag is not a release.
   stun that lands about 5% of the time. Both now call the same function.
 - **The AI prices a guard by its holder's own defence** (#82), as the rules apply it. It
   had read the percentage as a flat number of points.
+- **Esc twice in one frame no longer stops the game with an error** when a battle is over.
 
 ### Known limitations
 

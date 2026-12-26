@@ -304,6 +304,36 @@ gitignored. The second command plays every encounter in the exported build. CI
 does the same with the Linux build; the Windows build is exported and played by
 `release.yml` only.
 
+### 3.5 Building the page
+
+CI's `web` job builds the page on every pull request, plays every encounter in Chrome and on
+the desktop, and fails unless both end on the same line: the outcome, and a digest of every
+event the core sent. The page is an artifact of that job, named `web`. To play it, unpack it
+and serve the folder; a browser refuses to start it from a double-clicked file:
+
+```bat
+cd web
+py -3 -m http.server 8060
+```
+
+Then open `http://localhost:8060`. The browser keeps the sound off until the first key or click.
+
+To build it yourself on Linux you need the `rust-src` component, the
+`wasm32-unknown-emscripten` target, the web export templates and
+[Emscripten 3.1.74](https://github.com/emscripten-core/emsdk), the version
+[godot-rust's book](https://godot-rust.github.io/book/toolchain/export-web.html) recommends:
+
+```sh
+sh tools/build_web.sh build/web
+python3 tools/godot_smoke.py --web build/web
+```
+
+Nobody has tried this on Windows. godot-rust calls its web support experimental, so two
+choices are deliberate. The page is built without threads, which is why it needs no special
+server headers. And `godot` stays at `0.5.5`, because
+[`0.5.6` does not compile for the browser](https://github.com/godot-rust/gdext/issues/1731).
+A newer version may go in as soon as the `web` job passes with it.
+
 ### Iteration loop
 
 ```powershell
@@ -418,9 +448,9 @@ bypassed; the full gate stays a deliberate step before a pull request.
 also carries the Git LFS hooks that `git lfs install` normally writes there.
 Do not delete those files: LFS would stop working without any error.
 
-One CI job cannot be reproduced locally without extra tooling: the Markdown link
-check. It resolves every URL in every `.md` file over the network, so it fails
-for reasons that have nothing to do with your change: a slow academic host, a
+Two CI jobs cannot be reproduced locally without extra tooling: the `web` job (section 3.5)
+and the Markdown link check. The link check resolves every URL in every `.md` file over
+the network, so it fails for reasons that have nothing to do with your change: a slow academic host, a
 rate-limited CDN, or a link to a Git tag that does not exist yet. Exclusions live
 in [`.lycheeignore`](../.lycheeignore), one regex per line, each with the reason
 it is there. Add to that list only when the failure is genuinely outside the
@@ -483,6 +513,7 @@ Every row below is a failure that actually occurred, not a hypothetical.
 | `Copy-Item : Cannot find path '...\src\src\target\...'` | The command was run from inside `src\`, so `src\target\` resolved to `src\src\target\` | `cd ..` to the repository root and repeat the command |
 | `where` returns a parameter-binding error | In PowerShell, `where` is an alias for `Where-Object` | Use `where.exe /r C:\ Godot*.exe`, or `Get-ChildItem -Recurse -Filter` |
 | Alias `godot` reports the full path as unrecognized | The archive extracted into a directory named after the archive, so the path points at a folder | `Get-ChildItem -Recurse C:\Tools\Godot\*.exe`, flatten the directory, then `. $PROFILE` |
+| Browser: `Out of memory` before the title screen | `--headless` was passed to the page | Leave it out; Chrome itself runs headless in `tools/godot_smoke.py` |
 | Godot: `Can't open dynamic library` | Library not in `src/game/bin/`, or a 32-bit/64-bit mismatch | Rebuild and copy again; confirm the path in `src/game/rpg.gdextension` |
 | Godot: `Class 'BattleSession' not found` | Extension not loaded | Check `entry_symbol = "gdext_rust_init"`, that `rpg.gdextension` sits beside `project.godot`, and reopen the project |
 | Godot: extension built for a newer API | `compatibility_minimum` above your Godot build | Upgrade Godot to 4.7. API version must be <= runtime version ([compatibility docs](https://godot-rust.github.io/book/toolchain/compatibility.html)) |

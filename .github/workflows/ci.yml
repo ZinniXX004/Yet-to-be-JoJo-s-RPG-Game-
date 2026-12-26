@@ -267,6 +267,47 @@ jobs:
           "$GODOT" --headless --path src/game --export-release Linux "$RUNNER_TEMP/export/jojo-rpg.x86_64"
           python tools/godot_smoke.py --exported "$RUNNER_TEMP/export/jojo-rpg.x86_64"
 
+  web:
+    name: web (Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The fonts and the audio are in Git LFS; without this the page gets pointer files.
+          lfs: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # build-std needs the source of std. rust-toolchain.toml still decides the version.
+      - name: Rust for the browser
+        working-directory: src
+        run: rustup component add rust-src && rustup target add wasm32-unknown-emscripten
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          key: web-ubuntu-latest
+      # The version godot-rust's book recommends for Godot 4.3 and later.
+      - name: Install Emscripten 3.1.74
+        run: |
+          git clone --depth 1 --branch 3.1.74 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 3.1.74
+          "$RUNNER_TEMP/emsdk/emsdk" activate 3.1.74
+          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/godot
+      - name: Build the page
+        run: sh tools/build_web.sh "$RUNNER_TEMP/web"
+      # Chrome is part of the runner image.
+      - name: Every encounter ends in Chrome as on the desktop
+        run: python tools/godot_smoke.py --web "$RUNNER_TEMP/web"
+      # To play it: unpack, then `python -m http.server` in the folder.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: ${{ runner.temp }}/web
+          retention-days: 7
+          if-no-files-found: error
+
   audit:
     name: supply chain
     runs-on: ubuntu-latest
@@ -318,7 +359,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [format, content, core, balance, bridge, godot, audit, spelling, links]
+    needs: [format, content, core, balance, bridge, godot, web, audit, spelling, links]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

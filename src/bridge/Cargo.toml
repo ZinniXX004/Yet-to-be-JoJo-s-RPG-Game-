@@ -19,4 +19,9 @@ serde_json = { workspace = true }
 
 # Pinned with `=`: godot-rust is pre-1.0 and its minor releases break. Read its migration guide.
 # After a bump, set compatibility_minimum in rpg.gdextension to the API version Godot prints.
-godot = "=0.5.6"
+# 0.5.6 does not compile for wasm32 (godot-rust issue 1731, fixed after its release). Skip it.
+godot = "=0.5.5"
+
+[features]
+# For tools/build_web.sh only.
+web = ["godot/experimental-wasm", "godot/experimental-wasm-nothreads", "godot/lazy-function-tables"]

@@ -27,8 +27,9 @@ the browser as they do on the desktop.
 - [x] An AI scorer that sees active statuses, with #85 and #82 on top of it
 - [x] Skills that move, with a sound for each that keeps time with the picture
 - [x] Stopped time and erased time that take the whole screen, and the music with it
-- [ ] The web build. A trial in Chromium ended all seven battles as on the desktop;
-  godot-rust still calls its web support experimental
+- [x] The web build. CI plays all seven battles in Chrome and on the desktop, and compares
+  every event. godot-rust still calls its web support experimental
+- [ ] The page, published with each release
 
 ### M5 - Polish (`1.0.0`)
 
@@ -83,6 +84,7 @@ for the figures of `1.0.0`.
 | A skill is a downgrade the AI still picks | Its user's damage per battle falls while the skill is used constantly | Compare it with the free attack; usage is not proof |
 | Longer fights stall | `no_encounter_stalls` fails on the turn limit | Shorten the fight in content |
 | Godot misses a new event | The console warns about an event with no case, and the smoke test fails | Add the case in `battle_view.gd` |
+| godot-rust stops compiling for the browser | The `web` job fails on a Dependabot pull request, as `0.5.6` would have | Stay on the last version that passes |
 | A seed reaches 2^53 | A battle started from GDScript does not replay | Keep seeds below 2^53, or pass them as strings |
 
 ## Explicit non-goals

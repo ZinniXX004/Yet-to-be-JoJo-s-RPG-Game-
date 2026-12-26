@@ -136,6 +136,8 @@ happened in the largest type on the screen. Enter or a click ends it early.
   at least 15 dB above the loudest theme. A step through a menu causes no dip and is at
   least 10 dB above it. Measured A-weighted: the loudest 50 ms of the sound against the
   level the music stays under 90% of the time.
+- A browser has no dip and no limiter. There the music is 6 dB lower and everything another
+  3 dB, so the effects stay clear and nothing goes past full scale.
 - `M`, or the button at the lower right, steps through sound on, music off and sound off.
   The game remembers the choice.
 - Every file is CC0 and is listed in
