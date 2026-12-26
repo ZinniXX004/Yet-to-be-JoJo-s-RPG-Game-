@@ -29,7 +29,7 @@ re-run the sweep before sizing another encounter against it.
 They are not interchangeable and the difference decides what a row can be
 compared against.
 
-- **Stat probes**: `probe.curve_a075` through `probe.curve_a225`. Six
+- **Stat probes**: `probe.curve_a075` through `probe.curve_a225`. Seven
   encounters that differ only in one enemy's `atk`, fought by invented
   `npc.probe_a*` clones. These produce the response curve.
 - **Composition probes**: `probe.chariot_duel`, added in issue #15. Same
@@ -87,11 +87,11 @@ included. Today that is eight of the twelve shipped combatants. The other four,
 no copy here, so nothing compares them. Edit a mirrored stat in `data/` without
 updating the copy here and CI goes red, naming the combatant and the field.
 
-On an unmodified checkout the run ends like this. Ten warnings and a
+On an unmodified checkout the run ends like this. Eleven warnings and a
 trailing note are the expected state, not a problem to fix:
 
 ```text
-checked 19 skills, 12 stands, 14 combatants, 7 matchups, 8 mirrored: 0 error(s), 10 warning(s)
+checked 19 skills, 12 stands, 15 combatants, 8 matchups, 8 mirrored: 0 error(s), 11 warning(s)
 note: paths were overridden, so this run does not describe the shipped content
 ```
 
@@ -100,13 +100,13 @@ would also report zero errors, so the count is the difference between green and
 lucky. It should stay at eight; if it is lower, an entry here has been deleted or
 renamed rather than updated.
 
-Of the ten warnings, **seven** are the `0..100` bands declaring no intent,
+Of the eleven warnings, **eight** are the `0..100` bands declaring no intent,
 which is deliberate here: one per matchup. The last **three** are combatants this
 directory carries that no probe encounter uses: `pc.josuke`, `npc.dio` and `npc.thug`.
 
 ### What the check still cannot protect, and why that is tolerable
 
-Note what is deliberately *not* covered. The six `npc.probe_a*` clones have no
+Note what is deliberately *not* covered. The seven `npc.probe_a*` clones have no
 shipped counterpart, so nothing constrains them; being invented is the whole
 point of them. The probe matchups are not compared either, because they are
 supposed to differ: `0..100` bands, `max_turns: 300`, their own encounter list.
@@ -121,7 +121,7 @@ already inside it:
 
 | Mirrored entry | Referenced by | Protected |
 | --- | --- | --- |
-| `pc.jotaro` | all six curve probes | yes |
+| `pc.jotaro` | all seven curve probes | yes |
 | `pc.kakyoin` | curve probes, `chariot_duel` | yes |
 | `pc.polnareff` | `chariot_duel` | yes |
 | `npc.flame_assassin` | curve probes, `chariot_duel` | yes |
@@ -191,21 +191,14 @@ checking anything. The per-file overrides above exist because of that.
 ### The control row, and why it is not optional
 
 One row of the sweep must be an exact reconstruction of a shipped encounter.
-`probe.curve_a135` was built to be that row, a copy of `matchup.assassin_ambush`.
+That row is `probe.curve_a155`, a copy of `matchup.assassin_ambush`. On 2026-12-26,
+at `5b3417a`, the two agreed in every digit: 178 won, 122 lost, turns 19/10/28.
 
-**Today no row is a control, so the sweep is void.** Checked on 2026-12-22 over
-the same 300 seeds:
-
-| Row | `atk` | `def` | Won | Lost | Turns (median/shortest/longest) |
-| --- | --- | --- | --- | --- | --- |
-| `matchup.assassin_ambush`, shipped Goran Pike | 155 | 15 | 170 | 130 | 19/10/30 |
-| `probe.curve_a135`, clone `npc.probe_a135` | 135 | 48 | 153 | 147 | 21/13/32 |
-
-The shipped stats moved and the clones did not. Those two fields are the whole
-difference: with `atk` 155 and `def` 15 in a scratch copy of the clone, the row
-matched the shipped encounter in every digit. Before the next sweep, set `def` to
-15 on all six clones and make one row `atk` 155. Until then the descriptions in
-`matchups.probe.json` that call `a135` the control are out of date too.
+**The control moves when `npc.iron_brawler` does, and nothing says so.** It was
+`a105`, then `a135`. When he shipped with `atk` 155 and `def` 15 the clones kept
+`def` 48, so from then until 2026-12-26 no row was a control and the sweep was
+void. After any edit to him, copy every field but `atk` to all seven clones and
+make sure that one row has his `atk`.
 
 Run the control against the shipped figures first, before reading any other row:
 
@@ -230,14 +223,14 @@ everything.
 The mirror check narrows what can go wrong here but does not replace this step.
 It compares the roster, not the rules: a change to `resolve.rs` or `ai.rs` moves
 the control while every field still matches. It also does not constrain the
-clone the control actually uses, `npc.probe_a135`, because that id exists only
+clone the control actually uses, `npc.probe_a155`, because that id exists only
 here, so the control must still be reproduced by hand.
 
 ### Keep the seed lists at 300 and keep them identical across rows
 
-All seven matchups use the contiguous range `1..=300`. Issue #12 established why:
+All eight matchups use the contiguous range `1..=300`. Issue #12 established why:
 twelve seeds carry about +/-14 points of sampling error on a win rate, which is
-wider than most differences worth measuring, and 2100 battles cost well under a
+wider than most differences worth measuring, and 2400 battles cost well under a
 second. Rows must share a seed list, or differences between them mix the effect
 under test with a change of sample.
 
@@ -247,7 +240,7 @@ that disagree with each other), so that one stays a reading rule.
 
 ### Only one field may differ between probe clones
 
-The six clones differ in `atk` and in nothing else: same `hp`, `sp`, `def`,
+The seven clones differ in `atk` and in nothing else: same `hp`, `sp`, `def`,
 `spd`, `will`, same Stand, same skills, same AI profile, same resistance table.
 This is the whole reason a sweep can attribute its trend to a single stat. It is
 also why issue #27 is a real question rather than a shrug: Kakyoin's skill mix
