@@ -100,6 +100,12 @@ with its archives. A section here without a tag is not a release.
 - **The skills of four foes belong to their Stands now,** as their descriptions say: Flurry
   Cut, Wither Hex, Grave Toll and Goran Pike's Blood Drain. Nobody gains or loses a skill, and
   every battle is the same.
+- **The win-rate curve is measured again.** The probe's copies of Goran Pike had an old
+  defence, so its control row no longer matched `matchup.assassin_ambush`. With that fixed
+  and a new control at `atk` 155, the party wins 98% to 24% of the battles as his attack
+  goes from 75 to 225. The curve is higher than in July because of his defence; the rules
+  changes since then add up to about two points. See
+  [docs/BALANCE-CURVE.md](docs/BALANCE-CURVE.md).
 - **The bridge has `turn_order` in place of `constants`,** which nothing called.
 - **The AI sees which conditions are active** and no longer spends a turn on one its
   recipient still has. Renzo Brand buffs himself on 33% of his turns beside Dio, where it

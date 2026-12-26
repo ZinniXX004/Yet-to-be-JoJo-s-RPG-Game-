@@ -78,7 +78,7 @@ for the figures of `1.0.0`.
 | Risk | Symptom | Response |
 | --- | --- | --- |
 | Bands break after a rules change | `balance_bounds` fails on encounters nobody touched | Check the 95% interval first, then retune content |
-| The curve goes stale | A probe sweep disagrees with [BALANCE-CURVE.md](BALANCE-CURVE.md) | Stale now: six scorer changes since the last sweep. Sweep again before using it |
+| The curve goes stale | A probe sweep disagrees with [BALANCE-CURVE.md](BALANCE-CURVE.md) | Swept on 2026-12-26 at `5b3417a`. Sweep again after a change to the rules, the party or Goran Pike |
 | A roster edit breaks a comparison | Two win rates for one encounter describe different fights | Record a new comparability boundary |
 | A skill is a downgrade the AI still picks | Its user's damage per battle falls while the skill is used constantly | Compare it with the free attack; usage is not proof |
 | Longer fights stall | `no_encounter_stalls` fails on the turn limit | Shorten the fight in content |
