@@ -279,21 +279,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      # build-std needs the source of std. rust-toolchain.toml still decides the version.
-      - name: Rust for the browser
-        working-directory: src
-        run: rustup component add rust-src && rustup target add wasm32-unknown-emscripten
+      - uses: ./.github/actions/web
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src
           key: web-ubuntu-latest
-      # The version godot-rust's book recommends for Godot 4.3 and later.
-      - name: Install Emscripten 3.1.74
-        run: |
-          git clone --depth 1 --branch 3.1.74 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-          "$RUNNER_TEMP/emsdk/emsdk" install 3.1.74
-          "$RUNNER_TEMP/emsdk/emsdk" activate 3.1.74
-          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
       - uses: ./.github/actions/godot
       - name: Build the page
         run: sh tools/build_web.sh "$RUNNER_TEMP/web"

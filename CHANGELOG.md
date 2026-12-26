@@ -15,8 +15,10 @@ with its archives. A section here without a tag is not a release.
 ### Added
 
 - **The game builds for the browser.** CI's new `web` job exports the page, plays all seven
-  battles in Chrome and on the desktop, and fails unless every event is the same. The page is
-  an artifact of that job. It is not published yet.
+  battles in Chrome and on the desktop, and fails unless every event is the same.
+- **Each release publishes the page.** The release workflow plays all seven battles in Chrome
+  first and then puts the page on GitHub Pages. While the game loads, the page says that this
+  is an unofficial fan project and links to the licences.
 - **The line that ends a battle on the console carries a digest** of every event the core
   sent. Two runs with the same digest were the same battle, on any platform.
 - **Dio stops time.** `skill.time_stop` freezes the whole party for 13 ticks and leaves him

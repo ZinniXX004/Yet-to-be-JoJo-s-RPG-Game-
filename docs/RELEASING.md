@@ -161,7 +161,9 @@ git switch -c chore/release-0.6.0 origin/development
    macOS), a `.sha256` beside each, and release notes that match the changelog
    section. Extract the Windows one and play a battle in it. To check a download on Windows, run
    `certutil -hashfile <archive> SHA256` and compare the hash it prints with
-   the one in the archive's `.sha256` file.
+   the one in the archive's `.sha256` file. Then open the page
+   (`https://zinnixx004.github.io/Yet-to-be-JoJo-s-RPG-Game-/`) and play a battle
+   with the sound on, because CI cannot hear it.
 
 9. **Clean up.**
 
@@ -256,8 +258,16 @@ notarised, so macOS may refuse a copy downloaded through a browser until its
 quarantine flag is cleared with `xattr -dr com.apple.quarantine bin`; the release
 notes say so. Each archive has a SHA-256 checksum file beside it.
 
-The page is not part of a release yet. CI builds and plays it on every pull request
-([DEVELOPMENT.md](DEVELOPMENT.md#35-building-the-page)), and publishing it is the last step of `0.7.0`.
+The page is the same game in a browser, on GitHub Pages. Nothing is published until every
+encounter has ended in Chrome as it does on the desktop
+([DEVELOPMENT.md](DEVELOPMENT.md#35-building-the-page)). It is deployed after the archives,
+with every licence in one `licences.txt`. There is one page, so each tag replaces the one before
+it, and a `-rc.N` tag does too.
+
+If only the `deploy the page` job fails, the release itself is complete. Correct the cause,
+usually a setting from section 4, and choose *Re-run failed jobs* on that run within 30 days.
+Do not choose *Re-run all jobs*: a second page artifact in the same run stops the deployment,
+and new archives would no longer match the checksums people have.
 
 The release job re-runs `cargo test -p rpg-core --release` before packaging.
 Release-profile builds enable LTO, which changes optimisation; testing only debug
@@ -302,6 +312,11 @@ These are manual, one-time, and cannot be committed to the repo:
    are unaffected.
 4. **Issue labels:** the taxonomy in [TRIAGE.md](TRIAGE.md) has to exist in
    *Issues → Labels* before the issue forms can apply it.
+5. **GitHub Pages:** *Settings → Pages → Source* is *GitHub Actions*. Then, in
+   *Settings → Environments → github-pages*, add a deployment rule with the ref type *Tag*
+   and the pattern `v*`. GitHub creates that environment with a rule for the default branch
+   only, which refuses a release tag. If it is not there yet, create it under that name.
+   On a free account Pages needs a public repository.
 
 ---
 

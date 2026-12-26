@@ -1,0 +1,20 @@
+name: Install the browser toolchain
+description: What tools/build_web.sh needs besides Godot, for CI and the release alike.
+
+# Only `run` steps: Dependabot does not look in here, so a `uses` would never be updated.
+runs:
+  using: composite
+  steps:
+    # build-std needs the source of std. rust-toolchain.toml still decides the version.
+    - name: Rust for the browser
+      shell: bash
+      working-directory: src
+      run: rustup component add rust-src && rustup target add wasm32-unknown-emscripten
+    # The version godot-rust's book recommends for Godot 4.3 and later.
+    - name: Install Emscripten 3.1.74
+      shell: bash
+      run: |
+        git clone --depth 1 --branch 3.1.74 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+        "$RUNNER_TEMP/emsdk/emsdk" install 3.1.74
+        "$RUNNER_TEMP/emsdk/emsdk" activate 3.1.74
+        echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
