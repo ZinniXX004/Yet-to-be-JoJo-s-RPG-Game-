@@ -259,6 +259,8 @@ func result(text: String, winners: Array) -> void:
 
 func _hold(seconds: float, paint: Callable) -> void:
 	_paint = paint
+	# A tween made while another one ends first runs a frame later, and the last moment left `_at` at 1.
+	_step(0.0)
 	show()
 	_wait = create_tween()
 	_wait.tween_method(_step, 0.0, 1.0, seconds)

@@ -570,8 +570,6 @@ func _render_event(event: Dictionary) -> void:
 			pass
 		"turn_started":
 			_fighters[int(event["actor"])]["tempo_lock"] = 0
-			if not range(_fighters.size()).any(_is_frozen):
-				sound.let_time_run()
 			_use("", false)
 			_aim(int(event["actor"]), -1)
 			# The heading says the same, so the last event stays as the caption.
@@ -703,6 +701,8 @@ func _move(index: int, path: Array) -> void:
 func _refresh() -> void:
 	var before := _fighters
 	_fighters = _state().get("combatants", [])
+	if not range(_fighters.size()).any(_is_frozen):
+		sound.let_time_run()
 	for index in before.size():
 		var fighter: Dictionary = _fighters[index]
 		var was := float(before[index]["hp"])

@@ -112,8 +112,8 @@ happened in the largest type on the screen. Enter or a click ends it early.
   Pieces come one after another and stay, nothing spins fast, and large letters do not sweep
   over the picture. Only a recording shows whether a new pattern keeps to this.
 - The system's reduce-motion setting shows every moment and pattern complete at once, with
-  the same sounds, and time is erased without breaking the battle. Godot reads it on Windows
-  and macOS.
+  the same sounds, and time is erased without breaking the battle or moving the music. Godot
+  reads it on Windows and macOS.
 - Nothing on screen loops while the player is choosing.
 
 ## Sound
