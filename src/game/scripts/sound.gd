@@ -117,6 +117,11 @@ func _make_buses() -> void:
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), dip)
 	# The blows of a barrage overlap, and with a critical hit on top they would go past full scale.
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	# A browser plays samples without bus effects, so lower volumes stand in for the dip and the limiter.
+	# Streams would have both, but they stutter whenever a frame takes too long.
+	if OS.has_feature("web"):
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), -6.0)
+		AudioServer.set_bus_volume_db(0, -3.0)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

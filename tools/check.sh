@@ -8,7 +8,7 @@
 #
 # A job added to ci.yml goes here and into tools/check.ps1 in the same commit.
 #
-# --help prints lines 2 to 9 of this file. Only CI runs the link check and the exported build.
+# --help prints lines 2 to 9 of this file. Only CI runs the link check, the exported build and the web job.
 # cargo-deny and the Godot smoke run when installed; the smoke finds Godot in $GODOT or on PATH.
 
 set -u
@@ -132,5 +132,5 @@ fi
 if [ "$fast" -eq 1 ]; then
   printf 'All %s fast checks passed. Run without --fast before opening a PR.\n' "$passed"
 else
-  printf 'All %s checks passed. Not run locally: markdown links and the exported build (CI only).\n' "$passed"
+  printf 'All %s checks passed. Not run locally: markdown links, the exported build and the web job (CI only).\n' "$passed"
 fi

@@ -1,5 +1,5 @@
 name: Install Godot
-description: Pinned Godot editor and its Windows and Linux export templates, checksum-verified.
+description: Pinned Godot editor and its Windows, Linux and Web export templates, checksum-verified.
 
 runs:
   using: composite
@@ -25,7 +25,7 @@ runs:
         destination="$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}"
         mkdir -p "$destination"
         unzip -qj "$templates" templates/version.txt 'templates/linux_release.x86_64' \
-          'templates/windows_release_x86_64*' -d "$destination"
+          'templates/windows_release_x86_64*' templates/web_dlink_nothreads_release.zip -d "$destination"
         rm "$templates"
         echo "GODOT=$RUNNER_TEMP/godot/$editor" >> "$GITHUB_ENV"
         echo "GODOT_TAG=$GODOT_VERSION" >> "$GITHUB_ENV"

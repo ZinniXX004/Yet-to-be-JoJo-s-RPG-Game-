@@ -31,6 +31,10 @@ updates:
     groups:
       rust-dependencies:
         patterns: ["*"]
+    ignore:
+      # It does not compile for the browser, and would hold up every other update in its group.
+      - dependency-name: "godot"
+        versions: ["0.5.6"]
     commit-message:
       prefix: "chore(deps)"
 

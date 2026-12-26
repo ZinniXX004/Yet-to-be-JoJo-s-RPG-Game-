@@ -92,6 +92,8 @@ var sound: Sound
 
 var _menu: Menu = Menu.NONE
 var _session: RefCounted = null
+# A digest of every event the core sent, so two platforms can be compared by one line.
+var _digest := ""
 var _awaiting_actor: int = -1
 var _finished: bool = false
 var _skills_by_id: Dictionary = {}
@@ -272,7 +274,7 @@ func _fail(message: String) -> void:
 
 func _finish(outcome: String) -> void:
 	# tools/godot_smoke.py requires this line, so a battle that never ended cannot pass.
-	print("[battle] finished encounter=%s seed=%d outcome=%s" % [_encounter_id, _seed, outcome])
+	print("[battle] finished encounter=%s seed=%d outcome=%s digest=%s" % [_encounter_id, _seed, outcome, _digest.left(16)])
 	if _quit_on_end:
 		get_tree().quit(0)
 
@@ -1248,6 +1250,7 @@ func _load_json(path: String) -> Variant:
 
 func _call_bridge(method: String, args: Array) -> Dictionary:
 	var raw: String = _session.callv(method, args)
+	_digest = (_digest + raw).sha256_text()
 	var parsed: Variant = JSON.parse_string(raw)
 	if parsed is Dictionary:
 		return parsed
