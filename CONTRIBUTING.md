@@ -39,7 +39,8 @@ is a failure.
 2. `rpg-bridge` translates only. No game rules.
 3. The Godot layer animates events; it never recomputes an outcome.
 4. New content must not require new code. A `match` on a specific skill id is a
-   design regression.
+   design regression. Only the picture and the sound of a skill may name its id, and a
+   skill without either still has to play.
 5. New rules need a test. Determinism is verified by
    `src/core/tests/determinism.rs`; if a change makes battles diverge for a fixed
    seed, that is a bug, not a flaky test.

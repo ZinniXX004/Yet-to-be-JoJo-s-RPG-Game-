@@ -41,4 +41,7 @@ All of them are mono.
 | `slam.ogg` | `impactMining_000.ogg`, `impactMining_002.ogg`, `impactSoft_heavy_003.ogg`, `impactPlate_heavy_002.ogg`, Impact Sounds | Layered and saturated |
 | `stone.ogg` | `impactGlass_light_002.ogg`, Impact Sounds | Only turned to mono |
 | `thread.ogg` | `pluck_001.ogg`, Interface Sounds | Only turned to mono |
+| `time_breaks.ogg` | The glass of `mend.ogg`, `impactGlass_heavy_001.ogg`, `impactPlate_heavy_001.ogg`, `impactMining_001.ogg`, Impact Sounds, with tones and noise | A break, 34 falling shards and a low hum |
+| `time_slows.ogg` | `tick_004.ogg`, Interface Sounds, with a tone and noise | Seven ticks, each later than the last, while the rest sinks |
+| `time_stops.ogg` | `impactSoft_heavy_003.ogg`, `impactBell_heavy_001.ogg`, `impactPlate_heavy_000.ogg`, Impact Sounds, with a tone and noise | Layered, with an echo, and saturated |
 | `toll.ogg` | `impactBell_heavy_001.ogg`, Impact Sounds | Two copies at 0.55 and 1.1 of its speed, layered and saturated |

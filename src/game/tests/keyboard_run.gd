@@ -105,7 +105,7 @@ func _check_moments(id: String) -> void:
 					battle._fighters[panel]["bar"] = 10.0 ** (-1.0 - 4.0 * at)
 				battle._stage.queue_redraw()
 				await _frames(1)
-			moment.stand(fighter, "Stand", skill, "Two Words")
+			moment.stand(fighter, "Stand", skill, "Two Words", first)
 			await _end_moment(id)
 		moment.critical(fighter, first, 100)
 		await _end_moment(id)
@@ -113,17 +113,27 @@ func _check_moments(id: String) -> void:
 		await _end_moment(id)
 	moment.result("Victory!", battle._fighters)
 	await _end_moment(id)
-	battle._use("", false)
+	# The freeze ran out while the clock moved to this turn, and the last snapshot does not know it yet.
+	battle._fighters[-1]["tempo_lock"] = 1
+	battle._render_event({"kind": "turn_started", "actor": battle._awaiting_actor})
 	# As after the blow of a foe: the bar has to slide on while the next command is chosen.
 	battle._fighters[0]["hp"] += 1
 	battle._refresh()
+	_check(not _title._sound._slowed, "%s: the music stays slow after a stop" % id)
 	battle._advance()
 	_check(battle._fighters[0].has("bar"), "%s: a bar jumps instead of sliding" % id)
+	# A stop freezes everyone in one instant, so only the last of them is waited for.
+	battle._event_queue = [{"kind": "tempo_locked"}]
+	var waiting := [true]
+	(func(): await battle._linger({"kind": "tempo_locked"}); waiting[0] = false).call()
+	battle._event_queue = []
+	_check(not waiting[0], "%s: fighters freeze one after another" % id)
 	await _frames(1)
 
 
 func _end_moment(id: String) -> void:
 	var moment: Control = _title._battle._moment
+	_check(moment._at < 1.0 or moment.is_calm(), "%s: a moment starts with its last picture" % id)
 	# What comes with the first sound is at its smallest right after it.
 	var start: float = moment._cues[0][0] if moment._cues else 0.0
 	for at in WAY + [start + 0.0001, start + 0.00025, start + 0.0005]:
