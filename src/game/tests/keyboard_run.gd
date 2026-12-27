@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays the game with simulated keys: the main menu, the settings, and every encounter from the
-## list to its result and back. Only the settings are tried with the mouse too.
+## list to its result and back. Then one battle with taps alone, as on a phone.
 ## tools/godot_smoke.py runs it.
 ##
 ## It never sets focus itself, because a menu that opens without a focused item
@@ -37,6 +37,7 @@ func _run() -> void:
 			break
 		await _play_from_list(index)
 	_check(_restore_checked, "Josuke never had a turn")
+	await _play_by_touch()
 	if not _failed:
 		print("[keyboard] played %d encounters" % count)
 	quit(1 if _failed else 0)
@@ -265,6 +266,38 @@ func _watch_battle(id: String) -> void:
 	_check(shown.count(true) == due, "%s: %d moments where %d were due" % [id, shown.count(true), due])
 
 
+# A finger opens the settings, reads a command before using it, and gets from the main menu to a result.
+func _play_by_touch() -> void:
+	var id := String(_title._matchups[0]["id"])
+	await _press(KEY_ESCAPE)
+	var play: Button = _title._front_rows.get_child(0)
+	await _tap(_title._front_rows.get_child(1))
+	_check(_title._settings.visible, "a tap on Settings does not open them")
+	await _tap(play)
+	_check(not _title._settings.visible and _title._front.visible, "a tap beside the settings goes through to Play")
+	await _tap(play)
+	_check(_title._menu.visible, "a tap on Play does not open the list")
+	var row: Button = _title._list.get_child(0)
+	await _tap(row)
+	_check(_title._battle == null and _title._selected == 0, "the first tap on an encounter starts it")
+	await _tap(row)
+	_check(_title._battle != null and _title._battle._encounter_id == id, "two taps do not start an encounter")
+	if _failed:
+		return
+	var battle: Control = _title._battle
+	await _tap(battle._settings_button)
+	_check(_title._settings.visible, "a tap does not open the settings")
+	await _click(_title._settings.CLOSE.get_center())
+	_check(not _title._settings.visible, "Close does not close the settings")
+	await _tap(battle._command_box.get_child(1))
+	_check(_focused_text() == "Rush Barrage" and battle._menu == battle.Menu.COMMAND, "the first tap uses a command")
+	var taps := 0
+	while not _failed and not battle._finished:
+		_check(taps < MAX_KEYS_PER_BATTLE, "no result after %d taps" % taps)
+		await _tap(battle._command_box.get_child(0))
+		taps += 1
+
+
 # The rules refuse Restore on its user, so the menu must not offer him.
 func _check_restore_menu() -> void:
 	_restore_checked = true
@@ -290,6 +323,16 @@ func _focused_text() -> String:
 func _press(key: Key) -> void:
 	for pressed in [true, false]:
 		_send(key, pressed)
+		await _frames(1)
+	await _frames(1)
+
+
+func _tap(control: Control) -> void:
+	for pressed in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.position = root.get_final_transform() * control.get_global_rect().get_center()
+		event.pressed = pressed
+		Input.parse_input_event(event)
 		await _frames(1)
 	await _frames(1)
 

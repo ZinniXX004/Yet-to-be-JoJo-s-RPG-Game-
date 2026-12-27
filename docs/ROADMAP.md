@@ -40,6 +40,11 @@ the browser as they do on the desktop.
 - [ ] Five people who have never seen the game open the page, and at least four
   choose a first command within 60 seconds. `0.6.0` set that goal and nobody
   measured it
+- [ ] The page works where people open it: in Chrome, Firefox and Safari on a computer, on an
+  iPhone and on an Android phone. On each, one person plays from the link to a result, with
+  sound, and then against Dio without the page reloading. CI only compares the events
+- [ ] On a phone every command is at least 24 CSS pixels tall. Now it is 19, with text of 7
+  to 10
 - [ ] The last battle saved as a replay that plays back the same on every platform
 - [ ] One page that explains every key in `data/*.json`, and a test that fails when
   a key is missing from it
@@ -85,6 +90,7 @@ for the figures of `1.0.0`.
 | A skill is a downgrade the AI still picks | Its user's damage per battle falls while the skill is used constantly | Compare it with the free attack; usage is not proof |
 | Longer fights stall | `no_encounter_stalls` fails on the turn limit | Shorten the fight in content |
 | Godot misses a new event | The console warns about an event with no case, and the smoke test fails | Add the case in `battle_view.gd` |
+| The page reloads by itself on an iPhone | It takes too much memory: 600 to 900 MB in Chrome and 1 GB in WebKit during a boss fight | Shorten or thin out the music first, because a theme takes 38 MB while it plays |
 | godot-rust stops compiling for the browser | The `web` job fails on a Dependabot pull request, as `0.5.6` would have | Stay on the last version that passes |
 | A seed reaches 2^53 | A battle started from GDScript does not replay | Keep seeds below 2^53, or pass them as strings |
 
@@ -96,7 +102,7 @@ These are out until `1.0.0` ships:
 - Procedural content generation
 - 3D
 - Mod support / plugin API
-- Mobile ports
+- Mobile ports. The page does open on a phone
 
 These are real features that no milestone includes yet:
 
