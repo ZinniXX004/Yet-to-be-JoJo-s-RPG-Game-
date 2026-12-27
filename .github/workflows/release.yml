@@ -267,6 +267,17 @@ jobs:
 
       - uses: ./.github/actions/godot
 
+      # Replaces the official template with a smaller one. Building it takes a quarter of an hour, so it is kept.
+      - uses: actions/cache@v6
+        id: template
+        with:
+          path: ${{ env.WEB_TEMPLATE }}
+          key: web-template-${{ hashFiles('tools/build_web_template.sh', '.github/actions/godot/action.yml') }}
+
+      - name: Build the web template
+        if: steps.template.outputs.cache-hit != 'true'
+        run: sh tools/build_web_template.sh "$WEB_TEMPLATE"
+
       - name: Build the page
         run: sh tools/build_web.sh "$RUNNER_TEMP/web"
 

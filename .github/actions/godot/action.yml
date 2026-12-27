@@ -7,11 +7,13 @@ runs:
     - name: Download Godot and its export templates
       shell: bash
       env:
-        # tools/godot_smoke.py reads this line; bump the version and both sums together.
+        # tools/godot_smoke.py reads this line; bump the version and the three sums together.
         GODOT_VERSION: "4.7.1-stable"
-        # Both sums come from SHA512-SUMS.txt of the same Godot release.
+        # The sums come from SHA512-SUMS.txt of the same Godot release.
         GODOT_SHA512: "4ccdab7a48eeccbe8819a2fc1f6262f8d72065d98601bcb3743fcbd7ebd39f373758a788ee3293a05ec5b2c48538266c437404312e372225cd2df273945a2de9"
         TEMPLATES_SHA512: "afcc83d8d3d298038f19c58744a0d660fa75dd4baa33cb55d1011bb2565a2a8c2381728924564cb909e37c205a23f21b521b23bd057993afd43ae4da0b2f9d47"
+        # For tools/build_web_template.sh.
+        SOURCE_SHA512: "27bab3cba3963bd19dcb8d7684e48ddf3c9623ccc94bad23f6f1ada8cf55596178f2aa60508e62172b707c88401efd3c4b8f10245a1adbbcd32599d0fb961c47"
       run: |
         base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
         editor="Godot_v${GODOT_VERSION}_linux.x86_64"
@@ -29,3 +31,5 @@ runs:
         rm "$templates"
         echo "GODOT=$RUNNER_TEMP/godot/$editor" >> "$GITHUB_ENV"
         echo "GODOT_TAG=$GODOT_VERSION" >> "$GITHUB_ENV"
+        echo "GODOT_SOURCE_SHA512=$SOURCE_SHA512" >> "$GITHUB_ENV"
+        echo "WEB_TEMPLATE=$destination/web_dlink_nothreads_release.zip" >> "$GITHUB_ENV"

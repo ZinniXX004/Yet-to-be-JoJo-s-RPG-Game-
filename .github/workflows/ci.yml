@@ -81,6 +81,8 @@ jobs:
         with:
           workspaces: src
           key: core-${{ matrix.os }}
+          # A pull request reads the caches of development. Its own copies would push them out of the 10 GB limit.
+          save-if: ${{ github.ref == 'refs/heads/development' }}
       - name: Clippy
         run: cargo clippy -p rpg-core --all-targets --all-features -- -D warnings
       - name: Tests
@@ -103,6 +105,7 @@ jobs:
         with:
           workspaces: src
           key: balance-ubuntu-latest
+          save-if: ${{ github.ref == 'refs/heads/development' }}
       # The gate is tests/balance_bounds.rs in `core`; this prints the full table for reviewers.
       # No arguments: an override would measure something other than the shipped game.
       - name: Every encounter inside its declared band
@@ -229,6 +232,7 @@ jobs:
         with:
           workspaces: src
           key: bridge-${{ matrix.os }}
+          save-if: ${{ github.ref == 'refs/heads/development' }}
       # Only our crate: warnings in the generated gdext bindings are not ours to fix.
       - name: Clippy
         run: cargo clippy -p rpg-bridge --all-targets -- -D warnings
@@ -256,6 +260,7 @@ jobs:
         with:
           workspaces: src
           key: godot-ubuntu-latest
+          save-if: ${{ github.ref == 'refs/heads/development' }}
       - uses: ./.github/actions/godot
       # Fails on a non-zero exit, a battle without an outcome, or any ERROR or WARNING on the console.
       - name: Every encounter plays to an outcome in Godot
@@ -270,7 +275,7 @@ jobs:
   web:
     name: web (Chrome, Firefox)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -284,7 +289,17 @@ jobs:
         with:
           workspaces: src
           key: web-ubuntu-latest
+          save-if: ${{ github.ref == 'refs/heads/development' }}
       - uses: ./.github/actions/godot
+      # Replaces the official template with a smaller one. Building it takes a quarter of an hour, so it is kept.
+      - uses: actions/cache@v6
+        id: template
+        with:
+          path: ${{ env.WEB_TEMPLATE }}
+          key: web-template-${{ hashFiles('tools/build_web_template.sh', '.github/actions/godot/action.yml') }}
+      - name: Build the web template
+        if: steps.template.outputs.cache-hit != 'true'
+        run: sh tools/build_web_template.sh "$WEB_TEMPLATE"
       - name: Build the page
         run: sh tools/build_web.sh "$RUNNER_TEMP/web"
       # Both browsers are part of the runner image. With `shell: bash` a failure before the pipe counts.

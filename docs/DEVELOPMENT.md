@@ -339,6 +339,12 @@ sh tools/build_web.sh build/web
 python3 tools/godot_smoke.py --web build/web
 ```
 
+CI first replaces the official web template with one that has no 3D, physics or navigation. The page
+downloads 14 MB with it instead of 18, takes about 60 MB less memory, and looks the same to the
+pixel. `sh tools/build_web_template.sh` builds it in a quarter of an hour, and CI keeps the result
+until that script or the Godot version changes. A feature that needs a part it leaves out works in
+the editor and fails in the `web` job, or only on the page: then switch the part on in the script.
+
 Nobody has tried to build it on Windows. godot-rust calls its web support experimental, so two
 choices are deliberate. The page is built without threads, which is why it needs no special
 server headers. And `godot` stays at `0.5.5`, because
