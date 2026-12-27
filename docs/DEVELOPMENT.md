@@ -307,10 +307,12 @@ does the same with the Linux build; the Windows build is exported and played by
 
 ### 3.5 Building the page
 
-CI's `web` job builds the page on every pull request, plays every encounter in Chrome and on
-the desktop, and fails unless both end on the same line: the outcome, and a digest of every
-event the core sent. The page is an artifact of that job, named `web`. To play it, unpack it
-and serve the folder; a browser refuses to start it from a double-clicked file:
+CI's `web` job builds the page on every pull request, plays every encounter on the desktop, in
+Chrome and in Firefox, and fails unless all end on the same line: the outcome, and a digest of
+every event the core sent. The `safari` job does the same in Safari on macOS. That says nothing
+about sound, speed or a real phone, which a person has to try. The page is an artifact of the
+`web` job, with the same name. To play it, unpack it and serve the folder; a browser refuses to
+start it from a double-clicked file:
 
 ```bat
 cd web
@@ -318,6 +320,14 @@ py -3 -m http.server 8060
 ```
 
 Then open `http://localhost:8060`. The browser keeps the sound off until the first key or click.
+A phone needs the published page, because Godot does not start over plain `http` from another
+computer.
+
+The same comparison runs on Windows, with that folder and any browser:
+
+```bat
+py -3 tools\godot_smoke.py --web web --browser "C:\Program Files\Mozilla Firefox\firefox.exe"
+```
 
 To build it yourself on Linux you need the `rust-src` component, the
 `wasm32-unknown-emscripten` target, the web export templates and
@@ -329,11 +339,14 @@ sh tools/build_web.sh build/web
 python3 tools/godot_smoke.py --web build/web
 ```
 
-Nobody has tried this on Windows. godot-rust calls its web support experimental, so two
+Nobody has tried to build it on Windows. godot-rust calls its web support experimental, so two
 choices are deliberate. The page is built without threads, which is why it needs no special
 server headers. And `godot` stays at `0.5.5`, because
 [`0.5.6` does not compile for the browser](https://github.com/godot-rust/gdext/issues/1731).
 A newer version may go in as soon as the `web` job passes with it.
+
+In a browser `stream_paused = false` starts the music again from a new copy of the whole theme,
+38 MB, even when it was not paused. Set it only on a sound that is paused.
 
 ### Iteration loop
 
@@ -449,8 +462,8 @@ bypassed; the full gate stays a deliberate step before a pull request.
 also carries the Git LFS hooks that `git lfs install` normally writes there.
 Do not delete those files: LFS would stop working without any error.
 
-Two CI jobs cannot be reproduced locally without extra tooling: the `web` job (section 3.5)
-and the Markdown link check. The link check resolves every URL in every `.md` file over
+Three CI jobs cannot be reproduced locally without extra tooling: `web` and `safari` (section
+3.5) and the Markdown link check. The link check resolves every URL in every `.md` file over
 the network, so it fails for reasons that have nothing to do with your change: a slow academic host, a
 rate-limited CDN, or a link to a Git tag that does not exist yet. Exclusions live
 in [`.lycheeignore`](../.lycheeignore), one regex per line, each with the reason

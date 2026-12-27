@@ -8,8 +8,9 @@
 Builds the bridge, copies it and data/ into src/game, imports the project and plays. Fails on a
 non-zero exit, a missing outcome, or any ERROR or WARNING. It says nothing about look or mouse.
 An exported build carries all of that, so it skips those steps and the keyboard run.
-With --web each battle is played here and in Chrome, and both must end on the same line. Chrome comes
-from --chrome, $CHROME or PATH. It says nothing about sound, or about any other browser.
+With --web each battle is played here and in a browser, and both must end on the same line. The
+browser is --browser, $BROWSER, or Chrome from PATH. It says nothing about sound, touch or speed.
+With --expect the lines come from the saved output of such a run, and nothing is played here.
 Godot comes from --godot, $GODOT or PATH. On Windows close the editor first: a loaded DLL cannot
 be replaced, and testing a stale library is the defect this script exists to catch.
 """
@@ -22,12 +23,14 @@ import http.server
 import json
 import os
 import platform
+import queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,7 +40,7 @@ GODOT_PIN = ROOT / ".github" / "actions" / "godot" / "action.yml"
 PROBLEM = re.compile(r"^\s*(?:SCRIPT ERROR|USER ERROR|USER WARNING|ERROR|WARNING):")
 KEYBOARD_DONE = re.compile(r"^\[keyboard\] played (\d+) encounters\s*$", re.MULTILINE)
 FINISHED = re.compile(r"^\[battle\] finished encounter=(\S+) seed=(\d+) outcome=(\S+) digest=(\S+)\s*$")
-CONSOLE = re.compile(r'INFO:CONSOLE:\d+\] "(.*)", source: ')
+EXPECTED = re.compile(r"^  ok   (\S+)\s+seed (\d+)\s+(\S+ \S+)$", re.MULTILINE)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 # A headless battle ends in the first frame. This bounds one that waits for input it never gets;
@@ -198,53 +201,99 @@ def play(launch: list[str], encounter: str, seed: int) -> tuple[bool, str]:
     return True, f"{finished[-1].group(3)} {finished[-1].group(4)}"
 
 
+# Sends each line of the console back here, and goes on to the next battle after a result.
+REPORTER = """<script>(() => {
+const battle = Number(location.search.slice(1));
+let sent = Promise.resolve();
+const send = line => sent = sent.then(() => fetch('/' + battle, {method: 'POST', body: line}));
+for (const level of ['log', 'warn', 'error']) {
+  const show = console[level];
+  console[level] = (...words) => {
+    show.apply(console, words);
+    send(words.join(' '));
+    if (String(words[0]).startsWith('[battle] finished')) sent.then(() => location.replace('/?' + (battle + 1)));
+  };
+}
+addEventListener('error', event => send('Uncaught ' + event.message));
+addEventListener('unhandledrejection', event => send('Uncaught ' + event.reason));
+})()</script>"""
+
+
 class Page(http.server.SimpleHTTPRequestHandler):
-    """Serves the export with no special headers, as a plain host would, and hands the game its arguments."""
+    """Serves the export with no special headers, as a plain host would. `/?0` plays the first battle."""
 
     def do_GET(self) -> None:
         if not self.path.startswith("/?"):
             super().do_GET()
             return
-        page = (Path(self.directory) / "index.html").read_text(encoding="utf-8")
-        # Two frames per game second: Chrome draws in software here, and at normal speed a boss takes minutes.
-        args = ["--fixed-fps", "2", "--", *self.path[2:].split("&"), "--autoplay"]
-        body = page.replace('"args":[]', '"args":' + json.dumps(args)).encode()
+        index = int(self.path[2:])
+        body = b"done"
+        if index < len(self.server.battles):
+            encounter, seed = self.server.battles[index]
+            # Two frames per game second: without a graphics card a boss takes minutes at normal speed.
+            args = ["--fixed-fps", "2", "--", f"--encounter={encounter}", f"--seed={seed}", "--autoplay"]
+            page = (Path(self.directory) / "index.html").read_text(encoding="utf-8")
+            page = page.replace('"args":[]', '"args":' + json.dumps(args)).replace("<head>", "<head>" + REPORTER, 1)
+            body = page.encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self) -> None:
+        line = self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8", errors="replace")
+        self.server.console.put((int(self.path[1:]), line))
+        self.send_response(204)
+        self.end_headers()
+
     def log_message(self, *args: object) -> None:
         pass
 
 
-def play_in_browser(chrome: str, port: int, encounter: str, seed: int) -> tuple[bool, str]:
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-        command = [
-            chrome, "--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
-            "--enable-logging=stderr", "--v=0", "--no-first-run", f"--user-data-dir={profile}",
-            *(["--no-sandbox"] if hasattr(os, "geteuid") and os.geteuid() == 0 else []),
-            f"http://127.0.0.1:{port}/?--encounter={encounter}&--seed={seed}",
-        ]
-        browser = subprocess.Popen(
-            command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, encoding="utf-8", errors="replace"
-        )
-        timer = threading.Timer(BROWSER_TIMEOUT_S, browser.kill)
-        timer.start()
-        lines = []
-        for raw in browser.stderr:
-            message = CONSOLE.search(raw)
-            if message:
-                lines.append(message.group(1))
-                finished = FINISHED.match(lines[-1])
-                if finished or "Uncaught" in lines[-1]:
-                    break
-        else:
-            finished = None
-        timer.cancel()
-        browser.kill()
-        browser.wait()
+# The first lets Firefox draw without a graphics card. The others keep its welcome pages away, because
+# a page behind another one stands still.
+FIREFOX_PREFS = {
+    "webgl.forbid-software": False,
+    "browser.preonboarding.enabled": False,
+    "browser.shell.checkDefaultBrowser": False,
+    "browser.startup.homepage_override.mstone": "ignore",
+    "datareporting.policy.dataSubmissionEnabled": False,
+    "startup.homepage_welcome_url": "about:blank",
+    "termsofuse.bypassNotification": True,
+    "widget.windows.window_occlusion_tracking.enabled": False,
+}
+
+
+def browser_command(browser: str, profile: str, url: str) -> list[str]:
+    name = Path(browser).name.lower()
+    if "safari" in name:
+        return ["open", "-a", browser, url]
+    if "firefox" in name:
+        # Not with --headless, where Firefox has no WebGL: https://bugzilla.mozilla.org/show_bug.cgi?id=1375585
+        prefs = "".join(f"user_pref({json.dumps(key)}, {json.dumps(value)});\n" for key, value in FIREFOX_PREFS.items())
+        (Path(profile) / "user.js").write_text(prefs, encoding="utf-8")
+        return [browser, "--no-remote", "--profile", profile, url]
+    if "chrom" in name:
+        root = ["--no-sandbox"] if hasattr(os, "geteuid") and os.geteuid() == 0 else []
+        software = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+        return [browser, "--headless=new", *software, "--no-first-run", *root, f"--user-data-dir={profile}", url]
+    return [browser, url]
+
+
+def watch(console: queue.Queue, index: int) -> tuple[bool, str]:
+    """How battle number `index` ended, from the lines the page sent."""
+    lines = []
+    finished = None
+    until = time.monotonic() + BROWSER_TIMEOUT_S
+    while not finished and not any("Uncaught" in line for line in lines):
+        try:
+            battle, line = console.get(timeout=max(until - time.monotonic(), 0))
+        except queue.Empty:
+            break
+        if battle == index:
+            lines.append(line)
+            finished = FINISHED.match(line)
     reasons = [line for line in lines if PROBLEM.match(line) or "Uncaught" in line]
     if not finished:
         reasons.append("no '[battle] finished' line in the browser console: " + " | ".join(lines[-3:]))
@@ -253,20 +302,29 @@ def play_in_browser(chrome: str, port: int, encounter: str, seed: int) -> tuple[
     return True, f"{finished.group(3)} {finished.group(4)}"
 
 
-def compare_with_browser(launch: list[str], folder: Path, chrome: str, battles: list[tuple[str, int]]) -> int:
+def compare_with_browser(folder: Path, browser: str, here: dict[tuple[str, int], tuple[bool, str]]) -> int:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Page, directory=str(folder)))
+    server.battles = list(here)
+    server.console = queue.Queue()
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    failures = 0
-    for encounter, seed in battles:
-        here_ok, here = play(launch, encounter, seed)
-        there_ok, there = play_in_browser(chrome, server.server_port, encounter, seed)
-        ok = here_ok and there_ok and here == there
-        print(f"  {'ok  ' if ok else 'FAIL'} {encounter:<26} seed {seed:<6} {there}", flush=True)
-        if not ok:
-            print(f"       here: {here}")
-        failures += 0 if ok else 1
+    right = 0
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        command = browser_command(browser, profile, f"http://127.0.0.1:{server.server_port}/?0")
+        process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for index, (encounter, seed) in enumerate(here):
+            ended, there = watch(server.console, index)
+            ok = ended and here[encounter, seed] == (True, there)
+            print(f"  {'ok  ' if ok else 'FAIL'} {encounter:<26} seed {seed:<6} {there}", flush=True)
+            if not ok:
+                print(f"       here: {here[encounter, seed][1]}")
+            right += ok
+            if not ended:
+                # The page may be stuck here, and each later battle would wait for its timeout.
+                break
+        process.kill()
+        process.wait()
     server.shutdown()
-    return failures
+    return len(here) - right
 
 
 def keyboard_run(godot: Path, expected: int) -> tuple[bool, str]:
@@ -290,7 +348,8 @@ def main() -> int:
     parser.add_argument("--godot", help="path to the Godot binary (else $GODOT, else godot on PATH)")
     parser.add_argument("--exported", type=Path, help="play this exported build instead of the project")
     parser.add_argument("--web", type=Path, help="play this browser export too, and compare it with the project")
-    parser.add_argument("--chrome", help="path to Chrome or Chromium (else $CHROME, else on PATH)")
+    parser.add_argument("--browser", help="browser to start, or Safari on macOS (else $BROWSER, else Chrome on PATH)")
+    parser.add_argument("--expect", type=Path, help="with --web: the saved output of an earlier run, in place of Godot")
     parser.add_argument("--encounter", action="append", help="encounter id; repeatable; default: all")
     parser.add_argument("--seed", type=int, help="seed for every battle; default: each encounter's first seed")
     parser.add_argument("--skip-build", action="store_true", help="use the library already in src/game/bin")
@@ -305,7 +364,11 @@ def main() -> int:
     if args.seed is not None and not 0 <= args.seed < 2**53:
         fail("--seed must be from 0 to 2^53 - 1")
 
-    if args.exported:
+    if args.expect:
+        saved = EXPECTED.findall(args.expect.read_text(encoding="utf-8"))
+        if not args.web or [encounter for encounter, _, _ in saved] != wanted:
+            fail(f"--expect needs --web, and one line in {args.expect} for each of: {', '.join(wanted)}")
+    elif args.exported:
         if not args.exported.is_file():
             fail(f"exported build does not exist: {args.exported}")
         launch = [str(args.exported.resolve())]
@@ -320,13 +383,17 @@ def main() -> int:
         launch = [str(godot), "--path", str(GAME)]
 
     if args.web:
-        chrome = args.chrome or os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
-        if not chrome:
-            fail("Chrome not found. Pass --chrome <path> or set CHROME.")
+        browser = args.browser or os.environ.get("BROWSER") or shutil.which("google-chrome") or shutil.which("chromium")
+        if not browser:
+            fail("Chrome not found. Pass --browser <path> or set BROWSER.")
         if not (args.web / "index.html").is_file():
             fail(f"no index.html in {args.web}. Run sh tools/build_web.sh {args.web} first.")
-        battles = [(e, args.seed if args.seed is not None else int(declared[e]["seeds"][0])) for e in wanted]
-        failures = compare_with_browser(launch, args.web.resolve(), chrome, battles)
+        if args.expect:
+            here = {(encounter, int(seed)): (True, line) for encounter, seed, line in saved}
+        else:
+            battles = [(e, args.seed if args.seed is not None else int(declared[e]["seeds"][0])) for e in wanted]
+            here = {battle: play(launch, *battle) for battle in battles}
+        failures = compare_with_browser(args.web.resolve(), browser, here)
         if failures:
             print(f"\n{failures} of {len(wanted)} encounter(s) did not end in the browser as they do here.")
             return 1

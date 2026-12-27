@@ -71,6 +71,17 @@ static func corner_button(top: float) -> Button:
 	return button
 
 
+## A finger cannot rest on a row to read what it does, so its first tap on one only looks.
+static func look_first(row: Button) -> void:
+	row.focus_entered.connect(func(): row.set_meta("focused", Engine.get_process_frames()))
+	row.gui_input.connect(func(event: InputEvent):
+		# A tap arrives twice, as itself and as a mouse button, and has brought the focus in this very frame.
+		var tapped := event is InputEventScreenTouch or event.device == InputEvent.DEVICE_ID_EMULATION
+		if tapped and row.get_meta("focused", -1) == Engine.get_process_frames():
+			row.accept_event()
+	)
+
+
 ## A filled shape with smooth edges; draw_colored_polygon alone leaves steps.
 static func fill(canvas: CanvasItem, points: PackedVector2Array, color: Color) -> void:
 	# Cut off, or sliding to nothing, a shape can be too thin to fill, and Godot calls that an error.

@@ -215,8 +215,9 @@ func _on_mouse(event: InputEventMouse) -> void:
 	if _dragged >= 0:
 		_set_volume(_dragged, at.x)
 		return
+	# A tap arrives a second time as a touch, which must not reach what lies below the panel.
 	if pressed and (CLOSE.has_point(at) or at.x < _left(at.y)):
-		close()
+		close.call_deferred()
 		return
 	var row := floori((at.y - TOP) / STEP)
 	if row < 0 or row >= _row_count() or at.x < _left(at.y):
@@ -228,7 +229,7 @@ func _on_mouse(event: InputEventMouse) -> void:
 	if row == _rows.size():
 		# A finger has to tap twice, so nobody leaves by a slip.
 		if chosen:
-			_confirm()
+			_confirm.call_deferred()
 	elif _rows[row][2].is_empty():
 		if at.x > CHOICES_LEFT - CELL:
 			_dragged = row

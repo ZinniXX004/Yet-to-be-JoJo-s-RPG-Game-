@@ -82,6 +82,7 @@ func _add_row(index: int) -> void:
 	var matchup: Dictionary = _matchups[index]
 	var row := _make_row(_list, String(matchup.get("name", matchup.get("id", "?"))))
 	row.focus_entered.connect(_select.bind(index))
+	Palette.look_first(row)
 	row.pressed.connect(func(): _start_battle(String(matchup.get("id", ""))))
 
 

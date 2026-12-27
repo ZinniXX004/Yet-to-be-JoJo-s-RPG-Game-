@@ -488,6 +488,7 @@ func _add_row(label: String, cost: String, on_pressed: Callable, on_focus: Calla
 	row.pressed.connect(sound.play.bind("choose"))
 	row.pressed.connect(on_pressed)
 	row.mouse_entered.connect(row.grab_focus)
+	Palette.look_first(row)
 	row.focus_exited.connect(_paint_row.bind(row, cost_label, false))
 	row.focus_entered.connect(func():
 		_paint_row(row, cost_label, true)

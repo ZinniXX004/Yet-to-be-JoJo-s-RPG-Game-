@@ -38,7 +38,7 @@ Choose Play, then a battle. On your turn, choose a command, then a target.
 | Esc | Go back, or open the settings in a battle |
 | S | Settings: sound, contrast, motion, battle speed, full screen, and a way out of a battle |
 | M | All sound off and on |
-| Mouse | Everything the keyboard does |
+| Mouse or finger | Everything the keyboard does. The first tap on a command only shows what it does |
 
 ## How the code is split
 

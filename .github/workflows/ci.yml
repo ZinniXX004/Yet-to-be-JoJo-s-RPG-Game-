@@ -268,7 +268,7 @@ jobs:
           python tools/godot_smoke.py --exported "$RUNNER_TEMP/export/jojo-rpg.x86_64"
 
   web:
-    name: web (Chrome)
+    name: web (Chrome, Firefox)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -287,9 +287,13 @@ jobs:
       - uses: ./.github/actions/godot
       - name: Build the page
         run: sh tools/build_web.sh "$RUNNER_TEMP/web"
-      # Chrome is part of the runner image.
+      # Both browsers are part of the runner image. With `shell: bash` a failure before the pipe counts.
       - name: Every encounter ends in Chrome as on the desktop
-        run: python tools/godot_smoke.py --web "$RUNNER_TEMP/web"
+        shell: bash
+        run: python tools/godot_smoke.py --web "$RUNNER_TEMP/web" | tee "$RUNNER_TEMP/battles.txt"
+      # In a window nobody sees, because Firefox has no WebGL without one.
+      - name: Every encounter ends in Firefox as on the desktop
+        run: xvfb-run -a python tools/godot_smoke.py --web "$RUNNER_TEMP/web" --browser firefox --expect "$RUNNER_TEMP/battles.txt"
       # To play it: unpack, then `python -m http.server` in the folder.
       - uses: actions/upload-artifact@v7
         with:
@@ -297,6 +301,28 @@ jobs:
           path: ${{ runner.temp }}/web
           retention-days: 7
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: battles
+          path: ${{ runner.temp }}/battles.txt
+          retention-days: 7
+          if-no-files-found: error
+
+  safari:
+    name: web (Safari)
+    needs: web
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}
+      - name: Every encounter ends in Safari as on the desktop
+        run: python tools/godot_smoke.py --web "$RUNNER_TEMP/web" --browser Safari --expect "$RUNNER_TEMP/battles/battles.txt"
 
   audit:
     name: supply chain
@@ -349,7 +375,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [format, content, core, balance, bridge, godot, web, audit, spelling, links]
+    needs: [format, content, core, balance, bridge, godot, web, safari, audit, spelling, links]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

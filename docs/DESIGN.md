@@ -171,6 +171,8 @@ happened in the largest type on the screen. Enter or a click ends it early.
 - The focused command shows its one-sentence description, target and SP left.
 
 - What a key does, a click does. A volume can be dragged.
+- A finger cannot rest on a row to read it. So its first tap on an encounter, a command or a
+  target only puts it in focus, and the second one confirms.
 
 ## Out of bounds
 
