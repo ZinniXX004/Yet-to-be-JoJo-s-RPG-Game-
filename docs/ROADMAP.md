@@ -90,7 +90,7 @@ for the figures of `1.0.0`.
 | A skill is a downgrade the AI still picks | Its user's damage per battle falls while the skill is used constantly | Compare it with the free attack; usage is not proof |
 | Longer fights stall | `no_encounter_stalls` fails on the turn limit | Shorten the fight in content |
 | Godot misses a new event | The console warns about an event with no case, and the smoke test fails | Add the case in `battle_view.gd` |
-| The page reloads by itself on an iPhone | It takes too much memory: 550 to 650 MB in Chrome and 1 GB in WebKit during a boss fight | Set `audio/driver/mix_rate.web` to 32000 first. It saves about 50 MB, but nobody has heard it on an iPhone |
+| The page reloads by itself on an iPhone | It takes too much memory: 500 to 600 MB in Chrome and 900 MB in WebKit during a boss fight | Set `audio/driver/mix_rate.web` to 32000 first. It saves about 50 MB, but nobody has heard it on an iPhone |
 | godot-rust stops compiling for the browser | The `web` job fails on a Dependabot pull request, as `0.5.6` would have | Stay on the last version that passes |
 | A seed reaches 2^53 | A battle started from GDScript does not replay | Keep seeds below 2^53, or pass them as strings |
 

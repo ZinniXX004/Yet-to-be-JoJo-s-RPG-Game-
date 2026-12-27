@@ -25,7 +25,7 @@ with its archives. A section here without a tag is not a release.
   second one confirms. A phone held upright is asked to turn.
 - **The game builds for the browser.** CI exports the page, plays all seven battles in Chrome,
   Firefox and Safari and on the desktop, and fails unless every event is the same. The page is
-  a download of 18 MB.
+  a download of 14 MB, because its engine leaves out 3D and other parts the game never uses.
 - **Each release publishes the page.** The release workflow plays all seven battles in Chrome
   first and then puts the page on GitHub Pages. While the game loads, the page says that this
   is an unofficial fan project and links to the licences.
