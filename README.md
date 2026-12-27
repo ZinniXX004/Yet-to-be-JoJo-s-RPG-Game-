@@ -29,14 +29,15 @@ extract all of it, and start `jojo-rpg.exe` or `./jojo-rpg.x86_64`. The builds a
 not signed, so Windows may ask first: choose *More info*, then *Run anyway*. On
 macOS, [build it](#how-to-build-it).
 
-Pick a battle on the title screen. On your turn, choose a command, then a target.
+Choose Play, then a battle. On your turn, choose a command, then a target.
 
 | Input | What it does |
 | --- | --- |
 | Arrow keys | Move through a menu |
 | Enter | Confirm, or end a scene early |
-| Esc | Go back |
-| M | Sound on, music off, sound off |
+| Esc | Go back, or open the settings in a battle |
+| S | Settings: sound, contrast, motion, battle speed, full screen, and a way out of a battle |
+| M | All sound off and on |
 | Mouse | Everything the keyboard does |
 
 ## How the code is split

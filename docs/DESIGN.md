@@ -30,7 +30,8 @@ being aimed at. Everyone else is ink on paper. Colour therefore always answers
 "who, and at whom". Paper on an accent needs an ink outline or an ink box; alone it
 fails contrast. When an action reaches several fighters, each of them has the
 word "Target" and only the first is in colour. The result is the one moment that breaks
-this rule: everyone who still stands on the winning side is in colour.
+this rule: everyone who still stands on the winning side is in colour. The main menu shows
+two fighters in colour as well, the two who can stop time.
 
 Colour never carries a meaning alone. The target also has the word "Target", the
 acting fighter also has the larger panel and the first place in the turn order. A
@@ -39,6 +40,11 @@ fighter at a quarter of the HP or less has the words "Low HP".
 **A frozen fighter's panel is printed in negative** until the freeze ends. Its ground
 and its ink trade places, so every contrast above holds and nobody gets a new
 colour. The panel also says "frozen" and for how many ticks.
+
+**High contrast** is a setting. Ink becomes black, paper white, and the accents move with
+them, so nothing else changes. Text then has a contrast of 7:1 or more everywhere, where it
+is 5.7:1 or more without it. The lowest are a command that costs too much and ink on
+Diavolo's red.
 
 ## Type
 
@@ -100,6 +106,18 @@ happened in the largest type on the screen. Enter or a click ends it early.
   Stand throws flies past in front of it and is gone when the pattern is complete.
 - A skill without a pattern keeps the speed lines, so new content still needs no code.
 
+## Menus
+
+- The main menu is Play, Settings and Quit, with Play in focus. A browser has no Quit. From
+  there Enter twice leads into a battle: **a new player is never more than two keys away
+  from the first command.**
+- The list describes the encounter in focus. Esc or its button goes back to the main menu.
+- The settings slide in from the right over any screen, and the battle stands still behind
+  them. `S` or the button at the lower right opens them, and so does Esc in a battle while no
+  target is being chosen. There a battle can also be left before it is over.
+- Every setting holds at once and is remembered. Difficulty is not a setting, because each
+  level would need its own win-rate bands.
+
 ## Motion
 
 - Damage lands large and tilted on the panel that took it, then leaves. The figure is knocked
@@ -111,9 +129,11 @@ happened in the largest type on the screen. Enter or a click ends it early.
   ([WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)).
   Pieces come one after another and stay, nothing spins fast, and large letters do not sweep
   over the picture. Only a recording shows whether a new pattern keeps to this.
-- The system's reduce-motion setting shows every moment and pattern complete at once, with
-  the same sounds, and time is erased without breaking the battle or moving the music. Godot
-  reads it on Windows and macOS.
+- Reduced motion shows every moment and pattern complete at once, with the same sounds, and
+  time is erased without breaking the battle or moving the music. The system decides, on
+  Windows, on macOS and in a browser, unless the player has chosen in the settings.
+- The fast battle speed runs everything 1.6 times as fast but the sounds. It keeps to the
+  limit above.
 - Nothing on screen loops while the player is choosing.
 
 ## Sound
@@ -138,8 +158,9 @@ happened in the largest type on the screen. Enter or a click ends it early.
   level the music stays under 90% of the time.
 - A browser has no dip and no limiter. There the music is 6 dB lower and everything another
   3 dB, so the effects stay clear and nothing goes past full scale.
-- `M`, or the button at the lower right, steps through sound on, music off and sound off.
-  The game remembers the choice.
+- `M` turns all sound off and on, anywhere. Music and effects each have a volume in ten
+  steps, and at 50% they seem half as loud. The music plays on under the settings, so a
+  change can be heard.
 - Every file is CC0 and is listed in
   [`SOURCES.md`](../src/game/audio/SOURCES.md) with its origin.
 
@@ -148,6 +169,8 @@ happened in the largest type on the screen. Enter or a click ends it early.
 - A menu always opens with an item focused. Arrows move, Enter confirms, Esc
   goes back. The mouse does everything the keyboard does.
 - The focused command shows its one-sentence description, target and SP left.
+
+- What a key does, a click does. A volume can be dragged.
 
 ## Out of bounds
 
