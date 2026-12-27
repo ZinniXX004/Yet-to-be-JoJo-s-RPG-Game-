@@ -7,7 +7,9 @@ file is missing from this page.
 
 The effects are from three packs by [Kenney](https://kenney.nl), and each pack's own
 licence file says CC0. All files were downloaded on 2026-12-23. These were renamed and not
-changed:
+changed, except that the three themes were encoded again on 2026-12-27, from about 280 to
+160 kbit/s, with `ffmpeg -i old.ogg -map_metadata -1 -c:a libvorbis -q:a 5 new.ogg`. Start
+from the originals if they have to change again, because each round costs some quality:
 
 | File | Original | Source |
 | --- | --- | --- |

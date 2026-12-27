@@ -56,6 +56,18 @@ Diavolo's red.
 Both are under the SIL Open Font License 1.1. The licence files ship beside the
 fonts. Nothing below 15 px at 1280 x 720. Sentence case, no wide tracking.
 
+Dela Gothic One comes with 9,000 characters, most of them Japanese, that the game never
+shows. The file here holds Latin letters, figures and punctuation only, 53 KB instead of
+2.5 MB, and `tools/godot_smoke.py` fails when the content needs a character it lacks. Then
+`pip install fonttools`, and cut the [original](https://github.com/syakuzen/DelaGothic) again
+with a longer list:
+
+```sh
+pyftsubset original.ttf --output-file=src/game/fonts/DelaGothicOne-Regular.ttf \
+  --layout-features="*" --name-IDs="*" --notdef-outline --glyph-names \
+  --unicodes="U+0020-024F,U+2010-205E,U+20A0-20BF,U+2100-214F,U+2190-2193,U+2212,U+25A0-25CF"
+```
+
 ## Panels
 
 - The party stands left, the foes right. The gutters lean the same way everywhere.
@@ -134,7 +146,8 @@ happened in the largest type on the screen. Enter or a click ends it early.
   Windows, on macOS and in a browser, unless the player has chosen in the settings.
 - The fast battle speed runs everything 1.6 times as fast but the sounds. It keeps to the
   limit above.
-- Nothing on screen loops while the player is choosing.
+- Nothing on screen loops while the player is choosing. The engine then draws nothing at
+  all, which spares the battery of a phone.
 
 ## Sound
 

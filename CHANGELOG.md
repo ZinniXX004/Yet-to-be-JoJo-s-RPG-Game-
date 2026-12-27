@@ -24,7 +24,8 @@ with its archives. A section here without a tag is not a release.
 - **A finger can play.** The first tap on an encounter or a command shows what it is, and the
   second one confirms. A phone held upright is asked to turn.
 - **The game builds for the browser.** CI exports the page, plays all seven battles in Chrome,
-  Firefox and Safari and on the desktop, and fails unless every event is the same.
+  Firefox and Safari and on the desktop, and fails unless every event is the same. The page is
+  a download of 18 MB.
 - **Each release publishes the page.** The release workflow plays all seven battles in Chrome
   first and then puts the page on GitHub Pages. While the game loads, the page says that this
   is an unofficial fan project and links to the licences.
@@ -95,6 +96,9 @@ with its archives. A section here without a tag is not a release.
 
 ### Changed
 
+- **Nothing is drawn while nothing changes,** so a laptop or a phone rests while the player
+  thinks.
+- **The display font holds only the letters that the game shows,** 53 KB instead of 2.5 MB.
 - **godot-rust goes back from 0.5.6 to 0.5.5,** because 0.5.6 does not compile for the browser.
 - **Nobody dodges in stopped time.** An attack on a frozen fighter always lands, unless that
   fighter can stop time too, as Jotaro and Dio can. It helped Dio most, so he has 1,670 HP and

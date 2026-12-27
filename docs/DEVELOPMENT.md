@@ -348,6 +348,9 @@ A newer version may go in as soon as the `web` job passes with it.
 In a browser `stream_paused = false` starts the music again from a new copy of the whole theme,
 38 MB, even when it was not paused. Set it only on a sound that is paused.
 
+`low_processor_mode` in `project.godot` draws a frame only when something on screen has changed.
+Its wait between frames is 0 in a browser, where waiting keeps the processor busy.
+
 ### Iteration loop
 
 ```powershell
