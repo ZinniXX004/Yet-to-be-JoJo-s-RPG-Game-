@@ -21,6 +21,11 @@ commands always replay the same battle.
   <img src="docs/assets/battle-dio-boss.png" width="88%" alt="The battle screen in the middle of a boss fight: turn order at the top, the party of four on the left, two foes on the right, the damage on the foe just hit, and the battle log">
 </div>
 
+Half a minute from two boss fights, with sound. Jotaro stops time, Dio answers with a stop of
+his own, and Diavolo erases a moment altogether:
+
+https://github.com/user-attachments/assets/168c8ba5-a720-4555-9063-6def0fa5b08f
+
 ## How to play
 
 Download the Windows or Linux archive from the
