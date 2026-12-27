@@ -218,6 +218,10 @@ func _check_moments(id: String) -> void:
 	battle._fighters[0]["hp"] += 1
 	battle._refresh()
 	_check(not _title._sound._slowed, "%s: the music stays slow after a stop" % id)
+	# As for a player who leaves while time is erased.
+	_title._sound.break_time()
+	_title._sound.let_time_run()
+	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "%s: the music stays silent" % id)
 	battle._advance()
 	_check(battle._fighters[0].has("bar"), "%s: a bar jumps instead of sliding" % id)
 	# A stop freezes everyone in one instant, so only the last of them is waited for.

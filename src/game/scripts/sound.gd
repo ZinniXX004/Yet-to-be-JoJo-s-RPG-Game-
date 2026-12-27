@@ -59,13 +59,13 @@ const ERASED_SECONDS := 6.0
 
 # Quitting while a sound plays makes Godot report leaks, and a headless run fails on any warning.
 var _silent := DisplayServer.get_name() == "headless"
-var _players: Dictionary = {}
 var _heard: Dictionary = {}
+var _played := 0
+var _break: AudioStreamPlayer
 var _music := AudioStreamPlayer.new()
 var _rise: Tween
 var _wind: Tween
 var _slowed := false
-var _erased := false
 var _music_most := 1.0
 var _focused: Control
 
@@ -74,22 +74,6 @@ func _ready() -> void:
 	# The music plays on under the settings, so a volume can be heard while it changes.
 	process_mode = PROCESS_MODE_ALWAYS
 	_make_buses()
-	for id in EFFECTS:
-		var pool := AudioStreamRandomizer.new()
-		for stream in EFFECTS[id][0]:
-			pool.add_stream(-1, stream)
-		var player := AudioStreamPlayer.new()
-		player.stream = pool
-		player.volume_db = EFFECTS[id][1]
-		player.pitch_scale = EFFECTS[id][2] if EFFECTS[id].size() > 2 else 1.0
-		if id.begins_with("skill."):
-			# Many blows in a row are not all the same blow.
-			pool.random_pitch = 1.12
-		player.max_polyphony = 6
-		# Steps through a menu come too fast for the music to dip at each one.
-		player.bus = "Menu" if id == "move" else "Effects"
-		add_child(player)
-		_players[id] = player
 	_music.bus = "Music"
 	add_child(_music)
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
@@ -97,9 +81,10 @@ func _ready() -> void:
 
 # The music dips by 6 to 9 dB while an effect plays. Without this its guitars cover the hits.
 func _make_buses() -> void:
-	for bus in ["Music", "Effects", "Menu"]:
-		AudioServer.add_bus()
-		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	# Not with `add_bus`: in a browser it mixes up their order, and the effects then turn the music down too.
+	AudioServer.bus_count = 4
+	for i in 3:
+		AudioServer.set_bus_name(i + 1, ["Music", "Effects", "Menu"][i])
 	var dip := AudioEffectCompressor.new()
 	dip.sidechain = "Effects"
 	dip.threshold = -40.0
@@ -110,7 +95,7 @@ func _make_buses() -> void:
 	# The blows of a barrage overlap, and with a critical hit on top they would go past full scale.
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	# A browser plays samples without bus effects, so lower volumes stand in for the dip and the limiter.
-	# Streams would have both, but they stutter whenever a frame takes too long.
+	# Streams would have both, but they break up whenever a frame takes longer than 43 ms.
 	if OS.has_feature("web"):
 		_music_most = db_to_linear(-6.0)
 		AudioServer.set_bus_volume_db(0, -3.0)
@@ -132,47 +117,70 @@ func event_shown(event: Dictionary) -> void:
 # The same sound twice in one frame is only louder, as when a stop freezes four fighters at once.
 func play(id: String) -> void:
 	var frame := Engine.get_process_frames()
-	if _players.has(id) and not _silent and _heard.get(id) != frame:
-		_heard[id] = frame
-		_players[id].play()
+	if _silent or not EFFECTS.has(id) or _heard.get(id) == frame:
+		return
+	_heard[id] = frame
+	_played += 1
+	var sound: Array = EFFECTS[id]
+	# Not an AudioStreamRandomizer: a browser plays that as a stream.
+	var player := AudioStreamPlayer.new()
+	player.stream = sound[0][_played % sound[0].size()]
+	player.volume_db = sound[1]
+	player.pitch_scale = sound[2] if sound.size() > 2 else 1.0
+	if id.begins_with("skill."):
+		# Many blows in a row are not all the same blow.
+		player.pitch_scale *= randf_range(1.0 / 1.12, 1.12)
+	# Steps through a menu come too fast for the music to dip at each one.
+	player.bus = "Menu" if id == "move" else "Effects"
+	player.finished.connect(player.queue_free)
+	add_child(player)
+	player.play()
+	if id == "skill.erase_time":
+		_break = player
 
 
-## The music winds down like a tape until it stands still.
+## The music winds down like a tape until nothing is left of it.
 func stop_time() -> void:
 	play("time_slows")
 	_wind_music(0.02, 0.7)
-	_wind.tween_property(_music, "stream_paused", true, 0.0)
+	_wind.tween_callback(_hush.bind(true))
 
 
 ## It drags for as long as somebody is frozen, and then runs again.
 func let_time_drag() -> void:
-	_music.stream_paused = false
+	_hush(false)
 	_wind_music(DRAG, 0.6)
 
 
 func let_time_run() -> void:
 	# Whoever leaves a battle while time is erased is not there to mend it.
-	if _erased:
-		mend_time()
-	# Only when it was paused: in a browser this starts the music again from a copy of the whole theme.
+	_end_break()
 	if _slowed:
-		_music.stream_paused = false
 		_wind_music(1.0, 0.6)
 
 
 ## Nothing but the break itself is heard until `mend_time`, and then the music has moved on.
 func break_time() -> void:
-	_erased = true
-	_music.stream_paused = true
+	_hush(true)
 	play("skill.erase_time")
 
 
 func mend_time() -> void:
-	_erased = false
-	_players["skill.erase_time"].stop()
-	_music.stream_paused = false
-	if _music.playing:
+	_end_break()
+	# In a browser the time the break took is jump enough, because a seek makes a new copy of the theme there.
+	if _music.playing and not OS.has_feature("web"):
 		_music.seek(fposmod(_music.get_playback_position() + ERASED_SECONDS, _music.stream.get_length()))
+
+
+func _end_break() -> void:
+	if is_instance_valid(_break):
+		_break.queue_free()
+	_hush(false)
+
+
+# The music plays on unheard. A pause would cost a browser a new copy of the theme at its end, about 40 MB.
+func _hush(on: bool) -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), on)
 
 
 func _wind_music(speed: float, seconds: float) -> void:

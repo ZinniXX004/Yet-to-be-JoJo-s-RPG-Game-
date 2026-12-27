@@ -163,6 +163,7 @@ happened in the largest type on the screen. Enter or a click ends it early.
   tape and stands still, then it drags at half speed until nobody is frozen. Silence for that
   long would sound like a fault, because a player can take a minute over those turns. When
   time is erased only the break is heard, and the music goes on six seconds further along.
+  In a browser it goes on as far along as the break was long.
 - Music is quiet on the title screen and after a result, and rises over three seconds when
   a battle starts. Both bosses have their own theme; the other fights share two.
 - Every effect stands clear of the music, which dips while one plays. In a battle each is
