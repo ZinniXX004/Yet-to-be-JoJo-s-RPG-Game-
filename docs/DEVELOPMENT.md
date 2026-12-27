@@ -345,8 +345,14 @@ server headers. And `godot` stays at `0.5.5`, because
 [`0.5.6` does not compile for the browser](https://github.com/godot-rust/gdext/issues/1731).
 A newer version may go in as soon as the `web` job passes with it.
 
-In a browser `stream_paused = false` starts the music again from a new copy of the whole theme,
-38 MB, even when it was not paused. Set it only on a sound that is paused.
+In a browser the engine unpacks a sound before it plays, about 40 MB for a theme, and each start,
+seek and end of a pause makes one more copy that stays until the browser cleans up. So `sound.gd`
+mutes the music and never pauses it. An `AudioStreamRandomizer` cannot be unpacked: it plays as a
+stream, which breaks up whenever a frame takes longer than 43 ms. And `AudioServer.add_bus()` puts
+the buses in another order than on the desktop, so set `AudioServer.bus_count`.
+
+`low_processor_mode` in `project.godot` draws a frame only when something on screen has changed.
+Its wait between frames is 0 in a browser, where waiting keeps the processor busy.
 
 ### Iteration loop
 

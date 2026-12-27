@@ -7,6 +7,7 @@ extends SceneTree
 ## is the defect it looks for.
 
 const Settings := preload("res://scripts/settings.gd")
+const Palette := preload("res://scripts/palette.gd")
 const MAX_KEYS_PER_BATTLE := 3000
 # Points on the way of a pattern or a moment, where a shape that cannot be filled would be an error.
 const WAY := [0.0, 0.1, 0.3, 0.5, 0.7, 0.9]
@@ -29,6 +30,7 @@ func _run() -> void:
 	await _frames(2)
 	var count: int = _title._matchups.size()
 	_check(count > 0, "the title lists no encounters")
+	_check_letters()
 	await _check_front()
 	await _check_settings()
 	await _check_leaving()
@@ -41,6 +43,13 @@ func _run() -> void:
 	if not _failed:
 		print("[keyboard] played %d encounters" % count)
 	quit(1 if _failed else 0)
+
+
+# The display face was cut down to Latin letters, and a browser has no other font to take one from.
+func _check_letters() -> void:
+	for file in DirAccess.get_files_at("res://data"):
+		for letter in FileAccess.get_file_as_string("res://data/" + file):
+			_check(letter == "\n" or Palette.DISPLAY.has_char(letter.unicode_at(0)), "%s: the display face has no '%s'" % [file, letter])
 
 
 # From the start to the first command it takes Enter twice, so a new player is not held up.
@@ -209,6 +218,10 @@ func _check_moments(id: String) -> void:
 	battle._fighters[0]["hp"] += 1
 	battle._refresh()
 	_check(not _title._sound._slowed, "%s: the music stays slow after a stop" % id)
+	# As for a player who leaves while time is erased.
+	_title._sound.break_time()
+	_title._sound.let_time_run()
+	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "%s: the music stays silent" % id)
 	battle._advance()
 	_check(battle._fighters[0].has("bar"), "%s: a bar jumps instead of sliding" % id)
 	# A stop freezes everyone in one instant, so only the last of them is waited for.
