@@ -2,11 +2,6 @@ extends Node
 ## Every sound in the game. A child of the title screen, which outlives each battle.
 ## Not an autoload: one that preloads audio fails the first import of a fresh checkout.
 
-enum Mode { ON, MUSIC_OFF, OFF }
-
-const MODE_NAMES := ["Sound on (M)", "Music off (M)", "Sound off (M)"]
-const SETTINGS := "user://settings.cfg"
-
 const BOSS := preload("res://audio/boss_theme.ogg")
 const HEAT := preload("res://audio/heat_theme.ogg")
 const SPACE := preload("res://audio/space_theme.ogg")
@@ -62,8 +57,6 @@ const DRAG := 0.5
 # How far the music is ahead when a stretch of time has been erased.
 const ERASED_SECONDS := 6.0
 
-var mode: Mode = Mode.ON
-
 # Quitting while a sound plays makes Godot report leaks, and a headless run fails on any warning.
 var _silent := DisplayServer.get_name() == "headless"
 var _players: Dictionary = {}
@@ -72,10 +65,14 @@ var _music := AudioStreamPlayer.new()
 var _rise: Tween
 var _wind: Tween
 var _slowed := false
+var _erased := false
+var _music_most := 1.0
 var _focused: Control
 
 
 func _ready() -> void:
+	# The music plays on under the settings, so a volume can be heard while it changes.
+	process_mode = PROCESS_MODE_ALWAYS
 	_make_buses()
 	for id in EFFECTS:
 		var pool := AudioStreamRandomizer.new()
@@ -90,22 +87,17 @@ func _ready() -> void:
 			pool.random_pitch = 1.12
 		player.max_polyphony = 6
 		# Steps through a menu come too fast for the music to dip at each one.
-		player.bus = "Master" if id == "move" else "Effects"
+		player.bus = "Menu" if id == "move" else "Effects"
 		add_child(player)
 		_players[id] = player
 	_music.bus = "Music"
 	add_child(_music)
-	if not _silent:
-		var settings := ConfigFile.new()
-		if settings.load(SETTINGS) == OK:
-			mode = clampi(int(settings.get_value("sound", "mode", Mode.ON)), Mode.ON, Mode.OFF) as Mode
-	_apply_mode()
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 
 
 # The music dips by 6 to 9 dB while an effect plays. Without this its guitars cover the hits.
 func _make_buses() -> void:
-	for bus in ["Music", "Effects"]:
+	for bus in ["Music", "Effects", "Menu"]:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 	var dip := AudioEffectCompressor.new()
@@ -120,14 +112,16 @@ func _make_buses() -> void:
 	# A browser plays samples without bus effects, so lower volumes stand in for the dip and the limiter.
 	# Streams would have both, but they stutter whenever a frame takes too long.
 	if OS.has_feature("web"):
-		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), -6.0)
+		_music_most = db_to_linear(-6.0)
 		AudioServer.set_bus_volume_db(0, -3.0)
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_pressed() and not event.is_echo() and event.keycode == KEY_M:
-		get_viewport().set_input_as_handled()
-		next_mode()
+## Both volumes go from 0 to 1. With this exponent a sound at 0.5 seems half as loud.
+func set_volumes(on: bool, music: float, effects: float) -> void:
+	AudioServer.set_bus_mute(0, not on)
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index("Music"), _music_most * pow(music, 1.66))
+	for bus in ["Effects", "Menu"]:
+		AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(bus), pow(effects, 1.66))
 
 
 func event_shown(event: Dictionary) -> void:
@@ -157,6 +151,10 @@ func let_time_drag() -> void:
 
 
 func let_time_run() -> void:
+	# Whoever leaves a battle while time is erased is not there to mend it.
+	if _erased:
+		mend_time()
+	# Only when it was paused: in a browser this starts the music again from a copy of the whole theme.
 	if _slowed:
 		_music.stream_paused = false
 		_wind_music(1.0, 0.6)
@@ -164,11 +162,13 @@ func let_time_run() -> void:
 
 ## Nothing but the break itself is heard until `mend_time`, and then the music has moved on.
 func break_time() -> void:
+	_erased = true
 	_music.stream_paused = true
 	play("skill.erase_time")
 
 
 func mend_time() -> void:
+	_erased = false
 	_players["skill.erase_time"].stop()
 	_music.stream_paused = false
 	if _music.playing:
@@ -196,32 +196,6 @@ func play_theme(encounter_id: String, volume: float) -> void:
 		_rise.kill()
 	_rise = create_tween()
 	_rise.tween_property(_music, "volume_linear", volume, RISE_SECONDS)
-
-
-func next_mode() -> void:
-	mode = (mode + 1) % Mode.size() as Mode
-	_apply_mode()
-	get_tree().set_group("sound_buttons", "text", MODE_NAMES[mode])
-	if _silent:
-		return
-	var settings := ConfigFile.new()
-	settings.set_value("sound", "mode", mode)
-	settings.save(SETTINGS)
-
-
-## The mouse's way to the M key. It takes no focus, so the arrow keys pass it by.
-func make_button() -> Button:
-	var button := Button.new()
-	button.text = MODE_NAMES[mode]
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_to_group("sound_buttons")
-	button.pressed.connect(next_mode)
-	return button
-
-
-func _apply_mode() -> void:
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), mode != Mode.ON)
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), mode == Mode.OFF)
 
 
 # Only a step inside one menu is a move; a menu that opens focuses its first row by itself.

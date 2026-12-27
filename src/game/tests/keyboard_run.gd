@@ -1,10 +1,12 @@
 extends SceneTree
-## Plays the game with simulated keys only: every encounter from the title
-## screen to its result and back. tools/godot_smoke.py runs it.
+## Plays the game with simulated keys: the main menu, the settings, and every encounter from the
+## list to its result and back. Only the settings are tried with the mouse too.
+## tools/godot_smoke.py runs it.
 ##
 ## It never sets focus itself, because a menu that opens without a focused item
 ## is the defect it looks for.
 
+const Settings := preload("res://scripts/settings.gd")
 const MAX_KEYS_PER_BATTLE := 3000
 # Points on the way of a pattern or a moment, where a shape that cannot be filled would be an error.
 const WAY := [0.0, 0.1, 0.3, 0.5, 0.7, 0.9]
@@ -15,6 +17,9 @@ var _restore_checked := false
 
 
 func _initialize() -> void:
+	Settings.file = "user://keyboard_run.cfg"
+	if FileAccess.file_exists(Settings.file):
+		DirAccess.remove_absolute(Settings.file)
 	_title = load("res://scenes/title.tscn").instantiate()
 	root.add_child(_title)
 	_run()
@@ -24,7 +29,9 @@ func _run() -> void:
 	await _frames(2)
 	var count: int = _title._matchups.size()
 	_check(count > 0, "the title lists no encounters")
-	await _check_sound_key()
+	await _check_front()
+	await _check_settings()
+	await _check_leaving()
 	for index in count:
 		if _failed:
 			break
@@ -35,14 +42,90 @@ func _run() -> void:
 	quit(1 if _failed else 0)
 
 
-func _check_sound_key() -> void:
-	var button: Button = get_first_node_in_group("sound_buttons")
-	var seen: Array = [button.text]
-	for i in 3:
-		await _press(KEY_M)
-		seen.append(button.text)
-	_check(seen[0] != seen[1] and seen[1] != seen[2] and seen[2] != seen[0], "M does not change the sound")
-	_check(seen[0] == seen[3], "three presses of M do not return to the first sound setting")
+# From the start to the first command it takes Enter twice, so a new player is not held up.
+func _check_front() -> void:
+	_check(_focused_text() == "Play", "the main menu opens without Play in focus")
+	await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	_check(_title._settings.visible, "Settings in the main menu opens nothing")
+	await _press(KEY_ESCAPE)
+	_check(_focused_text() == "Settings", "the settings lose the place in the main menu")
+	await _press(KEY_UP)
+	await _press(KEY_ENTER)
+	await _press(KEY_ENTER)
+	_check(_focused_text() == "Strike", "Enter twice does not lead to a command")
+
+
+# In a battle: every setting with keys, then with the mouse. What is set is found again after a restart.
+func _check_settings() -> void:
+	var settings: Control = _title._settings
+	var bus := AudioServer.get_bus_index("Music")
+	var loud := AudioServer.get_bus_volume_linear(bus)
+	await _press(KEY_M)
+	_check(AudioServer.is_bus_mute(0), "M does not turn the sound off")
+	await _press(KEY_ESCAPE)
+	_check(settings.visible and paused, "Esc in a battle does not open the settings")
+	for row in settings.ROWS:
+		# Up to the end and one step back. A headless window never fills the screen, so there is no way back.
+		for i in 11:
+			await _press(KEY_RIGHT)
+		await _press(KEY_LEFT)
+		await _press(KEY_DOWN)
+	_check(settings._row == settings.ROWS.size(), "Leave the battle is not in reach")
+	var wanted := {"sound": 0, "music": 9, "effects": 9, "contrast": 0, "motion": 1, "speed": 0, "full_screen": 1}
+	_check(settings._values == wanted, "the arrow keys set %s" % settings._values)
+	for i in 4:
+		await _press(KEY_UP)
+	await _press(KEY_ENTER)
+	_check(settings._contrast.visible, "Enter does not change a choice")
+	for row in settings.ROWS.size():
+		# A volume to 30%, or the last choice.
+		var choices: Array = settings.ROWS[row][2]
+		var x: float = 1040.0 if choices.is_empty() else settings._choice(row, choices.size() - 1).get_center().x
+		await _click(Vector2(x, settings.TOP + settings.STEP * (row + 0.4)))
+	wanted = {"sound": 1, "music": 3, "effects": 3, "contrast": 1, "motion": 2, "speed": 1, "full_screen": 1}
+	_check(settings._values == wanted, "the mouse sets %s" % settings._values)
+	_check(settings._contrast.visible and settings.Moment.is_calm() and Engine.time_scale > 1.0, "a setting has no effect")
+	_check(AudioServer.get_bus_volume_linear(bus) < loud / 5.0 and not AudioServer.is_bus_mute(0), "a volume has no effect")
+	var later := Settings.new()
+	later._load()
+	_check(later._values == wanted, "after a restart the settings are %s" % later._values)
+	later.free()
+	for row in settings.ROWS:
+		settings._change(row[0], settings.DEFAULTS[row[0]])
+	_check(is_equal_approx(AudioServer.get_bus_volume_linear(bus), loud), "the music does not come back")
+	await _click(Vector2(200, 300))
+	_check(not settings.visible and not paused, "a click beside the settings does not close them")
+	_check(_focused_text() == "Strike", "the settings lose the place in the battle")
+
+
+# While a blow is on its way and in the middle of a scene, where the battle waits for a timer or a tween.
+func _check_leaving() -> void:
+	for kind in ["damaged", "downed"]:
+		var battle: Control = _title._battle
+		battle._event_delay = 0.2
+		battle._animate([{"kind": kind, "actor": 0, "target": 0, "amount": 1}])
+		await _frames(2)
+		await _press(KEY_S)
+		await create_timer(0.4).timeout
+		_check(battle._animating, "the battle goes on under the settings")
+		if kind == "damaged":
+			for i in _title._settings.ROWS.size():
+				await _press(KEY_DOWN)
+			await _press(KEY_ENTER)
+		else:
+			var leave := Vector2(800, _title._settings.TOP + _title._settings.STEP * (_title._settings.ROWS.size() + 0.4))
+			await _click(leave)
+			_check(_title._battle != null, "one tap leaves the battle")
+			await _click(leave)
+		_check(_title._battle == null and _title._menu.visible and not paused, "no way out of a running battle")
+		await create_timer(0.4).timeout
+		if kind == "damaged":
+			await _press(KEY_ENTER)
+	for way in [_press.bind(KEY_ESCAPE), _click.bind(Vector2(1000, 672))]:
+		await way.call()
+		_check(_title._front.visible and _focused_text() == "Play", "no way from the list to the main menu")
+		await _press(KEY_ENTER)
 
 
 func _play_from_list(index: int) -> void:
@@ -51,6 +134,9 @@ func _play_from_list(index: int) -> void:
 	if index > 0:
 		await _press(KEY_DOWN)
 	_check(_title._selected == index, "%s: Down did not select it" % id)
+	var row: Button = _title._list.get_child(index)
+	for state in [["normal", "font_focus_color"], ["hover", "font_hover_color"]]:
+		_check(row.get_theme_stylebox(state[0]).bg_color != row.get_theme_color(state[1]), "%s: its name cannot be read" % id)
 	_check(_title._description_label.text == _title._matchups[index]["description"], "%s: its description is not shown" % id)
 	await _press(KEY_ENTER)
 	_check(_title._battle != null and _title._battle._encounter_id == id, "%s: Enter did not start it" % id)
@@ -206,6 +292,18 @@ func _press(key: Key) -> void:
 		_send(key, pressed)
 		await _frames(1)
 	await _frames(1)
+
+
+func _click(at: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		# A headless window is 64 pixels wide.
+		event.position = root.get_final_transform() * at
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _frames(1)
 
 
 func _send(key: Key, pressed: bool) -> void:

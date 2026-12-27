@@ -15,6 +15,7 @@ signal list_requested(encounter_id: String)
 
 const Palette := preload("res://scripts/palette.gd")
 const Sound := preload("res://scripts/sound.gd")
+const Settings := preload("res://scripts/settings.gd")
 const Art := preload("res://scripts/art.gd")
 const Marks := preload("res://scripts/marks.gd")
 const Moment := preload("res://scripts/moment.gd")
@@ -89,6 +90,7 @@ const TURNS_AHEAD := 14
 
 var chosen_encounter: String = ""
 var sound: Sound
+var settings: Settings
 
 var _menu: Menu = Menu.NONE
 var _session: RefCounted = null
@@ -147,7 +149,7 @@ var _detail_name: Label
 var _detail_text: Label
 var _detail_facts: Label
 var _hint: Label
-var _sound_button: Button
+var _settings_button: Button
 
 
 func _ready() -> void:
@@ -467,8 +469,8 @@ func _open_menu(menu: Menu) -> void:
 	# Whole lines of 22 pixels, so the oldest visible one is not cut in half.
 	_log.size = Vector2(1240.0 - _log.position.x, 198.0 if menu == Menu.NONE else 154.0)
 	_hint.visible = menu != Menu.NONE
-	_sound_button.visible = _hint.visible
-	_hint.text = "Up and Down choose, Enter confirms" + ("" if menu == Menu.COMMAND else ", Esc goes back")
+	_settings_button.visible = _hint.visible
+	_hint.text = "Arrows choose, Enter confirms" + ("" if menu == Menu.COMMAND else ", Esc goes back")
 
 
 func _add_row(label: String, cost: String, on_pressed: Callable, on_focus: Callable) -> Button:
@@ -476,7 +478,6 @@ func _add_row(label: String, cost: String, on_pressed: Callable, on_focus: Calla
 	row.text = label
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.custom_minimum_size = Vector2(0, 40)
-	row.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	var cost_label := Label.new()
 	cost_label.text = cost
 	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -498,17 +499,10 @@ func _add_row(label: String, cost: String, on_pressed: Callable, on_focus: Calla
 
 
 func _paint_row(row: Button, cost_label: Label, focused: bool) -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Palette.INK if focused else Palette.PAPER
-	box.skew = Vector2(Palette.LEAN, 0)
-	box.content_margin_left = 20
-	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		row.add_theme_stylebox_override(state, box)
+	Palette.paint_row(row, focused, Palette.LEAN, 20)
 	var color := Palette.PAPER if focused else Palette.INK
-	Palette.style(row, Palette.NUMBERS if focused else Palette.STRONG, 21, color)
-	for state in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		row.add_theme_color_override(state, color)
-	row.add_theme_color_override("font_disabled_color", Color(color, 0.6))
+	# Any lighter, and high contrast could not bring it to 7:1.
+	row.add_theme_color_override("font_disabled_color", Color(color, 0.66))
 	Palette.style(cost_label, Palette.NUMBERS, 21, color)
 
 
@@ -547,7 +541,8 @@ func _linger(event: Dictionary) -> void:
 	elif kind == "downed":
 		await _moment.down(_fighters[int(event["target"])])
 	elif kind != "sp_consumed":
-		await get_tree().create_timer(_event_delay).timeout
+		# Not while the settings are open.
+		await get_tree().create_timer(_event_delay, false).timeout
 	if kind == "action_used" and _stand_shown:
 		var actor := int(event["actor"])
 		var aimed := _event_queue.filter(func(later): return later.has("target"))
@@ -1164,8 +1159,8 @@ func _build_ui() -> void:
 	_hint.position = Vector2(DETAIL_LEFT, 664)
 	Palette.style(_hint, Palette.TEXT, 17)
 	add_child(_hint)
-	_sound_button = Palette.corner_button(sound.make_button(), 660.0)
-	add_child(_sound_button)
+	_settings_button = settings.make_button(660.0)
+	add_child(_settings_button)
 
 	# Late, so numbers draw above everything. It ignores the mouse, so it never takes a click.
 	_float_layer = Control.new()

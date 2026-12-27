@@ -29,6 +29,10 @@ const TILT := deg_to_rad(-7.0)
 # Blows that come faster are heard as one buzz.
 const BEATS_PER_SECOND := 14.0
 
+enum Motion { SYSTEM, FULL, REDUCED }
+
+static var motion := Motion.SYSTEM
+
 var art: Art
 var sound: Sound
 
@@ -47,8 +51,12 @@ var _negative := Art.negative_layer()
 var _pieces := Control.new()
 
 
-## The system's "reduce motion" setting. Only Windows and macOS answer it.
+## Unless the player chose, the system's "reduce motion" decides. Windows, macOS and browsers answer it.
 static func is_calm() -> bool:
+	if motion != Motion.SYSTEM:
+		return motion == Motion.REDUCED
+	if OS.has_feature("web"):
+		return JavaScriptBridge.eval("matchMedia('(prefers-reduced-motion: reduce)').matches")
 	return DisplayServer.accessibility_should_reduce_animation() == 1
 
 
@@ -98,7 +106,7 @@ func stand(user: Dictionary, stand_name: String, skill_id: String, skill_name: S
 			await _erase_time(TIME_AGAIN_SECONDS if again else TIME_SECONDS, paint, user, target)
 		_:
 			var seconds := AGAIN_SECONDS if again else STAND_SECONDS
-			var beats := mini(Marks.BEATS.get(skill_id, 1), int(seconds * BEATS_PER_SECOND))
+			var beats := mini(Marks.BEATS.get(skill_id, 1), int(seconds / Engine.time_scale * BEATS_PER_SECOND))
 			for i in beats:
 				_cues.append([_run_at(Marks.LAST_START * i / beats), sound.play.bind(skill_id)])
 			await _hold(seconds, func(): paint.call(_at))

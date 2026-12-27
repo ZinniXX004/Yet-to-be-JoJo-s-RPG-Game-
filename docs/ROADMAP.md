@@ -29,6 +29,7 @@ the browser as they do on the desktop.
 - [x] Stopped time and erased time that take the whole screen, and the music with it
 - [x] The web build. CI plays all seven battles in Chrome and on the desktop, and compares
   every event. godot-rust still calls its web support experimental
+- [x] A main menu, and settings for sound, contrast, motion, battle speed and full screen
 - [ ] The page, published with each release
 
 ### M5 - Polish (`1.0.0`)

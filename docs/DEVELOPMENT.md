@@ -197,12 +197,12 @@ source.
 
 ### 3.1 Choosing the encounter and the seed
 
-The game opens on a title screen that lists every encounter in
+The game opens on a main menu. Play leads to a list of every encounter in
 `data/matchups.json`, so the screen and the balance harness fight the same
 battles. After a result, "Fight again" replays the encounter with a new seed and
-"Back to the list" (or Esc) returns to the title.
+"Back to the list" (or Esc) returns to the list.
 
-Any argument after a lone `--` skips the title and starts a battle at once,
+Any argument after a lone `--` skips both and starts a battle at once,
 `matchup.dio_boss` unless told otherwise. The arguments apply to that first
 battle only (CMD shown; PowerShell needs `&` before the quoted path):
 
@@ -227,8 +227,9 @@ py -3 tools\godot_smoke.py --godot "C:\Tools\Godot\Godot_v4.7.1-stable_win64_con
 (`python` instead of `py -3` works too, when it is a real Python and not the
 Microsoft Store stub.) It builds `rpg-bridge`, copies it into `src/game/bin`,
 syncs `data/`, imports the project, then autoplays one battle per encounter.
-Last, `src/game/tests/keyboard_run.gd` plays every encounter from the title
-screen to its result and back with simulated keys only. A headless battle skips the
+Last, `src/game/tests/keyboard_run.gd` goes through the main menu, changes every
+setting with keys and with the mouse, leaves a battle in the middle of a scene, and plays
+every encounter from the list to its result and back with simulated keys only. A headless battle skips the
 moments of [DESIGN.md](DESIGN.md#moments), so that run plays one battle with them on. It also
 draws each of them at nine points of its way, and HP bars far thinner than a pixel, because
 Godot reports a shape that is too small to fill as an error.

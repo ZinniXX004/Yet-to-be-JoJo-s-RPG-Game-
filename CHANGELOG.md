@@ -14,6 +14,13 @@ with its archives. A section here without a tag is not a release.
 
 ### Added
 
+- **A main menu** with Play, Settings and Quit. Enter twice still leads into a battle.
+- **Settings, over any screen.** `S` or the button at the lower right opens them, and in a
+  battle Esc does too, which stops the battle. Music and effects have a volume each, contrast
+  can be high, motion reduced and battles 1.6 times as fast, and the game can fill the screen.
+  They are remembered.
+- **A battle can be left before it is over,** from the settings.
+- **A browser's reduce-motion setting is read,** as it already was on Windows and macOS.
 - **The game builds for the browser.** CI's new `web` job exports the page, plays all seven
   battles in Chrome and on the desktop, and fails unless every event is the same.
 - **Each release publishes the page.** The release workflow plays all seven battles in Chrome
@@ -78,10 +85,8 @@ with its archives. A section here without a tag is not a release.
   foe acts within a round of Jotaro's own stop.
 - **Sound effects and music.** Hits, critical hits, misses, heals, conditions, tempo
   freezes and defeats have a sound, and so do the menus. Both bosses have their own theme
-  and the other fights share two. The music starts quietly on the title screen, rises when
-  a battle starts and dips while an effect plays.
-- **A sound setting the game remembers.** `M`, or the button at the lower right, steps
-  through sound on, music off and sound off.
+  and the other fights share two. The music starts quietly in the menus, rises when
+  a battle starts and dips while an effect plays. `M` turns all sound off and on.
 - **`src/game/audio/SOURCES.md` lists the origin of every audio file,** all CC0. The Godot
   smoke test fails when a file is not in it, and the page travels with the playable
   builds.
@@ -125,6 +130,8 @@ with its archives. A section here without a tag is not a release.
 
 ### Fixed
 
+- **The mouse no longer hides the name of an encounter.** Since `0.6.0` the row under the
+  pointer was ink on ink.
 - **The AI prices a condition at the chance it really lands** (#85). `resolve.rs` rolls
   the chance after the target's will and the AI read it before, so it counted on a 40%
   stun that lands about 5% of the time. Both now call the same function.
