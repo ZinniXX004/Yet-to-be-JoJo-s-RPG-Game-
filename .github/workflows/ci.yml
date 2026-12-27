@@ -343,7 +343,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # An exact release, not @v1, which floats: a dictionary update could turn unrelated work red.
-      - uses: crate-ci/typos@v1.52.0
+      - uses: crate-ci/typos@v1.53.0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
