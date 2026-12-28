@@ -30,6 +30,7 @@ the browser as they do on the desktop.
 - [x] The web build. CI plays all seven battles in Chrome and on the desktop, and compares
   every event. godot-rust still calls its web support experimental
 - [x] A main menu, and settings for sound, contrast, motion, battle speed and full screen
+- [x] An installer for Windows, built and tried out with each release
 - [ ] The page, published with each release
 
 ### M5 - Polish (`1.0.0`)
@@ -45,6 +46,8 @@ the browser as they do on the desktop.
   sound, and then against Dio without the page reloading. CI only compares the events
 - [ ] On a phone every command is at least 24 CSS pixels tall. Now it is 19, with text of 7
   to 10
+- [ ] A macOS app that opens with a double click. The macOS archive of a release is a
+  library and its content, not a game
 - [ ] The last battle saved as a replay that plays back the same on every platform
 - [ ] One page that explains every key in `data/*.json`, and a test that fails when
   a key is missing from it
@@ -102,7 +105,7 @@ These are out until `1.0.0` ships:
 - Procedural content generation
 - 3D
 - Mod support / plugin API
-- Mobile ports. The page does open on a phone
+- Phone apps. A phone plays the page. An app can be weighed again after `1.0.0`
 
 These are real features that no milestone includes yet:
 

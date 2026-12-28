@@ -29,6 +29,8 @@ with its archives. A section here without a tag is not a release.
 - **Each release publishes the page.** The release workflow plays all seven battles in Chrome
   first and then puts the page on GitHub Pages. While the game loads, the page says that this
   is an unofficial fan project and links to the licences.
+- **An installer for Windows.** It needs no administrator, puts the game in the Start menu,
+  replaces an earlier version and can be uninstalled like any program. Settings are kept.
 - **The line that ends a battle on the console carries a digest** of every event the core
   sent. Two runs with the same digest were the same battle, on any platform.
 - **Dio stops time.** `skill.time_stop` freezes the whole party for 13 ticks and leaves him

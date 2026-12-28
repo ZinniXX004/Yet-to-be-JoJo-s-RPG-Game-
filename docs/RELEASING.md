@@ -157,11 +157,11 @@ git switch -c chore/release-0.6.0 origin/development
    branch's checks, and the release workflow refuses a tag whose commit is not
    on `main`.
 
-8. **Verify the published release.** Confirm three archives (Windows, Linux,
-   macOS), a `.sha256` beside each, and release notes that match the changelog
-   section. Extract the Windows one and play a battle in it. To check a download on Windows, run
-   `certutil -hashfile <archive> SHA256` and compare the hash it prints with
-   the one in the archive's `.sha256` file. Then open the page
+8. **Verify the published release.** Confirm the Windows installer and three
+   archives (Windows, Linux, macOS), a `.sha256` beside each, and release notes that
+   match the changelog section. Run the installer and play a battle. To check a
+   download on Windows, run `certutil -hashfile <file> SHA256` and compare the hash
+   it prints with the one in the `.sha256` file. Then open the page
    (`https://zinnixx004.github.io/Yet-to-be-JoJo-s-RPG-Game-/`) and play a battle
    with the sound on, because CI cannot hear it.
 
@@ -247,6 +247,12 @@ until every encounter has played to an outcome in both. The three files sit side
 by side: the game does not start without the other two. The builds are not
 signed, so Windows SmartScreen may warn before the first start.
 
+`jojo-rpg-v0.7.0-windows-x86_64-installer.exe` holds the same files as the Windows
+archive. [`installer.nsi`](../tools/installer/installer.nsi) installs them for one user in
+`%LOCALAPPDATA%\Programs\jojo-rpg`, a folder that an update and the uninstaller delete
+whole. Both stop while the game runs. The workflow installs it on a clean Windows, plays
+a battle and uninstalls it before anything is published.
+
 The Windows library links the C runtime statically (`crt-static`). The default
 needs `VCRUNTIME140.dll`, which a clean Windows does not have, and the workflow
 fails if that import comes back.
@@ -256,7 +262,7 @@ Its `bin/` and `data/` go into `src/game/` of a checkout of the same tag. There
 is no Intel macOS build. The library is not signed with a Developer ID or
 notarised, so macOS may refuse a copy downloaded through a browser until its
 quarantine flag is cleared with `xattr -dr com.apple.quarantine bin`; the release
-notes say so. Each archive has a SHA-256 checksum file beside it.
+notes say so. Each download has a SHA-256 checksum file beside it.
 
 The page is the same game in a browser, on GitHub Pages. Nothing is published until every
 encounter has ended in Chrome as it does on the desktop
