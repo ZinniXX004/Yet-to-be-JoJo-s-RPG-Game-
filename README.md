@@ -67,7 +67,7 @@ result leaves its band.
 | --- | --- | --- | --- |
 | `matchup.thug_solo` | 100% | 85..100 | 3 turns |
 | `matchup.assassin_ambush` | 59% | 45..90 | 19 turns |
-| `matchup.dio_boss` | 48% | 35..75 | 51 turns |
+| `matchup.dio_boss` | 44% | 35..75 | 51 turns |
 | `matchup.dancer_rush` | 77% | 60..90 | 19 turns |
 | `matchup.weaver_gambit` | 85% | 58..86 | 23 turns |
 | `matchup.bell_race` | 73% | 48..80 | 15 turns |

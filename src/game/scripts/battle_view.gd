@@ -589,7 +589,7 @@ func _render_event(event: Dictionary) -> void:
 		"sp_consumed":
 			_log_line("  (%d SP spent)" % int(event.get("amount", 0)))
 		"missed":
-			# Nobody else dodges while frozen, so a miss there means they can stop time too.
+			# Nobody else dodges or resists while frozen, so whoever does can stop time too.
 			var told := "%s's attack misses %s, who moves in stopped time." if _is_frozen(int(event["target"])) else "%s's attack misses %s."
 			_log_line(told % [_name(event.get("actor")), _name(event.get("target"))])
 			_spawn_float(int(event.get("target", -1)), "miss", 40)
@@ -641,7 +641,8 @@ func _render_event(event: Dictionary) -> void:
 					int(event.get("potency", 0)), int(event.get("duration", 0)),
 				])
 		"status_resisted":
-			_log_line("%s resists %s." % [_name(event.get("target")), _status_name(String(event.get("status", "")))])
+			var how := "%s moves in stopped time and resists %s." if _is_frozen(int(event["target"])) else "%s resists %s."
+			_log_line(how % [_name(event.get("target")), _status_name(String(event.get("status", "")))])
 			_spawn_float(int(event.get("target", -1)), "resist", 40)
 		"status_expired":
 			_log_line("%s's %s fades." % [_name(event.get("target")), _status_name(String(event.get("status", "")))])
@@ -650,8 +651,8 @@ func _render_event(event: Dictionary) -> void:
 			# Not left to the next snapshot, so the panel turns together with the log.
 			_fighters[int(event["target"])]["tempo_lock"] = event.get("ticks", 0)
 		"tempo_lock_resisted":
-			_log_line("%s resists the freeze until their next turn." % _name(event.get("target")))
-			_spawn_float(int(event.get("target", -1)), "resist", 40)
+			_log_line("%s cannot be frozen again before their next turn." % _name(event.get("target")))
+			_spawn_float(int(event.get("target", -1)), "no effect", 40)
 		"downed":
 			_log_line("%s is downed!" % _name(event.get("target")))
 		"battle_ended":

@@ -1929,7 +1929,7 @@
     "id": "matchup.diavolo_boss",
     "name": "Full party vs Diavolo",
     "description": "Diavolo fights alone, hits brutally hard and can erase the moment you were about to act.",
-    "tip": "Keep Josuke's SP for Restore, and let Kakyoin slow Diavolo with Emerald Snare.",
+    "tip": "Keep Josuke's SP for Restore, and use Emerald Snare in stopped time, when Diavolo cannot resist it.",
     "party": [
       "pc.jotaro",
       "pc.josuke",

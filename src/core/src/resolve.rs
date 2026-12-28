@@ -125,26 +125,25 @@ pub fn resolve_command(
 
     for target in targets {
         // Rolled per target, so an area skill can partly miss. Friendly effects never roll.
-        // Rolled for a target that cannot dodge too: a freeze must not shift the dice after it.
-        if skill.target.is_hostile()
-            && !st.rng.chance(skill.accuracy)
-            && can_dodge(db, &st.combatants[target])
-        {
+        // Rolled for a helpless target too: a freeze must not shift the dice after it.
+        let helpless = helpless(db, &st.combatants[target]);
+        if skill.target.is_hostile() && !st.rng.chance(skill.accuracy) && !helpless {
             log.push(Event::Missed { actor, target });
             continue;
         }
         for effect in &skill.effects {
-            apply_effect(st, actor, target, effect, log);
+            apply_effect(st, actor, target, effect, helpless, log);
         }
     }
 
     Ok(skill.tempo_cost.max(1))
 }
 
-/// A frozen fighter cannot dodge, unless it can stop time itself and so moves while time stands still.
-fn can_dodge(db: &Database, fighter: &Combatant) -> bool {
-    fighter.tempo_lock == 0
-        || fighter
+/// A frozen fighter neither dodges nor resists a condition, unless it can stop time itself and so
+/// moves while time stands still.
+pub(crate) fn helpless(db: &Database, fighter: &Combatant) -> bool {
+    fighter.tempo_lock > 0
+        && !fighter
             .skills
             .iter()
             .filter_map(|id| db.skill(id))
@@ -198,6 +197,7 @@ fn apply_effect(
     actor: usize,
     target: usize,
     effect: &Effect,
+    helpless: bool,
     log: &mut Vec<Event>,
 ) {
     match *effect {
@@ -248,7 +248,7 @@ fn apply_effect(
             // WILL resists hostile statuses only: a buff that randomly fails is only frustrating.
             let hostile = st.combatants[target].team != st.combatants[actor].team;
             let effective = if hostile {
-                landing_chance(chance, st.combatants[target].will())
+                landing_chance(chance, st.combatants[target].will(), helpless)
             } else {
                 chance
             };
@@ -283,7 +283,10 @@ fn apply_effect(
 }
 
 /// Chance in percent that a hostile status lands. `ai.rs` prices the status with it.
-pub(crate) fn landing_chance(chance: i32, target_will: i32) -> i32 {
+pub(crate) fn landing_chance(chance: i32, target_will: i32, helpless: bool) -> i32 {
+    if helpless {
+        return 100;
+    }
     (chance - target_will / 2).clamp(5, 100)
 }
 
@@ -810,31 +813,43 @@ mod tests {
     }
 
     #[test]
-    fn a_frozen_fighter_dodges_only_if_it_can_stop_time() {
+    fn a_frozen_fighter_dodges_and_resists_only_if_it_can_stop_time() {
         let hopeless = SkillDef {
             accuracy: 0,
             ..attack("skill.hopeless", Element::Physical)
         };
+        // It lands on 5 of 100 who can resist it.
+        let curse = Effect::Status {
+            status: StatusKind::Bleed,
+            potency: 1,
+            duration: 1,
+            chance: 0,
+        };
+        let curse = skill("skill.curse", TargetKind::OneEnemy, 0, vec![curse]);
         let hold = |id: &str, target: TargetKind| {
             skill(id, target, 0, vec![Effect::TempoLock { ticks: 6 }])
         };
         let stop = hold("skill.stop", TargetKind::AllEnemies);
         let erase = hold("skill.erase", TargetKind::OneEnemy);
-        for (known, lock, dodges) in [
+        for (known, lock, moves) in [
             (vec![], 0, true),
             (vec![], 6, false),
             (vec![erase], 6, false),
             (vec![stop], 6, true),
         ] {
             let case = format!("lock {lock}, knows {known:?}");
-            let (db, mut st) = duel([vec![hopeless.clone()], known].concat());
+            let (db, mut st) = duel([vec![hopeless.clone(), curse.clone()], known].concat());
             st.combatants[1].tempo_lock = lock;
             let (_, log) = act(&db, &mut st, &cast("skill.hopeless", 1));
             let missed = log.contains(&Event::Missed {
                 actor: 0,
                 target: 1,
             });
-            assert_eq!(missed, dodges, "{case}");
+            assert_eq!(missed, moves, "{case}");
+            let resisted = (0..20)
+                .flat_map(|_| act(&db, &mut st, &cast("skill.curse", 1)).1)
+                .any(|event| matches!(event, Event::StatusResisted { target: 1, .. }));
+            assert_eq!(resisted, moves, "{case}");
         }
     }
 

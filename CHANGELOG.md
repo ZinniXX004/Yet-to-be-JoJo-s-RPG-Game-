@@ -100,11 +100,13 @@ with its archives. A section here without a tag is not a release.
   thinks.
 - **The display font holds only the letters that the game shows,** 53 KB instead of 2.5 MB.
 - **godot-rust goes back from 0.5.6 to 0.5.5,** because 0.5.6 does not compile for the browser.
-- **Nobody dodges in stopped time.** An attack on a frozen fighter always lands, unless that
-  fighter can stop time too, as Jotaro and Dio can. It helped Dio most, so he has 1,670 HP and
-  not 1,770. The party beats him in 47.1% of 10,000 battles, where 0.6.0 had 54.8%. What was
-  tried for Diavolo, and what every skill is worth to a person, is in
-  [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#nobody-dodges-in-stopped-time).
+- **In stopped time nobody dodges and nobody resists a condition.** What is aimed at a frozen
+  fighter always lands, unless that fighter can stop time too, as Jotaro and Dio can. It
+  helped Dio most, so he has 1,670 HP and not 1,770. The party beats him in 45.9% of 10,000
+  battles, where 0.6.0 had 54.8%. Against Diavolo a player who stops time gains most: his will
+  turned a 75% chance into 20%. What was tried is in docs/BALANCE-LOG.md, for
+  [the dodge](docs/BALANCE-LOG.md#nobody-dodges-in-stopped-time) and for
+  [the conditions](docs/BALANCE-LOG.md#nobody-resists-a-condition-in-stopped-time).
 - **A frozen fighter always gets a turn before it can be frozen again.** It holds for both
   sides, so also for Jotaro's Tempo Halt and Diavolo's Erase Time. A lock that does not
   land is a new event, `tempo_lock_resisted`.

@@ -103,21 +103,22 @@ Seeds are fixed precisely so two rows of this table can be compared.
 > own stop (the four two-on-two encounters). Both, for the
 > two boss encounters only: Dio's time stop with the turn between two tempo locks,
 > and then the signature moves of Josuke and Jotaro. For all but `thug_solo` and
-> `diavolo_boss`: a frozen fighter cannot dodge, with Dio's `hp`. #22 argued
+> `diavolo_boss`: a frozen fighter cannot dodge, with Dio's `hp`. For `dio_boss` alone:
+> it cannot resist a condition either. #22 argued
 > it opened none; #33's reasoning, which is about the same kind of change, says
 > otherwise, so do not compare across it either. **Only `matchup.thug_solo` is
 > comparable across 0.4.1, #63 and #85.**
 
 ## Current status
 
-After [the rule for stopped time](#nobody-dodges-in-stopped-time), measured over
-**300 seeds** per encounter:
+After [the rule for conditions in stopped time](#nobody-resists-a-condition-in-stopped-time),
+measured over **300 seeds** per encounter:
 
 | Matchup | Win rate | Wilson 95% | Band | Status |
 | --- | --- | --- | --- | --- |
 | `matchup.thug_solo` | 100% | 98.7..100.0 | 85..100 | ok |
 | `matchup.assassin_ambush` | 59% | 53.7..64.7 | 45..90 | ok |
-| `matchup.dio_boss` | 48% | 42.1..53.3 | 35..75 | ok |
+| `matchup.dio_boss` | 44% | 38.8..50.0 | 35..75 | ok |
 | `matchup.dancer_rush` | 77% | 71.9..81.4 | 60..90 | ok |
 | `matchup.weaver_gambit` | 85% | 80.2..88.3 | 58..86 | ok |
 | `matchup.bell_race` | 73% | 67.4..77.4 | 48..80 | ok |
@@ -3622,6 +3623,81 @@ player over 10,000 seeds, without the tip and with it:
 | `matchup.diavolo_boss` | SP for Restore, and Emerald Snare | 15.3 | 57.4 |
 
 `matchup.thug_solo` has one too, and nobody loses it.
+
+## Nobody resists a condition in stopped time
+
+**A rules change: comparability boundary for `matchup.dio_boss` only.** The other six
+reports are bit-identical across it. The owner asked for it after four boss fights: a
+frozen Diavolo kept resisting, and someone who cannot move should not. Whoever can stop
+time too is the exception, as for the dodge.
+
+### What changed
+
+- **A frozen fighter who cannot stop time takes every condition that reaches it.** The
+  draw is made all the same, so the dice after it do not shift. The scorer knows.
+- **The word on the screen was wrong as well.** A second freeze that finds its target
+  still owed a turn said "resist" too. It now says "no effect".
+
+Before this, a freeze did nothing for a condition, and half of Diavolo's 110 will came off
+every chance: Riposte 75% to 20%, Emerald Snare 80% to 25%, Concussive Slam 40% to 5%.
+
+### Measured before choosing, 10,000 seeds
+
+"Half way" is the middle between the old chance and the printed one. The casual players
+and the plans are those of [the entry above](#what-every-skill-is-worth-to-a-person).
+
+| Party's win rate | Before | Half way | The printed chance | Certain, but not a stun | **Certain** |
+| --- | --- | --- | --- | --- | --- |
+| Dio, AI | 47.1 | 46.2 | 46.1 | 45.3 | 45.9 |
+| Dio, casual | 21.8 | 21.2 | 21.2 | 20.5 | 22.0 |
+| Dio, casual with the stop | 25.4 | 25.1 | 24.8 | 24.4 | 26.3 |
+| Dio, the best plan | 95.3 | 95.2 | 95.3 | 95.5 | 95.7 |
+| Diavolo, AI | 40.6 | 40.6 | 40.6 | 40.6 | 40.6 |
+| Diavolo, casual | 15.3 | 15.3 | 15.3 | 15.3 | 15.3 |
+| Diavolo, casual with the stop | 15.2 | 21.2 | 22.0 | 24.1 | 27.4 |
+| Diavolo, the best plan | 84.4 | 92.8 | 94.6 | 96.7 | 96.7 |
+| Diavolo, the same with Concussive Slam on him while frozen | 80.6 | 95.4 | 96.2 | 98.2 | 99.4 |
+
+- **Certain won, because it is one rule with the dodge** and moves no other number much.
+- **Diavolo is no exception.** With one, this change would do nothing for the player
+  against either boss, and [the reason from the dodge](#why-diavolo-is-no-exception) holds.
+- **Concussive Slam is worth its SP at last,** 2.7 points of it, on a frozen Diavolo. It
+  was the one useless skill of the party. A player who tries every command used it 39 times
+  on a frozen Diavolo in 60 battles, and 13 times otherwise. The other rows of the table of
+  skills are from before this rule.
+- **Tempo Halt helps a casual player against Diavolo now,** by 12 points. Without better
+  habits it had been worth nothing there.
+
+If he turns out too easy, 15% temporal resistance is the lever: the last three rows become
+24.6, 86.0 and 95.9. More HP is not. At 3,200 the party still wins 97.7% with the last
+plan, and a casual player who never stops time falls from 15.3 to 4.3.
+
+### The tip against Diavolo
+
+It named two habits, SP for Restore and Emerald Snare. With the stop as a third the casual
+player wins 79.9% and not 57.4%, where the stop added 6.7 points before. So the tip names
+all three.
+
+### Re-measured, shipped build, 300 seeds
+
+| Encounter | Before | Now | Wilson 95% | Band | Over 10,000 seeds |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.dio_boss` | 47.7% | 44.3% (133) | 38.8..50.0 | 35..75 | 47.1 -> 45.9 |
+
+The report's sha256 goes from `3e1cc47e` to `a326d8c7`. A player who tries every command in
+300 imagined continuations beats Diavolo in 56 of 60 battles, where it was 36, and Dio in 39
+of 40, where it was 38.
+
+Seven predictions were written before any run (2026-12-28 05:58 UTC) and five before the
+first 300-seed run (06:20 UTC).
+**Scorecard: eight of twelve.**
+
+- The AI was expected to gain against Diavolo. It never stops time against a single foe,
+  so nothing moved.
+- Dio's 300 seeds were expected to give 136 to 142 wins. The guess was 2 to 4 points over
+  10,000 seeds for the rule itself, and it cost 1.2.
+- Slam was expected to pay only where a stun is certain. It pays 1.6 points at its printed
+  chance too.
 
 ## Known limitations of the harness itself
 
