@@ -84,8 +84,10 @@ release blocker, not a flaky test.
 
 ### Damage formula
 
-An attack rolls its skill's `accuracy` once per target. A frozen target cannot dodge,
-unless it knows a skill that freezes every opponent. What lands then deals:
+An attack rolls its skill's `accuracy` once per target. A hostile status that
+comes with it lands with its own `chance` minus half the target's `will`, at least 5%.
+A frozen target can neither dodge nor resist a status, unless it knows a skill that
+freezes every opponent. What lands then deals:
 
 ```
 base      = power * effective_atk / 100

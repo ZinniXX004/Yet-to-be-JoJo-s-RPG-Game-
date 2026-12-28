@@ -11,7 +11,7 @@ use crate::data::{
     AiProfile, Database, Effect, Element, Id, Resistances, SkillDef, StatusKind, TargetKind,
     MAX_RESISTANCE, MIN_RESISTANCE,
 };
-use crate::resolve::{landing_chance, lock_ticks, BASIC_ATTACK_ID};
+use crate::resolve::{helpless, landing_chance, lock_ticks, BASIC_ATTACK_ID};
 use crate::state::{BattleState, Combatant, Status};
 use crate::Command;
 
@@ -61,6 +61,8 @@ struct Situation {
     target_def: i32,
     /// Will of that same target, which lowers the chance that a hostile status lands.
     target_will: i32,
+    /// Whether that same target is frozen and cannot resist one.
+    target_helpless: bool,
     /// Statuses that same target carries. They stand for everyone an area skill hits.
     target_statuses: Vec<Status>,
     /// Temporal resistance of that same target. `None` while it is owed a turn and cannot be frozen.
@@ -114,6 +116,7 @@ pub fn choose(db: &Database, st: &mut BattleState, actor: usize) -> Command {
             target_resist: target.resist.clone(),
             target_def: target.def(),
             target_will: target.will(),
+            target_helpless: helpless(db, target),
             target_statuses: target.statuses.clone(),
             target_freezable: freezable(target),
             freezable: enemies
@@ -375,7 +378,10 @@ fn effect_points(effect: &Effect, at: &Situation, targets: i32) -> i32 {
                 | StatusKind::DefDown
                 | StatusKind::SpdDown
                 | StatusKind::Bleed
-                | StatusKind::Stun => (&at.target_statuses, landing_chance(chance, at.target_will)),
+                | StatusKind::Stun => (
+                    &at.target_statuses,
+                    landing_chance(chance, at.target_will, at.target_helpless),
+                ),
                 StatusKind::AtkUp | StatusKind::DefUp | StatusKind::SpdUp | StatusKind::Regen => {
                     (&at.statuses, chance)
                 }
@@ -547,6 +553,7 @@ mod tests {
             target_resist: Resistances::new(),
             target_def: 0,
             target_will: 0,
+            target_helpless: false,
             target_statuses: Vec::new(),
             target_freezable: Some(0),
             freezable: vec![0, 0],
@@ -953,6 +960,12 @@ mod tests {
         assert_eq!(effect_points(&stun, &against(0), 1), 48);
         assert_eq!(effect_points(&stun, &against(40), 1), 24);
         assert_eq!(effect_points(&stun, &against(200), 1), 6);
+        // All of it, whatever the will, once the target cannot resist.
+        let frozen = Situation {
+            target_helpless: true,
+            ..against(200)
+        };
+        assert_eq!(effect_points(&stun, &frozen, 1), 120);
 
         let rage = status(StatusKind::AtkUp, 35, 2, 100);
         assert_eq!(effect_points(&rage, &against(200), 1), 42);
@@ -1449,7 +1462,7 @@ mod tests {
         let wither = (TargetKind::OneEnemy, status(AtkDown, 100, 3, 40));
         let brace = (TargetKind::SelfOnly, status(DefUp, 60, 2, 100));
         let hold = (TargetKind::OneEnemy, Effect::TempoLock { ticks: 24 });
-        let rows: [((TargetKind, Effect), Change, bool); 15] = [
+        let rows: [((TargetKind, Effect), Change, bool); 17] = [
             (rage, |_| {}, true),
             (rage, |c| c[1].apply_status(AtkUp, 100, 1), false),
             (rage, |c| c[0].apply_status(AtkUp, 100, 1), true),
@@ -1458,6 +1471,22 @@ mod tests {
             (wither, |c| c[1].apply_status(AtkDown, 100, 1), true),
             (wither, |c| c[0].base.will = 60, false),
             (wither, |c| c[1].base.will = 60, true),
+            (
+                wither,
+                |c| {
+                    c[0].base.will = 60;
+                    c[0].tempo_lock = 1;
+                },
+                true,
+            ),
+            (
+                wither,
+                |c| {
+                    c[0].base.will = 60;
+                    c[1].tempo_lock = 1;
+                },
+                false,
+            ),
             (
                 brace,
                 |c| {
