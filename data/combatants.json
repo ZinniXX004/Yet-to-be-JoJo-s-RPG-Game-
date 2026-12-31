@@ -228,7 +228,8 @@
     },
     "resist": {
       "physical": 20,
-      "psychic": 15
+      "psychic": 15,
+      "temporal": 15
     },
     "stand": "stand.king_crimson",
     "skills": []

@@ -113,7 +113,8 @@ with its archives. A section here without a tag is not a release.
   sides, so also for Jotaro's Tempo Halt and Diavolo's Erase Time. A lock that does not
   land is a new event, `tempo_lock_resisted`.
 - **Temporal resistance shortens a freeze.** Jotaro has 50% of it, so he thaws after 6 of
-  Dio's 13 ticks and takes a turn inside half of the stops.
+  Dio's 13 ticks and takes a turn inside half of the stops. Diavolo has 15%, so Jotaro's
+  Tempo Halt holds him for 5 ticks and not 7.
 - **Josuke's Restore reaches the others and never himself,** as his Stand's description
   always said. The content says it with a new target kind, `other_ally`, and the menu
   leaves him out. Each boss fight is about five points harder for it, see
