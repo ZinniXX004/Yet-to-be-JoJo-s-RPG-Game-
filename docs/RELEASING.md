@@ -180,6 +180,12 @@ git switch -c chore/release-0.6.0 origin/development
    tracks. Then close the milestone in *Issues → Milestones* and create the
    next one.
 
+### A release candidate
+
+A tag such as `v0.7.0-rc.1` takes the same nine steps. Its section in `CHANGELOG.md` is short,
+and the changes stay under `Unreleased` until the version itself is released. The milestone
+tables stay as they are, and no milestone is closed. The candidate replaces the page.
+
 ### Two failures that are not yours
 
 Both appeared while cutting `0.3.0` and both cleared on an immediate retry. They

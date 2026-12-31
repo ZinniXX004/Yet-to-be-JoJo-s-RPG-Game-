@@ -152,15 +152,46 @@ with its archives. A section here without a tag is not a release.
 
 ### Known limitations
 
-- **`matchup.weaver_gambit` sits closer to its ceiling.** It is won 253 times in 300, and
+- **`matchup.weaver_gambit` sits closer to its ceiling.** It is won 254 times in 300, and
   the gate fails it at 260.
 - **The AI undervalues slowing or stunning a strong foe.** It prices the action it denies
   at its own hit, not at the foe's.
 - **A skill's tempo cost above about 1,100 has no effect,** so the heaviest skills do not
   delay their user as their numbers say.
-- **The win rates say little about a person.** The harness AI beats Dio in half of its
-  battles, a casual player in one of five and a careful one in more than four of five. The AI
+- **The win rates say little about a person.** The harness AI beats Dio in under half of
+  its battles, a casual player in one of five and a careful one in more than four of five. The AI
   hardly uses Jotaro's stop, because it does not price the turn he gets back.
+
+## [0.7.0-rc.1] - 2027-01-01
+
+A release candidate, for the three things that only a tag can start: the installer, the page
+in the browser and the game on a real phone. Everything new since `0.6.0` is listed under
+[Unreleased](CHANGELOG.md#unreleased). It becomes `0.7.0` together with what this candidate
+turns up.
+
+- **Time stops.** Dio freezes the whole party, Jotaro freezes the foes and acts again at once,
+  and whoever is frozen can neither dodge nor resist a condition. Diavolo erases a moment.
+- **Stands step out of their users,** and every skill has a movement and a sound of its own.
+- **Music, effects, a main menu and settings** for sound, contrast, motion, speed and full
+  screen.
+- **The game runs in a browser,** also with a finger.
+- **Windows has an installer.**
+
+The harness AI, over 300 seeds. A person fares differently, see
+[the balance log](docs/BALANCE-LOG.md#what-every-skill-is-worth-to-a-person):
+
+| Encounter | `0.6.0` | Now |
+| --- | --- | --- |
+| Jotaro vs Dobbs | 100% | 100% |
+| Renzo Brand and Goran Pike | 57% | 59% |
+| Dio and Renzo Brand | 56% | 44% |
+| Livia Sorrel and Goran Pike | 80% | 77% |
+| Odile Marrow and Goran Pike | 82% | 85% |
+| Ansel Crow and Goran Pike | 70% | 73% |
+| Diavolo | 38% | 38% |
+
+Not done yet: on a phone the text is small, all fighters share one figure, and macOS has no
+game to open with a double click.
 
 ## [0.6.0] - 2026-12-23
 
@@ -1508,6 +1539,7 @@ recorded rather than squashed away, because the reasoning is the useful part.
   `u64` seed would have to cross the boundary as a string.
 
 [Unreleased]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.6.0...HEAD
+[0.7.0-rc.1]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.6.0...v0.7.0-rc.1
 [0.6.0]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.4.0...v0.4.1
