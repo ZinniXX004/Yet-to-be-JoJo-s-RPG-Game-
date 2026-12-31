@@ -11,7 +11,7 @@ use crate::data::{
     Database, Effect, Element, SkillDef, StatusKind, TargetKind, MAX_RESISTANCE, MIN_RESISTANCE,
 };
 use crate::event::Event;
-use crate::state::{BattleState, TEMPO_THRESHOLD};
+use crate::state::{BattleState, Combatant, TEMPO_THRESHOLD};
 
 /// The only content ids the code knows. Both have fallbacks, so a missing entry cannot panic.
 pub const BASIC_ATTACK_ID: &str = "skill.strike";
@@ -125,16 +125,38 @@ pub fn resolve_command(
 
     for target in targets {
         // Rolled per target, so an area skill can partly miss. Friendly effects never roll.
-        if skill.target.is_hostile() && !st.rng.chance(skill.accuracy) {
+        // Rolled for a helpless target too: a freeze must not shift the dice after it.
+        let helpless = helpless(db, &st.combatants[target]);
+        if skill.target.is_hostile() && !st.rng.chance(skill.accuracy) && !helpless {
             log.push(Event::Missed { actor, target });
             continue;
         }
         for effect in &skill.effects {
-            apply_effect(st, actor, target, effect, log);
+            apply_effect(st, actor, target, effect, helpless, log);
         }
     }
 
     Ok(skill.tempo_cost.max(1))
+}
+
+/// A frozen fighter neither dodges nor resists a condition, unless it can stop time itself and so
+/// moves while time stands still.
+pub(crate) fn helpless(db: &Database, fighter: &Combatant) -> bool {
+    fighter.tempo_lock > 0
+        && !fighter
+            .skills
+            .iter()
+            .filter_map(|id| db.skill(id))
+            .any(stops_time)
+}
+
+/// Only a freeze that reaches every opponent is stopped time. Erasing one fighter's moment is not.
+fn stops_time(def: &SkillDef) -> bool {
+    def.target == TargetKind::AllEnemies
+        && def
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, Effect::TempoLock { .. }))
 }
 
 /// Expands a target kind into concrete indices.
@@ -151,10 +173,13 @@ fn resolve_targets(
         TargetKind::AllEnemies => return Ok(st.alive_on(team.opposite())),
         TargetKind::AllAllies => return Ok(st.alive_on(team)),
         TargetKind::OneEnemy => team.opposite(),
-        TargetKind::OneAlly => team,
+        TargetKind::OneAlly | TargetKind::OtherAlly => team,
     };
 
-    let candidates = st.alive_on(single_team);
+    let mut candidates = st.alive_on(single_team);
+    if kind == TargetKind::OtherAlly {
+        candidates.retain(|&index| index != actor);
+    }
     if candidates.is_empty() {
         return Err("no legal target remains".to_string());
     }
@@ -172,6 +197,7 @@ fn apply_effect(
     actor: usize,
     target: usize,
     effect: &Effect,
+    helpless: bool,
     log: &mut Vec<Event>,
 ) {
     match *effect {
@@ -222,7 +248,7 @@ fn apply_effect(
             // WILL resists hostile statuses only: a buff that randomly fails is only frustrating.
             let hostile = st.combatants[target].team != st.combatants[actor].team;
             let effective = if hostile {
-                (chance - st.combatants[target].will() / 2).clamp(5, 100)
+                landing_chance(chance, st.combatants[target].will(), helpless)
             } else {
                 chance
             };
@@ -239,15 +265,36 @@ fn apply_effect(
             }
         }
         Effect::TempoLock { ticks } => {
-            if !st.combatants[target].alive() {
+            let combatant = &mut st.combatants[target];
+            if !combatant.alive() {
                 return;
             }
-            let combatant = &mut st.combatants[target];
-            // The longer lock, not the sum, so chaining cannot freeze a target without bound.
-            combatant.tempo_lock = combatant.tempo_lock.max(ticks);
+            // One turn between two locks, so a chain of them cannot keep a target from ever acting.
+            if combatant.owed_turn {
+                log.push(Event::TempoLockResisted { target });
+                return;
+            }
+            let ticks = lock_ticks(ticks, combatant.resistance(Element::Temporal));
+            combatant.tempo_lock = ticks;
+            combatant.owed_turn = true;
             log.push(Event::TempoLocked { target, ticks });
         }
     }
+}
+
+/// Chance in percent that a hostile status lands. `ai.rs` prices the status with it.
+pub(crate) fn landing_chance(chance: i32, target_will: i32, helpless: bool) -> i32 {
+    if helpless {
+        return 100;
+    }
+    (chance - target_will / 2).clamp(5, 100)
+}
+
+/// Ticks a tempo lock holds a target with this temporal resistance. `ai.rs` prices the lock with it.
+/// At least one: like damage, a freeze is weakened by resistance and never cancelled.
+pub(crate) fn lock_ticks(ticks: u32, temporal: i32) -> u32 {
+    let percent = 100 - temporal.clamp(MIN_RESISTANCE, MAX_RESISTANCE);
+    (ticks.saturating_mul(percent as u32) / 100).max(1)
 }
 
 /// Integer damage model, see docs/ARCHITECTURE.md.
@@ -717,7 +764,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tempo_lock_lands_on_a_living_target_and_keeps_the_longer_lock() {
+    fn a_second_tempo_lock_waits_for_the_targets_next_turn() {
         let lock = skill(
             "skill.lock",
             TargetKind::OneEnemy,
@@ -728,17 +775,124 @@ mod tests {
 
         let (_, log) = act(&db, &mut st, &cast("skill.lock", 1));
         assert_eq!(st.combatants[1].tempo_lock, 6);
-        assert!(log.iter().any(|e| matches!(
-            e,
-            Event::TempoLocked {
-                target: 1,
-                ticks: 6
-            }
-        )));
+        assert!(log.contains(&Event::TempoLocked {
+            target: 1,
+            ticks: 6
+        }));
 
-        st.combatants[1].tempo_lock = 10;
-        act(&db, &mut st, &cast("skill.lock", 1));
-        assert_eq!(st.combatants[1].tempo_lock, 10, "locks do not sum");
+        // Thawed, but it has not had its turn yet.
+        st.combatants[1].tempo_lock = 0;
+        let (_, log) = act(&db, &mut st, &cast("skill.lock", 1));
+        assert_eq!(st.combatants[1].tempo_lock, 0);
+        assert!(log.contains(&Event::TempoLockResisted { target: 1 }));
+        assert!(!log.iter().any(|e| matches!(e, Event::TempoLocked { .. })));
+    }
+
+    /// Percent, floored, clamped like damage, and never down to nothing.
+    #[test]
+    fn temporal_resistance_shortens_a_tempo_lock() {
+        assert_eq!(lock_ticks(13, 0), 13);
+        assert_eq!(lock_ticks(13, 50), 6);
+        assert_eq!(lock_ticks(13, -50), 19);
+        assert_eq!(lock_ticks(13, 100), 1);
+        assert_eq!(lock_ticks(13, -400), 26);
+
+        let lock = skill(
+            "skill.lock",
+            TargetKind::OneEnemy,
+            0,
+            vec![Effect::TempoLock { ticks: 6 }],
+        );
+        for (element, ticks) in [(Element::Temporal, 3), (Element::Fire, 6)] {
+            let (db, mut st) = duel(vec![lock.clone()]);
+            st.combatants[1].resist = table(element, 50);
+            let (_, log) = act(&db, &mut st, &cast("skill.lock", 1));
+            assert_eq!(st.combatants[1].tempo_lock, ticks, "{element:?}");
+            assert!(log.contains(&Event::TempoLocked { target: 1, ticks }));
+        }
+    }
+
+    #[test]
+    fn a_frozen_fighter_dodges_and_resists_only_if_it_can_stop_time() {
+        let hopeless = SkillDef {
+            accuracy: 0,
+            ..attack("skill.hopeless", Element::Physical)
+        };
+        // It lands on 5 of 100 who can resist it.
+        let curse = Effect::Status {
+            status: StatusKind::Bleed,
+            potency: 1,
+            duration: 1,
+            chance: 0,
+        };
+        let curse = skill("skill.curse", TargetKind::OneEnemy, 0, vec![curse]);
+        let hold = |id: &str, target: TargetKind| {
+            skill(id, target, 0, vec![Effect::TempoLock { ticks: 6 }])
+        };
+        let stop = hold("skill.stop", TargetKind::AllEnemies);
+        let erase = hold("skill.erase", TargetKind::OneEnemy);
+        for (known, lock, moves) in [
+            (vec![], 0, true),
+            (vec![], 6, false),
+            (vec![erase], 6, false),
+            (vec![stop], 6, true),
+        ] {
+            let case = format!("lock {lock}, knows {known:?}");
+            let (db, mut st) = duel([vec![hopeless.clone(), curse.clone()], known].concat());
+            st.combatants[1].tempo_lock = lock;
+            let (_, log) = act(&db, &mut st, &cast("skill.hopeless", 1));
+            let missed = log.contains(&Event::Missed {
+                actor: 0,
+                target: 1,
+            });
+            assert_eq!(missed, moves, "{case}");
+            let resisted = (0..20)
+                .flat_map(|_| act(&db, &mut st, &cast("skill.curse", 1)).1)
+                .any(|event| matches!(event, Event::StatusResisted { target: 1, .. }));
+            assert_eq!(resisted, moves, "{case}");
+        }
+    }
+
+    #[test]
+    fn a_skill_for_another_ally_refuses_its_user() {
+        let tend = skill(
+            "skill.tend",
+            TargetKind::OtherAlly,
+            10,
+            vec![Effect::Heal { power: 50 }],
+        );
+        let (db, mut st) = duel(vec![tend]);
+        st.combatants[0].sp = 30;
+        st.combatants[0].hp = 500;
+        st.combatants.push(st.combatants[0].clone());
+
+        let mut log: Vec<Event> = Vec::new();
+        assert!(resolve_command(&db, &mut st, 0, &cast("skill.tend", 0), &mut log).is_err());
+        assert_eq!((st.combatants[0].hp, st.combatants[0].sp), (500, 30));
+        assert!(log.is_empty());
+
+        act(&db, &mut st, &cast("skill.tend", 2));
+        assert_eq!((st.combatants[0].hp, st.combatants[2].hp), (500, 550));
+
+        // Alone, it reaches nobody.
+        st.combatants[2].hp = 0;
+        assert!(resolve_command(&db, &mut st, 0, &cast("skill.tend", 2), &mut log).is_err());
+    }
+
+    #[test]
+    fn a_blow_that_kills_does_not_also_freeze() {
+        let finisher = skill(
+            "skill.finisher",
+            TargetKind::OneEnemy,
+            0,
+            vec![damage(100, 0), Effect::TempoLock { ticks: 6 }],
+        );
+        let (db, mut st) = duel(vec![finisher]);
+        st.combatants[1].hp = 1;
+
+        let (_, log) = act(&db, &mut st, &cast("skill.finisher", 1));
+        assert!(log.contains(&Event::Downed { target: 1 }));
+        assert!(!log.iter().any(|e| matches!(e, Event::TempoLocked { .. })));
     }
 
     #[test]

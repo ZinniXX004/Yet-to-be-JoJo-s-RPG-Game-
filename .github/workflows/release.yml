@@ -1,5 +1,6 @@
-# Pushing a tag such as v0.3.0 releases it: playable Windows and Linux builds, the macOS library
-# with its content, a .sha256 file for each, and notes from CHANGELOG.md.
+# Pushing a tag such as v0.3.0 releases it: playable Windows and Linux builds, an installer for
+# Windows, the macOS library with its content, a .sha256 file for each, and notes from CHANGELOG.md.
+# The browser build goes to GitHub Pages, where it replaces the one before it.
 #
 # Nothing is published from a branch. Tags are cut from main, see docs/RELEASING.md section 2.
 # A manual run takes an existing tag and publishes nothing unless dry_run is false.
@@ -186,6 +187,10 @@ jobs:
       - name: Every encounter plays in the Linux build
         run: python3 tools/godot_smoke.py --exported "dist/jojo-rpg-${RELEASE_TAG}-linux-x86_64/jojo-rpg.x86_64"
 
+      # nsis builds the installer, and icoutils takes its icon out of the game.
+      - name: Install NSIS
+        run: sudo apt-get update && sudo apt-get install -y nsis icoutils
+
       # A playable build contains Godot and godot-rust, so their licences travel with it, as do the fonts'.
       - name: Archive
         run: |
@@ -195,14 +200,19 @@ jobs:
           echo "librpg_bridge and rpg_bridge contain godot-rust, under MPL-2.0. Source: https://github.com/godot-rust/gdext" > GODOT-RUST.txt
           for folder in dist/*/; do
             cp LICENSE README.md CHANGELOG.md GODOT-LICENSE.txt GODOT-COPYRIGHT.txt GODOT-RUST.txt src/game/fonts/*-OFL.txt "$folder"
+            cp src/game/audio/SOURCES.md "$folder/AUDIO-SOURCES.md"
           done
           cd dist
           # The console wrapper is for the Windows check below, not for players.
           mkdir ../console
           mv "jojo-rpg-${RELEASE_TAG}-windows-x86_64/jojo-rpg.console.exe" ../console/
+          wrestool -x -t 14 "jojo-rpg-${RELEASE_TAG}-windows-x86_64/jojo-rpg.exe" > ../jojo-rpg.ico
+          makensis -V2 -WX -DVERSION="$RELEASE_TAG" -DICON="$PWD/../jojo-rpg.ico" \
+            -DFROM="$PWD/jojo-rpg-${RELEASE_TAG}-windows-x86_64" \
+            -DSETUP="$PWD/jojo-rpg-${RELEASE_TAG}-windows-x86_64-installer.exe" ../tools/installer/installer.nsi
           zip -qr "jojo-rpg-${RELEASE_TAG}-windows-x86_64.zip" "jojo-rpg-${RELEASE_TAG}-windows-x86_64"
           tar czf "jojo-rpg-${RELEASE_TAG}-linux-x86_64.tar.gz" "jojo-rpg-${RELEASE_TAG}-linux-x86_64"
-          for file in *.zip *.tar.gz; do
+          for file in *.exe *.zip *.tar.gz; do
             sha256sum "$file" > "$file.sha256"
           done
 
@@ -210,6 +220,7 @@ jobs:
         with:
           name: package-playable
           path: |
+            dist/*.exe
             dist/*.zip
             dist/*.tar.gz
             dist/*.sha256
@@ -245,9 +256,76 @@ jobs:
       - name: Every encounter plays in the Windows build
         run: python tools/godot_smoke.py --exported play/game/jojo-rpg.console.exe
 
+      - name: The installer installs a game that plays, and uninstalls it
+        run: |
+          $game = "$env:LOCALAPPDATA\Programs\jojo-rpg"
+          $traces = "$game\jojo-rpg.exe",
+            "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Yet-to-be JoJo's RPG.lnk",
+            "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\jojo-rpg"
+          Start-Process -Wait "dist\jojo-rpg-$env:RELEASE_TAG-windows-x86_64-installer.exe" /S
+          $traces | Where-Object { -not (Test-Path $_) } | ForEach-Object { throw "not installed: $_" }
+          Copy-Item play\game\jojo-rpg.console.exe $game
+          python tools/godot_smoke.py --exported "$game\jojo-rpg.console.exe" --encounter matchup.thug_solo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Process -Wait "$game\uninstall.exe" /S
+          @($game) + $traces | Where-Object { Test-Path $_ } | ForEach-Object { throw "left behind: $_" }
+
+  page:
+    name: build the page
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          # The fonts and the audio are in Git LFS; without this the page gets pointer files.
+          lfs: true
+
+      - uses: ./.github/actions/web
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          key: release-web
+
+      - uses: ./.github/actions/godot
+
+      # Replaces the official template with a smaller one. Building it takes a quarter of an hour, so it is kept.
+      - uses: actions/cache@v6
+        id: template
+        with:
+          path: ${{ env.WEB_TEMPLATE }}
+          key: web-template-${{ hashFiles('tools/build_web_template.sh', '.github/actions/godot/action.yml') }}
+
+      - name: Build the web template
+        if: steps.template.outputs.cache-hit != 'true'
+        run: sh tools/build_web_template.sh "$WEB_TEMPLATE"
+
+      - name: Build the page
+        run: sh tools/build_web.sh "$RUNNER_TEMP/web"
+
+      - name: Every encounter ends in Chrome as on the desktop
+        run: python3 tools/godot_smoke.py --web "$RUNNER_TEMP/web"
+
+      # The page contains what the archives contain. Its loading screen links to this file.
+      - name: Add the licences
+        run: |
+          raw="https://raw.githubusercontent.com/godotengine/godot/${GODOT_TAG}"
+          curl -sSfL --retry 3 "$raw/LICENSE.txt" -o GODOT-LICENSE.txt
+          curl -sSfL --retry 3 "$raw/COPYRIGHT.txt" -o GODOT-COPYRIGHT.txt
+          echo "rpg_bridge contains godot-rust, under MPL-2.0. Source: https://github.com/godot-rust/gdext" > GODOT-RUST.txt
+          tail -n +1 LICENSE GODOT-RUST.txt src/game/fonts/*-OFL.txt src/game/audio/SOURCES.md \
+            GODOT-LICENSE.txt GODOT-COPYRIGHT.txt > "$RUNNER_TEMP/web/licences.txt"
+
+      # Kept as long as GitHub lets a run be re-run, so a refused deployment can be repeated.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/web
+          retention-days: 30
+
   publish:
     name: publish release
-    needs: [build, export, windows]
+    needs: [build, export, windows, page]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -279,10 +357,14 @@ jobs:
           cat >> notes.md <<'EOF'
           ## Downloads
 
-          **To play**, take the Windows or the Linux archive, extract all of it
-          and run `jojo-rpg.exe` or `./jojo-rpg.x86_64`. Nothing else has to be
-          installed. The builds are not signed, so Windows SmartScreen may ask
-          first: choose *More info*, then *Run anyway*.
+          **To play on Windows**, run the file that ends in `-installer.exe`. It
+          needs no administrator, puts the game in the Start menu and replaces an
+          earlier version. To install nothing, take the Windows archive, extract
+          all of it and run `jojo-rpg.exe`. Neither is signed, so Windows
+          SmartScreen may ask first: choose *More info*, then *Run anyway*.
+
+          **To play on Linux**, extract the Linux archive and run
+          `./jojo-rpg.x86_64`.
 
           The macOS archive (Apple Silicon) is a library and its content, not a
           game to double-click. Take `src/game/` from this tag's source code,
@@ -291,7 +373,7 @@ jobs:
           if macOS refuses to load it, run this inside `src/game/`:
           `xattr -dr com.apple.quarantine bin`
 
-          The `.sha256` file beside an archive is its checksum.
+          The `.sha256` file beside a download is its checksum.
           EOF
           # A dry run publishes nothing, so show the notes it would have used.
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
@@ -302,6 +384,7 @@ jobs:
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           files: |
+            dist/*.exe
             dist/*.zip
             dist/*.tar.gz
             dist/*.sha256
@@ -309,3 +392,20 @@ jobs:
           draft: false
           prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
           fail_on_unmatched_files: true
+
+  # Last, so the page never shows a version that has no release. Skipped on a dry run.
+  # The github-pages environment decides which tags may deploy, see docs/RELEASING.md section 4.
+  deploy:
+    name: deploy the page
+    needs: publish
+    if: github.event_name == 'push' || github.event.inputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

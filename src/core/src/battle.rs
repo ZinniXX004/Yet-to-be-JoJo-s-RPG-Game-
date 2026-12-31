@@ -91,6 +91,33 @@ impl Battle {
         std::mem::take(&mut self.log)
     }
 
+    /// Who takes the next `count` turns if everyone takes a full one: the turn order on the screen.
+    /// A forecast, so a slow skill, a new freeze or a fallen fighter still changes it.
+    pub fn turn_order(&self, count: usize) -> Vec<usize> {
+        let mut order = Vec::new();
+        if self.check_end().is_some() {
+            // Nobody may be left standing, and then no tick would ever bring a turn.
+            return order;
+        }
+        let mut ahead = self.state.clone();
+        while order.len() < count {
+            let Some(actor) = ready_actor(&ahead) else {
+                tick(&mut ahead);
+                continue;
+            };
+            let fighter = &mut ahead.combatants[actor];
+            fighter.tempo = fighter.tempo.saturating_sub(TEMPO_THRESHOLD);
+            if fighter.has(StatusKind::Stun) {
+                fighter
+                    .statuses
+                    .retain(|status| status.kind != StatusKind::Stun);
+            } else {
+                order.push(actor);
+            }
+        }
+        order
+    }
+
     /// Runs the scheduler until a command is required or the battle ends.
     pub fn advance(&mut self) -> Phase {
         if let Some(outcome) = self.finished {
@@ -108,8 +135,8 @@ impl Battle {
                 return self.finish(BattleOutcome::Stalemate);
             }
 
-            match self.ready_actor() {
-                None => self.tick(),
+            match ready_actor(&self.state) {
+                None => tick(&mut self.state),
                 Some(actor) => {
                     if self.state.combatants[actor].has(StatusKind::Stun) {
                         // A stunned actor pays a full turn of tempo, so stun costs time.
@@ -140,6 +167,8 @@ impl Battle {
         let cost =
             resolve::resolve_command(&self.db, &mut self.state, actor, command, &mut self.log)?;
         self.awaiting = None;
+        // Not in `end_turn`: a turn lost to a stun does not repay a freeze.
+        self.state.combatants[actor].owed_turn = false;
         self.end_turn(actor, cost);
         Ok(())
     }
@@ -256,34 +285,34 @@ impl Battle {
             }
         }
     }
+}
 
-    fn tick(&mut self) {
-        self.state.tick += 1;
-        for combatant in &mut self.state.combatants {
-            if !combatant.alive() {
-                continue;
-            }
-            if combatant.tempo_lock > 0 {
-                combatant.tempo_lock -= 1;
-            } else {
-                let speed = combatant.spd().max(1) as u32;
-                combatant.tempo = combatant.tempo.saturating_add(speed);
-            }
+fn tick(state: &mut BattleState) {
+    state.tick += 1;
+    for combatant in &mut state.combatants {
+        if !combatant.alive() {
+            continue;
+        }
+        if combatant.tempo_lock > 0 {
+            combatant.tempo_lock -= 1;
+        } else {
+            let speed = combatant.spd().max(1) as u32;
+            combatant.tempo = combatant.tempo.saturating_add(speed);
         }
     }
+}
 
-    /// Highest tempo acts first. Ties break on the lower index, or replay would depend on iteration.
-    fn ready_actor(&self) -> Option<usize> {
-        self.state
-            .combatants
-            .iter()
-            .enumerate()
-            .filter(|(_, combatant)| {
-                combatant.alive() && combatant.tempo_lock == 0 && combatant.tempo >= TEMPO_THRESHOLD
-            })
-            .max_by_key(|(index, combatant)| (combatant.tempo, std::cmp::Reverse(*index)))
-            .map(|(index, _)| index)
-    }
+/// Highest tempo acts first. Ties break on the lower index, or replay would depend on iteration.
+fn ready_actor(state: &BattleState) -> Option<usize> {
+    state
+        .combatants
+        .iter()
+        .enumerate()
+        .filter(|(_, combatant)| {
+            combatant.alive() && combatant.tempo_lock == 0 && combatant.tempo >= TEMPO_THRESHOLD
+        })
+        .max_by_key(|(index, combatant)| (combatant.tempo, std::cmp::Reverse(*index)))
+        .map(|(index, _)| index)
 }
 
 #[cfg(test)]
@@ -532,6 +561,42 @@ mod tests {
             .any(|event| matches!(event, Event::TurnStarted { actor: 0, tick: 9 })));
     }
 
+    /// Every strike here costs a full turn, so the forecast has to come true, stun and freeze included.
+    #[test]
+    fn the_turn_order_is_what_happens_when_everyone_takes_full_turns() {
+        let mut battle = standoff();
+        battle.advance();
+        battle.state.combatants[1].apply_status(StatusKind::Stun, 0, 1);
+        battle.state.combatants[1].tempo_lock = 7;
+
+        let forecast = battle.turn_order(12);
+        assert_eq!(battle.turn_order(3), forecast[..3]);
+
+        let mut taken = Vec::new();
+        while taken.len() < 12 {
+            let Phase::AwaitingCommand { actor } = battle.advance() else {
+                panic!("the standoff ended after {taken:?}");
+            };
+            taken.push(actor);
+            battle
+                .submit(&Command::Attack { target: 1 - actor })
+                .expect("both sides can always strike");
+        }
+        assert_eq!(forecast, taken);
+        // Unhindered the foe acts at tick 25. The freeze makes that 32, and losing that turn to the stun
+        // makes it 57, after the hero's sixth.
+        assert_eq!(taken.iter().position(|&actor| actor == 1), Some(6));
+    }
+
+    #[test]
+    fn a_decided_battle_has_no_turn_order() {
+        let mut battle = battle(120, 40);
+        for fighter in &mut battle.state.combatants {
+            fighter.hp = 0;
+        }
+        assert!(battle.turn_order(8).is_empty());
+    }
+
     #[test]
     fn an_unattended_battle_stops_at_its_turn_budget() {
         let mut battle = standoff();
@@ -560,6 +625,57 @@ mod tests {
         assert_eq!(battle.state.turn, 1);
         assert_eq!(battle.state.tick, 17);
         assert!(!battle.state.combatants[0].has(StatusKind::Stun));
+    }
+
+    /// The hero freezes on every turn, and the foe loses its first turn to a stun as well.
+    #[test]
+    fn a_frozen_target_takes_a_real_turn_before_the_next_lock_lands() {
+        let mut hold = strike();
+        hold.id = "skill.hold".to_string();
+        hold.effects = vec![Effect::TempoLock { ticks: 6 }];
+        let mut hero = combatant("hero", Team::Party, 200, 100, 120);
+        hero.skills.push(hold.id.clone());
+        let db = Database::new(
+            vec![],
+            vec![strike(), hold],
+            vec![hero, combatant("foe", Team::Foe, 60, 20, 40)],
+        )
+        .expect("fixture content must be valid");
+        let mut battle = Battle::new(db, &["hero".to_string()], &["foe".to_string()], 42)
+            .expect("fixture battle must build");
+        battle.state.combatants[1].apply_status(StatusKind::Stun, 0, 1);
+
+        let hold = Command::Skill {
+            skill: "skill.hold".to_string(),
+            target: 1,
+        };
+        let locks = |events: &[Event]| {
+            events
+                .iter()
+                .filter(|event| matches!(event, Event::TempoLocked { .. }))
+                .count()
+        };
+
+        while battle.advance() == (Phase::AwaitingCommand { actor: 0 }) {
+            battle.submit(&hold).expect("the hero knows the skill");
+        }
+        let events = battle.take_events();
+        assert_eq!(locks(&events), 1, "{events:?}");
+        let skipped = events
+            .iter()
+            .position(|event| matches!(event, Event::TurnSkipped { actor: 1, .. }))
+            .expect("the stun costs the foe its first turn");
+        assert!(
+            events[skipped..].contains(&Event::TempoLockResisted { target: 1 }),
+            "a turn lost to a stun must not make room for the next lock: {events:?}"
+        );
+
+        battle
+            .submit(&Command::Attack { target: 0 })
+            .expect("attacking the living hero is legal");
+        assert_eq!(battle.advance(), Phase::AwaitingCommand { actor: 0 });
+        battle.submit(&hold).expect("the hero knows the skill");
+        assert_eq!(locks(&battle.take_events()), 1);
     }
 
     #[test]

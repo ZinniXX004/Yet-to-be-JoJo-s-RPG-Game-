@@ -96,33 +96,38 @@ Seeds are fixed precisely so two rows of this table can be compared.
 > here**, which made this list read as though there had been none. Rules: #29
 > (`is_candidate` admits ally-facing skills), #33 (the defence toll enters
 > `score_action`), 0.4.1 (#60, a guard priced over the hits aimed at
-> its holder) and #63 (every effect priced in HP). Content: #24
-> (`matchup.diavolo_boss` only) and 0.4.1's snare
-> reprice, Diavolo's resistance table and the two boss `hp` values. #22 argued
+> its holder), #63 (every effect priced in HP) and #85 with #82 (active
+> statuses, landing chances, the guard's percentage). Content: #24
+> (`matchup.diavolo_boss` only), 0.4.1's snare
+> reprice, Diavolo's resistance table and the two boss `hp` values, and Jotaro's
+> own stop (the four two-on-two encounters). Both, for the
+> two boss encounters only: Dio's time stop with the turn between two tempo locks,
+> and then the signature moves of Josuke and Jotaro. For all but `thug_solo` and
+> `diavolo_boss`: a frozen fighter cannot dodge, with Dio's `hp`. For `dio_boss` alone:
+> it cannot resist a condition either. #22 argued
 > it opened none; #33's reasoning, which is about the same kind of change, says
 > otherwise, so do not compare across it either. **Only `matchup.thug_solo` is
-> comparable across 0.4.1, and across #63.**
+> comparable across 0.4.1, #63 and #85.**
 
 ## Current status
 
-After #63 (every effect priced in HP, `npc.iron_brawler` `atk` 135 -> 155),
+After [the rule for conditions in stopped time](#nobody-resists-a-condition-in-stopped-time),
 measured over **300 seeds** per encounter:
 
-| Matchup | Win rate | 95% interval | Band | Status |
+| Matchup | Win rate | Wilson 95% | Band | Status |
 | --- | --- | --- | --- | --- |
-| `matchup.thug_solo` | 100% | n/a | 85..100 | ok |
-| `matchup.assassin_ambush` | 57% | 51..62 | 45..90 | ok |
-| `matchup.dio_boss` | 56% | 50..61 | 35..75 | ok |
-| `matchup.dancer_rush` | 80% | 76..85 | 60..90 | ok |
-| `matchup.weaver_gambit` | 82% | 78..87 | 58..86 | ok |
-| `matchup.bell_race` | 70% | 65..76 | 48..80 | ok |
-| `matchup.diavolo_boss` | 38% | 33..44 | 25..55 | ok |
+| `matchup.thug_solo` | 100% | 98.7..100.0 | 85..100 | ok |
+| `matchup.assassin_ambush` | 59% | 53.7..64.7 | 45..90 | ok |
+| `matchup.dio_boss` | 44% | 38.8..50.0 | 35..75 | ok |
+| `matchup.dancer_rush` | 77% | 71.9..81.4 | 60..90 | ok |
+| `matchup.weaver_gambit` | 85% | 80.2..88.3 | 58..86 | ok |
+| `matchup.bell_race` | 73% | 67.4..77.4 | 48..80 | ok |
+| `matchup.diavolo_boss` | 38% | 33.0..43.9 | 25..55 | ok |
 
 Seven encounters, 2100 battles, every win rate inside its band. One interval
-crosses its ceiling at the upper end: `weaver_gambit` (86.6 against 86), the
-row to watch. The other two Iron Brawler fights that sat within a point of
-their ceilings at 0.4.1 now clear them by five (`dancer_rush`, 84.5 against
-90) and four and a half (`bell_race`, 75.5 against 80). See the #63 entry.
+crosses its ceiling: `weaver_gambit`, 88.3 against 86. The gate fails it at 260
+wins, six more than now, so it is the row to watch. See
+[the #85 entry](#issues-85-and-82-the-scorer-sees-active-statuses).
 
 ## Issue #16: three enemies
 
@@ -3028,6 +3033,707 @@ to the version it was read at.
   `emerald_splash` from 48 to 11. That is potency 45, the value
   `BALANCE-M3-ENEMIES.md` gives; at 40 the hit falls to 15.
 
+## Issues #85 and #82: the scorer sees active statuses
+
+**A rules change: comparability boundary for every encounter but
+`matchup.thug_solo`.** `ai.rs` never knew which statuses were active, so it
+bought again what its recipient still had. This entry measures the fix for that
+together with the two defects the M4 audit left waiting for it. No band and no
+file in `data/` changed.
+
+### What changed
+
+| Rule | Now | Before |
+| --- | --- | --- |
+| C1 | A status its recipient still carries is worth nothing. A buff is looked up on the actor and a debuff on the chosen target, who stands for everyone an area skill hits | Priced in full, every time |
+| C4 (#85) | A debuff is priced at the chance `resolve.rs` rolls: `chance - will / 2`, at least 5%. Both files call the same function | Priced at its raw chance |
+| C2 (#82) | A guard is priced as a share of its holder's base defence, as `state.rs` applies it | `potency / 2` a hit, whoever held it |
+
+The names are the M4 audit's. Two more rules were measured and not taken. S1,
+in place of C1, prices a refresh by the turns it adds: its duration minus what
+is left. B3 prices the guard over its real window, x 4/3, the second half of
+#82's option B.
+
+### Predictions, written before the runs
+
+One throwaway build with a switch per rule, on `development` at `91a79dc`, 300
+seeds. With every switch off it writes the shipped report byte for byte, and
+C1, C2, C4 and B3 alone repeat the M4 audit win for win. "Right" means the
+right direction and within two points, for every claim on the row. First
+sitting, 2026-12-23 21:55 UTC; the thug was predicted bit-identical throughout:
+
+| Build | ambush | dio | dancer | weaver | bell | diavolo |
+| --- | --- | --- | --- | --- | --- | --- |
+| C1 | 56.0 | 54.7 | 79.3 | 85.7 | 69.7 | 39.7 |
+| S1 | 56 | 55 | 79.3 | 85 | 70 | 39 |
+| C1 + C4 | 57 | 57 | 79.3 | 85.7 | 69.7 | 39 |
+| S1 + C4 | 57 | 57 | 79.3 | 85 | 70 | 39 |
+| C1 + C2 | 56.0 | 54.7 | 79.3 | 88.0, out | 69.7 | 40.3 |
+| C1 + C4 + C2 | 57 | 57 | 79.3 | 88.0, out | 69.7 | 39.7 |
+| C1 + C4 + C2 + B3 | 50 | 57 | 77 | 87, out | 67.5 | 39.7 |
+
+Behaviour under C1 + C4: Polnareff's `rage_focus` on at most 26% of his turns
+against either boss, Kakyoin's `emerald_splash` on about 85% of his in the
+ambush, and neither boss out of its band.
+
+### Results, 300 seeds
+
+| Build | ambush | dio | dancer | weaver | bell | diavolo | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| before | 56.7 | 55.7 | 80.0 | 82.3 | 70.3 | 38.0 | n/a |
+| C1 | 56.0 | 54.7 | 79.3 | 85.7 | 69.7 | 39.7 | right |
+| S1 | 57.0 | 53.7 | 80.0 | 83.7 | 70.0 | 40.3 | wrong: ambush direction |
+| C1 + C4 | 56.0 | 47.3 | 79.3 | 85.7 | 69.7 | 39.7 | wrong: dio |
+| S1 + C4 | 60.3 | 43.3 | 80.0 | 83.0 | 70.0 | 33.0 | wrong: ambush, dio, diavolo |
+| C1 + C2 | 56.0 | 54.7 | 79.3 | 85.3 | 69.7 | 41.0 | wrong: weaver |
+| **C1 + C4 + C2** | 56.0 | 47.3 | 79.3 | 85.3 | 69.7 | 41.0 | wrong: dio, weaver |
+| C1 + C4 + C2 + B3 | 56.0 | 47.3 | 79.3 | 86.3 | 69.7 | 39.7 | wrong: ambush, dio, dancer, bell |
+
+The thug is bit-identical in every row, and every row is inside every band.
+Behaviour: `rage_focus` 28% against Dio (wrong) and 26% against Diavolo, the
+splash 85% (right), both bosses in band (right).
+
+The harness plays 2,100 battles in under a tenth of a second, so 10,000 seeds
+cost nothing and narrow the interval from about 5.6 points to one:
+
+| Build | ambush | dio | dancer | weaver | bell | diavolo |
+| --- | --- | --- | --- | --- | --- | --- |
+| before | 58.0 | 54.8 | 76.6 | 81.8 | 72.1 | 35.5 |
+| C1 | 57.6 | 56.0 | 76.8 | 83.8 | 72.3 | 41.0 |
+| C1 + C4 | 57.6 | 49.5 | 76.8 | 83.8 | 72.3 | 41.0 |
+| S1 + C4 | 61.0 | 43.9 | 76.9 | 83.2 | 72.2 | 34.3 |
+| **C1 + C4 + C2** | 57.6 | 49.5 | 77.2 | 84.4 | 72.3 | 41.5 |
+| C1 + C4 + C2 + B3 | 57.6 | 49.5 | 76.8 | 83.8 | 72.3 | 41.0 |
+
+### Content levers, and whose play moved Dio
+
+On top of C1 + C4 + C2, each written before its run (22:19 to 22:52 UTC):
+
+| Probe | Predicted, 300 seeds | 300 seeds | 10,000 seeds | Verdict |
+| --- | --- | --- | --- | --- |
+| `skill.wither_hex` potency 26 -> 30 | weaver 83.5 | 84.3, the others unchanged | 82.5 | right |
+| `npc.iron_brawler` `atk` 155 -> 165 | ambush 49, dancer 75.5, weaver 81, bell 65 | 47.3, 75.0, 82.0, 65.3 | 51.1, 71.7, 79.4, 67.2 | right |
+| `npc.dio` `hp` 1650 -> 1600 | dio 51.5 | 50.0 | 53.0 | right |
+| `npc.dio` `hp` 1650 -> 1550 | dio 56 | 53.7 | 56.0 | wrong by 2.3 |
+| `npc.dio` `hp` 1650 -> 1500 | dio 60 | 56.7 | 59.1 | wrong by 3.3 |
+| C4 for the party's side only | dio 48 | 49.7 | 50.3 | right |
+| C4 for the foes' side only | dio 54 | 54.7 | 55.2 | right |
+| C4 for every debuff but the slow | dio 55, and 56 over 10,000 seeds | 54.0 | 58.0 | wrong by 0.02 on the larger sample |
+| C4 for every debuff but the attack cut | dio 47 | 46.0 | 46.3 | right |
+| C3 on top: a denied action priced at the target's strike, not at the actor's own hit | dio 53, ambush 50, dancer 75, weaver 84, bell 71 | 54.0, 55.7, 74.0, **86.7** (out), 70.3 | 58.0, 57.4, 74.5, 85.2, 72.1 | wrong: ambush, weaver |
+
+### What it shows
+
+1. **#85 stops being dangerous once C1 is in.** Alone it sent both bosses out
+   (9.3 and 2.0), because Polnareff bought a buff he already held.
+2. **Zero beats the finer price.** S1 is closer to what a refresh is worth and
+   plays worse with C4, so the simpler rule is the one that ships.
+3. **The guard's tempo no longer matters.** On top of the three, B3 moves
+   nothing by more than 1.4 points and takes `weaver_gambit` three wins closer
+   to its ceiling. #82 closes without it.
+4. **Dio's fight fell because Kakyoin stopped slowing him.** Against Dio alone
+   `emerald_snare` deals 20 HP and his free strike 26. The slow lands 18% of the
+   time, not 80%, and at that chance the scorer no longer thinks it pays: the
+   snare goes from 62% of his turns to none, and the strike from 11% to 68%. He
+   prices the action he denies at his own hit of 26 HP, though Dio's strike
+   takes 128 off him, so the old price was too high and the new one is too low.
+   C3 corrects it and gives those points back.
+5. **A person meets almost the same Dio.** With C4 on the foes' side alone he
+   moves by 0.8 points over 10,000 seeds, and a person plays the party by hand.
+6. **Two foes stop wasting turns.** Renzo Brand (`npc.flame_assassin`) spends
+   33% of his turns beside Dio on his attack buff, where it was 45%, and Odile
+   Marrow (`npc.hex_weaver`) casts her curse on 43% of hers, where it was 63%.
+   Dio, Diavolo and the others keep their shares within four points.
+7. **`weaver_gambit` is fragile.** 256 wins, and the gate fails at 260. At its
+   rate of 84.4 over 10,000 seeds, a later change that only reshuffles the dice
+   turns the gate red 15% of the time, where it was 1.4%. The other six are at
+   0.1% or less. If it happens, measure 10,000 seeds first; the lever measured
+   here is `wither_hex` at potency 30.
+
+### Decision, recorded on 2026-12-24
+
+The owner chose C1 + C4 + C2 with the content as it is. Not taken: `npc.dio`
+`hp` 1500, which would bring his fight back to 56.7. It would answer the
+party's autoplay and not the fight a person plays (points 4 and 5).
+
+### Re-measured, shipped build, 300 seeds
+
+Predicted before its first run: the probe win for win and byte for byte, the
+thug bit-identical, the 10,000-seed row above, and all 18 skills used without a
+stalemate. All five right. Two runs are byte-identical, and the report's sha256
+goes from `01afe90c` to `c6f8fad0`.
+
+| Encounter | Before | Now | Wilson 95% | Band | Median turns |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.thug_solo` | 100% | 100%, bit-identical | 98.7..100.0 | 85..100 | 3 |
+| `matchup.assassin_ambush` | 56.7% | 56.0% (168) | 50.3..61.5 | 45..90 | 19 |
+| `matchup.dio_boss` | 55.7% | 47.3% (142) | 41.8..53.0 | 35..75 | 52 -> 48 |
+| `matchup.dancer_rush` | 80.0% | 79.3% (238) | 74.4..83.5 | 60..90 | 19 |
+| `matchup.weaver_gambit` | 82.3% | 85.3% (256) | 80.9..88.9 | 58..86 | 23 -> 22 |
+| `matchup.bell_race` | 70.3% | 69.7% (209) | 64.2..74.6 | 48..80 | 15 |
+| `matchup.diavolo_boss` | 38.0% | 41.0% (123) | 35.6..46.6 | 25..55 | 73 -> 72 |
+
+**Scorecard: fourteen of twenty-five.** Three of ten in the first sitting, six
+of ten for the levers and the causes, five of five for the shipped build.
+
+### Found and not fixed
+
+- **A denied action is priced at the actor's own hit** (C3, first named in the
+  #63 entry). It is now the scorer's largest measured error: 8.5 points in
+  `dio_boss` over 10,000 seeds. Correcting it takes `weaver_gambit` one win over
+  its ceiling, so it needs a retune with it and an entry of its own.
+
+## Dio stops time
+
+**A rules change and a content change: comparability boundary for
+`matchup.dio_boss` and `matchup.diavolo_boss`.** The other five encounters are
+bit-identical across it. Stopping time is what Dio is known for, and he had
+stopped doing it: on none of his 111,743 actions over 10,000 seeds. It had been
+23% of them against a party of three, 3% once Polnareff joined, and none by the
+M4 audit. Every win rate stayed in its band meanwhile, so nothing failed.
+
+### What changed
+
+| What | Now | Before |
+| --- | --- | --- |
+| Content | `stand.the_world` carries `skill.time_stop`: 40 SP, the whole party frozen for 12 ticks, 250 tempo, no damage | `skill.tempo_halt`, shared with Jotaro: 45 SP, 6 ticks, 1,500 tempo, 60 power |
+| Rule | A frozen fighter takes a turn before another lock lands on it. A turn lost to a stun does not count | Locks could be chained while the SP lasted |
+| Scorer | A lock is priced once for each fighter it would hold | Once for each living target, held or not |
+| Guard | One test fails when a fighter leaves a skill unused in every encounter, and on the old content it names Dio's and no other. A second fails when he stops time less than once in an average battle | Only win rates were held |
+
+Twelve ticks is one action of an average fighter, so a stop costs each party
+member about a turn. At 250 tempo Dio is up again two or three ticks later,
+inside his own stop. Making `tempo_halt` cheaper was measured first and weakens
+him, because it costs him a whole turn as well: at 40 SP he uses it on 25% of
+his actions and the party wins 86%, at 36 SP 90% (10,000 seeds). Four
+predictions there were all wrong, and three of them expected a stronger Dio.
+
+### Predictions, written before the runs
+
+A throwaway build on `ca47e7d`, 2026-12-23 23:53 UTC. The skill freezes for T
+ticks and costs K tempo and S SP. The scorer prices a lock on a target that is
+still frozen at nothing, and no rule limits the chain. "Right" is as in the
+entry above.
+
+| Row | T, K, S | Party wins, predicted | 300 seeds | 10,000 seeds | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| A | 12, 300, 50 | 47 | 60.0 | 59.9 | wrong |
+| B | 10, 300, 40 | 46 | 65.7 | 64.0 | wrong |
+| C | 8, 300, 30 | 47 | 66.0 | 64.6 | wrong |
+| D | 16, 300, 50 | 38 | 36.0 | 39.3 | right |
+| E | 12, 1000, 50 | 60 | 88.3 | 85.3 | wrong |
+| F | the scorer rule, shipped content | bit-identical | bit-identical | n/a | right |
+| G | A without the scorer rule | under 30 or over 60 | 93.3 | 92.0 | right, but it named both sides |
+
+1. **The low tempo cost carries the design.** Row E is row A with a full turn's
+   cost, and Dio loses 25 points by it.
+2. **Without a rule the party can be kept from acting.** With the shipped numbers
+   and only the scorer to hold him back, the longest run of foe actions in a
+   battle has a median of 6 and reached 20. With the rule it is 4, and 7 at most.
+3. **The scorer has to count.** Reading only the chosen target, as it does for a
+   status, 10% of his stops froze part of the party, and the party won 52.9%
+   instead of 47.1%. Four predictions at 15 ticks and 50 SP (23:58 UTC), two of
+   them right: how many stops the count repairs was guessed too high.
+
+### Choosing the numbers
+
+A search, so nothing here was predicted: 10,000 seeds a cell, the rule and the
+count in place. The party won 49.5% before.
+
+| Ticks, tempo | 38 SP | 40 SP | 42 SP |
+| --- | --- | --- | --- |
+| 12, 200 | 41.6 | 43.4 | 48.9 |
+| 12, 250 | 45.3 | **47.1** | 52.1 |
+| 12, 300 | 47.6 | 48.9 | 53.5 |
+| 14, 300 | 36.1 | 37.9 | 43.5 |
+
+15 ticks for 50 SP at 300 tempo is as strong, 47.6. It was not taken: he stops
+time 2.2 times a battle instead of 2.7, and more of the party falls while it
+cannot answer.
+
+### Re-measured, shipped build, 300 seeds
+
+Predicted before its first run (2026-12-24 00:08 UTC): the five encounters
+bit-identical, `dio_boss` 47% and 47.1 over 10,000 seeds, `diavolo_boss` 42% and
+43.5, a stop in every battle at 2.7 on average, and every skill in use. All
+right. Two runs are byte-identical, and the report's sha256 goes from `c6f8fad0`
+to `3ad7ff81`.
+
+| Encounter | Before | Now | Wilson 95% | Band | Median turns |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.dio_boss` | 47.3% | 47.0% (141) | 41.4..52.6 | 35..75 | 48 -> 60 |
+| `matchup.diavolo_boss` | 41.0% | 42.0% (126) | 36.6..47.7 | 25..55 | 72 -> 71 |
+| the other five | | bit-identical | | | |
+
+What a player meets in `dio_boss`, over 10,000 seeds:
+
+| In one battle | Before | Now |
+| --- | --- | --- |
+| Dio stops time | never | 2.7 times, at least once in every battle |
+| He throws blades | 5.5 times | 3.1 times, on 58% of the turns right after a stop |
+| Party turns, median | 35 | 37 |
+| Foe turns, median | 13 | 24 |
+| Longest run of foe turns, median and most | 2 and 3 | 4 and 7 |
+
+Diavolo moves because he can no longer erase the same fighter's time twice
+before that fighter has acted.
+
+**Scorecard: eleven of twenty-four.** None of four for a cheaper `tempo_halt`,
+three of seven for the designs, two of four for the count, one of four for the
+two measurements below, five of five for the shipped build.
+
+### Found and not fixed
+
+- **A tempo cost above about 1,100 does nothing.** `end_turn` stops tempo at
+  zero, and nobody acts with more than 1,000 plus one tick of speed. Capping
+  every cost at 1,100 leaves the report byte for byte the same, so `grave_toll`
+  at 2,000 delays its user by at most one tick more than a strike. Owing the rest
+  takes `dio_boss` to 54, `diavolo_boss` to 32 and `weaver_gambit` to 88, out of
+  its band (10,000 seeds). Three predictions, all wrong: `bell_race`, expected to
+  leave its band, moves 3 points.
+- **Josuke heals himself,** 1.3 times a battle against Dio, though his Stand's
+  description says it never restores itself. Without that the party wins 5.5
+  points less against Dio and 5.0 less against Diavolo; 6 each was predicted.
+  Fixed in [the next entry](#signature-moves-of-the-others), as is Diavolo's Stand.
+- **Jotaro's `tempo_halt` is a trap against the bosses.** Used whenever he can pay
+  for it, it costs the party 5.2 points against Dio and 17.6 against Diavolo. The
+  AI never picks it there; a person might.
+- **Diavolo has no Stand in `data/`,** so the screen never names one.
+- **`spd_up` is still in no skill,** though Silver Chariot's description promises
+  speed without the armour.
+
+## Signature moves of the others
+
+**A rules change and a content change: comparability boundary for
+`matchup.dio_boss` and `matchup.diavolo_boss`.** The other five encounters are
+bit-identical across it. After Dio, the other five fighters from the series were
+held against what it shows them doing, and every move of all twelve was banned
+and then forced over 10,000 seeds. Three differed in a way that needed no new
+skill. Kakyoin fits, and Polnareff's speed without the armour needs one.
+
+### What changed
+
+| Fighter | Now | Before |
+| --- | --- | --- |
+| Josuke | `skill.restore` has a new target kind, `other_ally`: one ally, never the user | `one_ally`. A quarter of his heals against Dio went to himself, though his Stand's description says it never restores itself |
+| Jotaro | A tempo lock is shortened by the target's temporal resistance, to one tick at least. His 50% turns Dio's 13 ticks into 6, so he moves while time stands still | Resistance only lowered damage |
+| Diavolo | `stand.king_crimson` carries his two moves, without a bonus | No Stand, so the screen never named one |
+| Dio | A stop holds for 13 ticks | 12, too little once Jotaro thaws early |
+
+Resistance works both ways: Dio has 50% too, so Jotaro's `tempo_halt` holds him
+for 3 ticks and no longer for 6. `resolve.rs` and `ai.rs` call one function for
+the ticks, so the price and the rule cannot drift apart.
+
+### Measured before choosing, 10,000 seeds
+
+In the throwaway build of the entry above, on top of its 12 ticks. Predictions
+were written at 2026-12-24 00:06 and 00:07 UTC, before the runs.
+
+| Change | dio | diavolo | Predicted | Verdict |
+| --- | --- | --- | --- | --- |
+| none | 47.1 | 43.5 | n/a | n/a |
+| Josuke heals the others only | 41.6 | 38.5 | 6 lower each | right |
+| A lock is shortened by resistance | 59.5 | 45.4 | 8 and 2 higher | wrong: dio, 12.4 higher |
+| King Crimson | 47.1 | 43.5 | bit-identical | right |
+| all three, 12 ticks | 53.6 | 40.6 | 54 and 40 | right |
+| **all three, 13 ticks** | 48.5 | 40.6 | 49 and 40 | right |
+| all three, 14 ticks | 42.4 | 40.6 | 44 and 40 | right |
+
+Measured and not taken:
+
+- **Jotaro's `tempo_halt` at 250 tempo.** He uses it no more often, and over 10,000
+  seeds `weaver_gambit` goes to 86.3, past its ceiling of 86. Without its damage
+  he drops it.
+- **Renzo Brand frozen in Dio's stop as well.** In the series only Dio, or someone
+  with his power, moves in it. The party then wins 62.5% at 12 ticks and 49.6% at
+  15, or 67.2% and 54.1% with the changes above, and the content has no target
+  kind for "everyone else".
+
+### Re-measured, shipped build, 300 seeds
+
+Seven predictions, written before its first run (2026-12-24 08:08 UTC):
+
+| Prediction | Result | Verdict |
+| --- | --- | --- |
+| King Crimson alone leaves the report byte-identical | it does | right |
+| five encounters bit-identical | they are | right |
+| `dio_boss` 50%, and 48.5 over 10,000 seeds | 50.3 and 48.6 | right |
+| `diavolo_boss` 38%, and 40.6 over 10,000 seeds | 38.3 and 40.6 | right |
+| a stop in every battle, 2.6 to 2.9 on average, under 1 in 100 of them partial | every battle, 2.72, one of 27,227 | right |
+| Jotaro takes a turn inside a third of the stops or more, and nobody else does | inside half; Josuke did too, once, in the partial one | wrong |
+| the longest run of foe turns has a median of 4 and reaches 7 at most | 5, and 6 at most | wrong |
+
+Two runs are byte-identical, and the report's sha256 goes from `3ad7ff81` to
+`057dd907`.
+
+| Encounter | Before | Now | Wilson 95% | Band | Median turns |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.dio_boss` | 47.0% | 50.3% (151) | 44.7..56.0 | 35..75 | 60 -> 53 |
+| `matchup.diavolo_boss` | 42.0% | 38.3% (115) | 33.0..43.9 | 25..55 | 71 -> 69 |
+| the other five | | bit-identical | | | |
+
+Over 10,000 seeds they go from 47.1 to 48.6 and from 43.5 to 40.6.
+
+**Scorecard: ten of seventeen.** Five of six in the first table, none of four for
+what was not taken, five of seven for the shipped build.
+
+### Found and not fixed
+
+- **Jotaro's `tempo_halt` is still a trap against the bosses.** Used whenever he
+  can pay for it, it costs the party 5.2 points against Dio and 15.9 against
+  Diavolo. Fixed in [the next entry](#jotaros-own-stop).
+- **The support AI attacks with the SP its heals need.** Without
+  `concussive_slam` Josuke heals 4.8 times a battle against Diavolo and not 2.9,
+  and the party wins 61.8%. It is the party's autoplay, so a person never meets
+  it, but it makes that win rate a low floor.
+- **A drain is priced without the HP it returns.** Goran Pike uses `blood_drain`
+  on 1% of his turns. Used whenever he can pay for it, it takes 33 to 54 points
+  off the party's win rate in his four encounters. A right price needs a retune
+  of all four with it.
+
+## Jotaro's own stop
+
+**A content change: comparability boundary for `matchup.assassin_ambush`,
+`matchup.dancer_rush`, `matchup.weaver_gambit` and `matchup.bell_race`.**
+`thug_solo` and both boss encounters are bit-identical across it. The owner played
+the previous build by hand and reported that both bosses are hard, and that Tempo
+Halt can be seen and not felt. The measurements below agree, and the entry above
+had made the second one worse.
+
+### What changed
+
+| `skill.tempo_halt` | Now | Before |
+| --- | --- | --- |
+| Cost | 25 SP | 45 SP |
+| Tempo | 1, so Jotaro acts again at once | a whole turn |
+| Freeze | 7 ticks, for Dio too | 6 ticks, and 3 for Dio |
+| Damage | none | 10 HP to Dio, 42 to Renzo Brand |
+
+- `npc.dio` loses his 50% temporal resistance. In the last fight of the series he
+  cannot move in Jotaro's stopped time, so the entry above was wrong to halve it
+  for him.
+- `skill.wither_hex` weakens attacks by 30% and not 26%, the lever recorded for
+  `weaver_gambit` in the #85 entry. Without it that encounter would sit at 85.9
+  over 10,000 seeds, under a ceiling of 86.
+
+No rule changed.
+
+### Why nobody felt it
+
+Turns the party takes in a row before the next foe acts, over 4,000 battles:
+
+| After | dio | diavolo | ambush |
+| --- | --- | --- | --- |
+| Tempo Halt, before | 2.0, once a battle | 4.0, once | 1.0, once |
+| **Tempo Halt, now** | 4.7, twice a battle | 6.1, twice | 2.5, twice |
+| Rush Barrage, before | 1.0 | 1.9 | 0.2 |
+
+A player who tries every command in 800 imagined continuations and takes the best
+chose the old Tempo Halt on none of Jotaro's 1,542 turns against Dio and on 4 of
+1,217 against Diavolo. The new one is 12% and 10% of his turns.
+
+### What a boss is like for a person
+
+The bands measure the harness AI. These policies stand for people, in a throwaway
+build, 10,000 seeds each. The casual player uses the dearest attack a fighter can
+pay for on the first foe of the list, and Restore when an ally is below half. Each
+row keeps the habits of the rows above it.
+
+| How the party is played | No Tempo Halt: dio, diavolo | The old one at every chance | The new one at every chance |
+| --- | --- | --- | --- |
+| casually | 19.1, 15.3 | 7.4, 7.1 | 22.3, 12.4 |
+| Renzo Brand first | 52.1, 15.3 | 38.4, 7.1 | 61.5, 12.4 |
+| Josuke keeps his SP for Restore | 52.8, 36.8 | 43.5, 29.5 | 69.4, 41.0 |
+| Kakyoin uses Emerald Snare, not Splash | 59.8, 57.4 | 49.9, 49.1 | 75.6, 61.3 |
+| Polnareff opens with Rage Focus, Josuke guards when idle | 66.4, 63.3 | 62.7, 57.3 | 86.1, 67.2 |
+
+- **The win rate is far above a casual player's,** 48.6 and 40.6 against 19.1 and
+  15.3, and below a careful one's. The player of 800 continuations won 84 of 100
+  against Dio and 36 of 60 against Diavolo. With the new stop and 300 continuations
+  it is 59 of 60 and 36 of 60.
+- **A few habits decide the bosses:** who falls first against Dio, and what Josuke
+  and Kakyoin spend their SP on against Diavolo. The game says none of it.
+
+### Measured before choosing, 10,000 seeds
+
+51 variants of the stop, with the AI on both sides. What decides is whether the AI
+chooses it, and that flips within one SP. At 7 ticks and 24 SP the stop is 7 to 12%
+of Jotaro's turns in the four small encounters, and `weaver_gambit` leaves its band
+at 91.1. At 25 SP it is 2 to 3%. Longer or cheaper stops put three of the four out:
+10 ticks at 30 SP gives 85.2, 93.9, 95.9 and 89.6.
+
+Of ten predictions written at 09:23 and 09:38 UTC, two were right: that random
+commands win nothing, and that the careful player ignores the old stop. The others
+expected casual play to do better than it does, and the small encounters to move
+by 5 points and not by 20.
+
+### Re-measured, shipped build, 300 seeds
+
+Five predictions, written before its first run (2026-12-24 10:02 UTC): the three
+bit-identical encounters, the wins of the other four, their rates over 10,000
+seeds, no stalemate and no band touched, and one validator warning less. **Five of
+five.** The last one had company: the validator then said that no skill deals
+temporal damage. It now counts a freeze as temporal, since resistance shortens it.
+
+| Encounter | Before | Now | Wilson 95% | Band | Over 10,000 seeds |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.assassin_ambush` | 56.0% | 58.3% (175) | 52.7..63.8 | 45..90 | 57.6 -> 59.7 |
+| `matchup.dancer_rush` | 79.3% | 77.0% (231) | 71.9..81.4 | 60..90 | 77.2 -> 76.6 |
+| `matchup.weaver_gambit` | 85.3% | 84.3% (253) | 79.8..88.0 | 58..86 | 84.4 -> 84.4 |
+| `matchup.bell_race` | 69.7% | 71.7% (215) | 66.3..76.5 | 48..80 | 72.3 -> 73.3 |
+
+Two runs are byte-identical, and the report's sha256 goes from `057dd907` to
+`072a7842`.
+
+**Scorecard: seven of fifteen.**
+
+### Found and not fixed
+
+- **The AI does not price the turn a skill gives back,** so it stops time on under
+  4% of Jotaro's turns, and never against a boss. Made to do it whenever it holds
+  everyone, it wins 70.5% against Dio and 36.8% against Diavolo. A right price would
+  move all six encounters and needs a retune with it.
+- **Against Diavolo the stop is for the right moment.** Used at every chance it
+  costs a casual player 3 points: he is one foe, and the SP is worth more in Rush
+  Barrage. It costs nothing since [the next entry](#nobody-dodges-in-stopped-time).
+
+## Nobody dodges in stopped time
+
+**A rules change: comparability boundary for every encounter except
+`matchup.thug_solo` and `matchup.diavolo_boss`,** which are bit-identical across it.
+The owner asked for it after playing the previous build: an attack on someone who is
+frozen has to land, unless that someone can stop time too.
+
+### What changed
+
+- **A fighter with ticks of a freeze left cannot dodge.** The exception is a fighter
+  who knows a skill that freezes every opponent, which today means Jotaro and Dio. The
+  accuracy roll is drawn all the same, so a battle runs as before up to the first miss
+  that becomes a hit.
+- **`npc.dio` `hp` 1650 -> 1550.** The rule helps him more than it helps the party. His
+  own stop holds three fighters who could still sidestep his blades.
+
+### Why Diavolo is no exception
+
+He erases time and does not stop it, and the series does not say what happens when the
+two meet. Measured for a person, 10,000 seeds, with the policies of
+[the entry above](#what-a-boss-is-like-for-a-person):
+
+| A frozen Diavolo | Casual, the stop at every chance | Every habit in the table |
+| --- | --- | --- |
+| dodges as before | 12.4 | 67.2 |
+| **cannot dodge** | 15.2 | 69.3 |
+| saw it coming: the first blow misses, the rest land | 4.4 | 51.3 |
+| is never frozen, because the player does not use it | 15.3 | 63.3 |
+
+The third row is the most tempting on paper and makes Tempo Halt a trap. The second one
+also fits what the series does say: in stopped time only
+[someone with the same power](https://jojowiki.com/The_World) can move.
+
+### What it does to Dio, and the lever
+
+With his old HP the party wins 42.3% of 10,000 battles, where it won 48.6%, and a casual
+player 15.3%, where it was 19.1%. The goal was the fight the owner had just called fair.
+
+| Lever | AI, 10,000 seeds | Casual | Casual with the stop | Every habit |
+| --- | --- | --- | --- | --- |
+| before this entry | 48.6 | 19.1 | 22.3 | 86.1 |
+| `hp` 1650 | 42.3 | 15.3 | 17.5 | 84.6 |
+| `hp` 1600 | 44.7 | 18.3 | 21.1 | 86.2 |
+| **`hp` 1550** | 47.1 | 21.8 | 25.4 | 87.7 |
+| `hp` 1500 | 49.6 | 25.8 | 30.2 | 89.0 |
+| his stop at 12 ticks and not 13 | 46.9 | 17.2 | 22.0 | 88.3 |
+
+A shorter stop does it too. The owner had approved its length, so the HP moved.
+
+### Re-measured, shipped build, 300 seeds
+
+Four predictions, written before its first run (2026-12-24 11:54 UTC): the two
+bit-identical encounters, the wins of the other five, their rates over 10,000 seeds, and
+no stalemate, no band and no signature-move test touched. **Four of four.**
+
+| Encounter | Before | Now | Wilson 95% | Band | Over 10,000 seeds |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.assassin_ambush` | 58.3% | 59.3% (178) | 53.7..64.7 | 45..90 | 59.7 -> 60.2 |
+| `matchup.dio_boss` | 50.3% | 47.7% (143) | 42.1..53.3 | 35..75 | 48.6 -> 47.1 |
+| `matchup.dancer_rush` | 77.0% | 77.0% (231) | 71.9..81.4 | 60..90 | 76.6 -> 77.0 |
+| `matchup.weaver_gambit` | 84.3% | 84.7% (254) | 80.2..88.3 | 58..86 | 84.4 -> 84.6 |
+| `matchup.bell_race` | 71.7% | 72.7% (218) | 67.4..77.4 | 48..80 | 73.3 -> 73.7 |
+
+Two runs are byte-identical, and the report's sha256 goes from `072a7842` to `3e1cc47e`.
+
+Of the thirteen predictions before it, written at 11:31 and 11:32 UTC, seven were right.
+The rule alone cost the party 6.3 points against Dio where 2.6 were expected.
+
+**Scorecard: eleven of seventeen.**
+
+### What every skill is worth to a person
+
+The owner asked which skills are a must and which are useless. Every combination of one
+simple habit per fighter was played: whom to hit first, when to stop time, what each of
+the four spends SP on. That is 5,592 plans against Dio, 1,584 against Diavolo and 75 in
+each small encounter. The best plan wins 95.3% and 84.4% of 10,000 battles against the
+two bosses, and at least 97% of every small encounter:
+
+1. Jotaro stops time whenever it holds everyone. Between two stops he uses Strike, to
+   have the SP for the next one.
+2. Josuke spends SP on Restore alone, for anyone below 70%.
+3. Kakyoin slows the target with Emerald Snare, and uses Strike while it is slow.
+4. Polnareff keeps Rage Focus up, and uses Riposte on a target it has not weakened.
+5. Against Dio, Renzo Brand falls first.
+
+The table is the best plan with the skill minus the best plan without it, in points.
+
+| Skill | dio | diavolo | ambush | dancer | weaver | bell | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Josuke, Restore | +51.1 | +63.4 | n/a | n/a | n/a | n/a | a must |
+| Jotaro, Tempo Halt | +29.6 | +16.2 | +14.8 | +7.2 | +0.2 | +3.9 | a must |
+| Polnareff, Riposte | +3.8 | +19.0 | n/a | n/a | n/a | n/a | a must against Diavolo |
+| Kakyoin, Emerald Snare | +3.3 | +17.1 | -0.9 | -0.1 | 0.0 | +1.9 | a must against Diavolo |
+| Polnareff, Rage Focus | +2.8 | +5.5 | n/a | n/a | n/a | n/a | useful |
+| Jotaro, Rush Barrage | -0.8 | -1.4 | +7.9 | +1.4 | 0.0 | +8.4 | for the small encounters |
+| Kakyoin, Emerald Splash | -0.3 | -17.1 | +0.9 | +0.1 | 0.0 | -1.9 | for two foes, never for one |
+| Josuke, Concussive Slam | -4.6 | -10.2 | n/a | n/a | n/a | n/a | never worth its SP |
+
+- **Concussive Slam is the one skill of the party that is useless,** and Josuke fights
+  only in the two boss encounters. Its stun lands 5% of the time on either boss, and its
+  22 SP are more than a Restore.
+- A casual player is better off with Splash than with Snare in the small encounters, by 4
+  to 12 points. The Snare gains from what the others do and the Splash does not.
+- Guard is worth 2 points or less to Josuke. A player who tries every command in 300
+  imagined continuations still guards on 6 to 29% of the turns against the bosses.
+- **Among the foes, the AI plays one of them wrong.** Goran Pike uses Concussive Slam on
+  60% of his turns, and without it he turns to Blood Drain and takes 16 to 28 points off
+  the party's win rate. The price of a drain is why, see
+  [the signature moves](#signature-moves-of-the-others).
+- Erase Time is on 29% of Diavolo's turns and worth 4 points to him, Crimson Rage 37.
+
+### One tip per encounter
+
+After a defeat the screen now gives the one habit that helps most. Win rate of the casual
+player over 10,000 seeds, without the tip and with it:
+
+| Encounter | The tip | Without | With |
+| --- | --- | --- | --- |
+| `matchup.assassin_ambush` | stop time whenever you can | 73.9 | 94.6 |
+| `matchup.dio_boss` | Renzo Brand first | 21.8 | 51.0 |
+| `matchup.dancer_rush` | stop time often | 88.2 | 97.9 |
+| `matchup.weaver_gambit` | Goran Pike first | 80.6 | 99.5 |
+| `matchup.bell_race` | stop time, and use it on Ansel Crow | 79.0 | 95.8 |
+| `matchup.diavolo_boss` | SP for Restore, and Emerald Snare | 15.3 | 57.4 |
+
+`matchup.thug_solo` has one too, and nobody loses it.
+
+## Nobody resists a condition in stopped time
+
+**A rules change: comparability boundary for `matchup.dio_boss` only.** The other six
+reports are bit-identical across it. The owner asked for it after four boss fights: a
+frozen Diavolo kept resisting, and someone who cannot move should not. Whoever can stop
+time too is the exception, as for the dodge.
+
+### What changed
+
+- **A frozen fighter who cannot stop time takes every condition that reaches it.** The
+  draw is made all the same, so the dice after it do not shift. The scorer knows.
+- **The word on the screen was wrong as well.** A second freeze that finds its target
+  still owed a turn said "resist" too. It now says "no effect".
+
+Before this, a freeze did nothing for a condition, and half of Diavolo's 110 will came off
+every chance: Riposte 75% to 20%, Emerald Snare 80% to 25%, Concussive Slam 40% to 5%.
+
+### Measured before choosing, 10,000 seeds
+
+"Half way" is the middle between the old chance and the printed one. The casual players
+and the plans are those of [the entry above](#what-every-skill-is-worth-to-a-person).
+
+| Party's win rate | Before | Half way | The printed chance | Certain, but not a stun | **Certain** |
+| --- | --- | --- | --- | --- | --- |
+| Dio, AI | 47.1 | 46.2 | 46.1 | 45.3 | 45.9 |
+| Dio, casual | 21.8 | 21.2 | 21.2 | 20.5 | 22.0 |
+| Dio, casual with the stop | 25.4 | 25.1 | 24.8 | 24.4 | 26.3 |
+| Dio, the best plan | 95.3 | 95.2 | 95.3 | 95.5 | 95.7 |
+| Diavolo, AI | 40.6 | 40.6 | 40.6 | 40.6 | 40.6 |
+| Diavolo, casual | 15.3 | 15.3 | 15.3 | 15.3 | 15.3 |
+| Diavolo, casual with the stop | 15.2 | 21.2 | 22.0 | 24.1 | 27.4 |
+| Diavolo, the best plan | 84.4 | 92.8 | 94.6 | 96.7 | 96.7 |
+| Diavolo, the same with Concussive Slam on him while frozen | 80.6 | 95.4 | 96.2 | 98.2 | 99.4 |
+
+- **Certain won, because it is one rule with the dodge** and moves no other number much.
+- **Diavolo is no exception.** With one, this change would do nothing for the player
+  against either boss, and [the reason from the dodge](#why-diavolo-is-no-exception) holds.
+- **Concussive Slam is worth its SP at last,** 2.7 points of it, on a frozen Diavolo. It
+  was the one useless skill of the party. A player who tries every command used it 39 times
+  on a frozen Diavolo in 60 battles, and 13 times otherwise. The other rows of the table of
+  skills are from before this rule.
+- **Tempo Halt helps a casual player against Diavolo now,** by 12 points. Without better
+  habits it had been worth nothing there.
+
+If he turns out too easy, 15% temporal resistance is the lever: the last three rows become
+24.6, 86.0 and 95.9 ([done](#diavolo-shortens-a-freeze)). More HP is not. At 3,200 the party still wins 97.7% with the last
+plan, and a casual player who never stops time falls from 15.3 to 4.3.
+
+### The tip against Diavolo
+
+It named two habits, SP for Restore and Emerald Snare. With the stop as a third the casual
+player wins 79.9% and not 57.4%, where the stop added 6.7 points before. So the tip names
+all three.
+
+### Re-measured, shipped build, 300 seeds
+
+| Encounter | Before | Now | Wilson 95% | Band | Over 10,000 seeds |
+| --- | --- | --- | --- | --- | --- |
+| `matchup.dio_boss` | 47.7% | 44.3% (133) | 38.8..50.0 | 35..75 | 47.1 -> 45.9 |
+
+The report's sha256 goes from `3e1cc47e` to `a326d8c7`. A player who tries every command in
+300 imagined continuations beats Diavolo in 56 of 60 battles, where it was 36, and Dio in 39
+of 40, where it was 38.
+
+Seven predictions were written before any run (2026-12-28 05:58 UTC) and five before the
+first 300-seed run (06:20 UTC).
+**Scorecard: eight of twelve.**
+
+- The AI was expected to gain against Diavolo. It never stops time against a single foe,
+  so nothing moved.
+- Dio's 300 seeds were expected to give 136 to 142 wins. The guess was 2 to 4 points over
+  10,000 seeds for the rule itself, and it cost 1.2.
+- Slam was expected to pay only where a stun is certain. It pays 1.6 points at its printed
+  chance too.
+
+## Diavolo shortens a freeze
+
+**A content change that no report shows.** All seven are bit-identical across it, sha256
+`a326d8c7`, because the harness AI never stops time against a single foe. It changes the
+fight for a person. The owner chose it after playing the build of
+[the entry above](#nobody-resists-a-condition-in-stopped-time), which had named it as the
+lever.
+
+`npc.diavolo` gets `"temporal": 15` in its `resist` table. Ticks are whole numbers and
+rounded down, so Tempo Halt holds him for 5 ticks and not 7, and any value from 15 to 28
+does the same. From 1 to 14 it is 6 ticks. In the best plan the party takes 4.9 turns
+after a stop before he acts, and not 5.5.
+
+### Measured, 10,000 seeds
+
+| Party's win rate | None | 10%, 6 ticks | **15%, 5 ticks** | 30%, 4 ticks |
+| --- | --- | --- | --- | --- |
+| AI | 40.6 | 40.6 | 40.6 | 40.6 |
+| Casual | 15.3 | 15.3 | 15.3 | 15.3 |
+| Casual with the stop | 27.4 | 26.9 | 24.6 | 17.5 |
+| Casual with every habit of the tip | 79.9 | 81.5 | 79.6 | 77.0 |
+| The best plan | 96.7 | 93.7 | 86.0 | 79.7 |
+| The same with Concussive Slam on him while frozen | 99.4 | 98.4 | 95.9 | 82.2 |
+| Every command tried in 300 continuations, 60 battles | 56 | not run | 56 | 56 |
+
+- **It takes the edge off a fixed plan and leaves the rest alone.** The tip is as good as
+  before, and a player who never stops time notices nothing.
+- **It does not stop a player who thinks ahead.** Not even 30% does, so more of it would
+  only punish the simple plans. A harder Diavolo for that player needs another lever.
+- **Slam is worth 9.9 points on a frozen Diavolo now,** where it was 2.7.
+
+Five predictions were written before any run (2026-12-31 14:36 UTC). The wrong one expected
+45 to 53 wins from the player who thinks ahead.
+**Scorecard: four of five.**
+
 ## Known limitations of the harness itself
 
 Recorded here so a number is not over-read:
@@ -3065,17 +3771,12 @@ Recorded here so a number is not over-read:
   that this rarely matters, but the gate would report a 47% reading and a 34%
   reading with identical confidence. Reporting the interval alongside the
   estimate would make the instrument honest about itself.
-- **The scorer prices a skill without ever seeing its target.** `score_action`
-  reads `Effect::Damage.power` and knows nothing about the defence or the
-  resistance table of the thing it is about to hit. Two separate issues are the
-  same root: #22 (resistance-blind) and #33 (defence-blind). #33 is the more
-  expensive of the two: it let a paid skill that deals less damage than the free
-  basic attack be chosen on 99% of a character's turns, and it is present in
-  shipped content in `skill.emerald_snare`. Any fix changes every AI test's
-  arithmetic and voids the curve, so they should be done together.
-- **Nothing warns when a paid skill is weaker than the basic attack.** The
-  validator warns in the opposite direction only, when a *free* skill's total
-  power exceeds 130. Tracked with #33.
+- **~~The scorer prices a skill without ever seeing its target.~~ Fixed in #22
+  (resistance), #33 (defence) and #85 (will and active statuses).** It still does
+  not see what the target would have done, so it prices a denied action at the
+  actor's own hit. The #85 entry has what that costs.
+- **~~Nothing warns when a paid skill is weaker than the basic attack.~~**
+  `validate_data.py` does, below a total power of 100.
 - **SP recovery is silent.** `recover_sp` deliberately emits no event, so the
   Godot HUD cannot show a player where their SP came from. `sp/b` above a
   combatant's `max_sp` is the only visible signal.
@@ -3094,10 +3795,12 @@ Recorded here so a number is not over-read:
   `dio_boss` was effectively constant across two boundaries (305 at `7f72a4f`,
   304 at `f6ba445`). Until that is explained, treat "bit-identical" as evidence
   only when a *whole matchup* reproduces, never a single row.
-- **The harness plays worse than a player.** Auto-battle scores each affordable
-  skill once and never sets up a combination across turns. An AI-vs-AI win rate
-  is therefore a floor for a competent player, not an estimate of their
-  experience.
+- **The harness plays worse than a careful player and better than a casual one.**
+  Auto-battle scores each affordable skill once and never sets up a combination
+  across turns. An AI-vs-AI win rate is therefore a floor for a competent player,
+  not an estimate of anyone's experience. Measured against both bosses in
+  [Jotaro's own stop](#what-a-boss-is-like-for-a-person), and with 7,476 simple
+  plans in [the entry after it](#what-every-skill-is-worth-to-a-person).
 - **The AI's skill choice responds to enemy `atk` through an unidentified
   channel.** Kakyoin's `emerald_snare` share falls monotonically as the enemy
   gets stronger, with nothing the skill counters having changed. Tracked as issue
@@ -3118,9 +3821,10 @@ Recorded here so a number is not over-read:
 - **`skill.tempo_halt` is still mispriced, in the other direction.** The scorer
   values a lock as the actions it *denies*; a lock defers, not removes. Dio used
   it on 23% of his turns against a three-person party and 3% against a
-  four-person one, so the mispricing is now masked rather than fixed. If #29
-  finds a missing payoff horizon, this and #29 are the same defect seen from
-  opposite sides.
+  four-person one, so the mispricing was masked rather than fixed. He now has
+  [a time stop of his own](#dio-stops-time), and Jotaro's gives him his turn back,
+  which is not priced either. If #29 finds a missing payoff horizon, this and #29
+  are the same defect seen from opposite sides.
 - **The curve in [`BALANCE-CURVE.md`](BALANCE-CURVE.md) is a property of the
   current rules, not a constant.** Replace the table rather than appending to it,
   and re-sweep after any change to `resolve.rs`, `ai.rs`, the party roster or the

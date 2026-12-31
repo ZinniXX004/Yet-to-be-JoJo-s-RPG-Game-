@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     A job added to ci.yml goes here and into tools/check.sh in the same commit.
-    Only CI runs the link check and the exported build. cargo-deny and the Godot smoke run when
+    Only CI runs the link check, the exported build and the web job. cargo-deny and the Godot smoke run when
     installed; the smoke finds Godot in $env:GODOT or on PATH. Works in Windows PowerShell 5.1.
 
 .PARAMETER Fast
@@ -158,6 +158,6 @@ if ($Fast) {
     Write-Host "All $($script:passed) fast checks passed. Run without -Fast before opening a PR." -ForegroundColor Green
 }
 else {
-    Write-Host "All $($script:passed) checks passed. Not run locally: markdown links and the exported build (CI only)." -ForegroundColor Green
+    Write-Host "All $($script:passed) checks passed. Not run locally: markdown links, the exported build and the web job (CI only)." -ForegroundColor Green
 }
 exit 0

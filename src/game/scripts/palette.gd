@@ -38,9 +38,55 @@ static func style(control: Control, font: Font, font_size: int, color := INK) ->
 	control.add_theme_constant_override("line_spacing", roundi(line_height(font, font_size) - font.get_height(font_size)))
 
 
+## A row of a menu. The mouse can rest on one row while the keys are on another, so only the focus
+## decides how it looks, never the pointer.
+static func paint_row(row: Button, focused: bool, lean := 0.0, margin := 14) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = INK if focused else PAPER
+	box.skew = Vector2(lean, 0)
+	box.content_margin_left = margin
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		row.add_theme_stylebox_override(state, box)
+	row.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var color := PAPER if focused else INK
+	style(row, NUMBERS if focused else STRONG, 21, color)
+	for state in ["hover", "pressed", "hover_pressed", "focus"]:
+		row.add_theme_color_override("font_%s_color" % state, color)
+
+
+## A small button whose right edge is in line with the panels' text.
+static func corner_button(top: float) -> Button:
+	var button := Button.new()
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = PAPER if state == "normal" else INK
+		box.set_content_margin_all(4)
+		button.add_theme_stylebox_override(state, box)
+		if state != "normal":
+			button.add_theme_color_override("font_%s_color" % state, PAPER)
+	style(button, STRONG, 17)
+	button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	button.position = Vector2(1068, top)
+	button.size = Vector2(180, 32)
+	return button
+
+
+## A finger cannot rest on a row to read what it does, so its first tap on one only looks.
+static func look_first(row: Button) -> void:
+	row.focus_entered.connect(func(): row.set_meta("focused", Engine.get_process_frames()))
+	row.gui_input.connect(func(event: InputEvent):
+		# A tap arrives twice, as itself and as a mouse button, and has brought the focus in this very frame.
+		var tapped := event is InputEventScreenTouch or event.device == InputEvent.DEVICE_ID_EMULATION
+		if tapped and row.get_meta("focused", -1) == Engine.get_process_frames():
+			row.accept_event()
+	)
+
+
 ## A filled shape with smooth edges; draw_colored_polygon alone leaves steps.
 static func fill(canvas: CanvasItem, points: PackedVector2Array, color: Color) -> void:
-	canvas.draw_colored_polygon(points, color)
+	# Cut off, or sliding to nothing, a shape can be too thin to fill, and Godot calls that an error.
+	if not Geometry2D.triangulate_polygon(points).is_empty():
+		canvas.draw_colored_polygon(points, color)
 	outline(canvas, points, color, 1.0)
 
 

@@ -1,28 +1,14 @@
 # The win-rate curve
 
-> Re-measured 2026-07-30 on `feat/curve-resweep`, commit `60667aa0`, with
-> `tools/probe/`, over 300 seeds per row. Supersedes the `0.3.0` sweep, which is
-> kept below under *The retracted table*. Companion to `BALANCE-LOG.md`, which
-> records changes; this file records the one measurement that changes have been
-> guessing at.
+> Re-measured 2026-12-26 at commit `5b3417a` with `tools/probe/`, over 300 seeds
+> per row, and over 10,000 where a claim needs more precision. Supersedes the sweep
+> of 2026-07-30, kept below under *The July table*, and the `0.3.0` sweep, under
+> *The retracted table*. Companion to `BALANCE-LOG.md`, which records changes; this
+> file records the one measurement that changes have been guessing at.
 >
-> The 0.4.0 enemies added in issue #16 changed no rule, stat or skill that
-> this sweep depends on, so the table below still stands. What they did add
-> is a sensitivity figure and three tests of the ratio axis, both folded in
-> below. The working is in docs/BALANCE-M3-ENEMIES.md.
->
-> Foes keep the names they had when this was measured. The Flame Assassin is
-> now Renzo Brand, the Iron Brawler is Goran Pike and the Hex Weaver is Odile
-> Marrow; their ids and stats did not change with the names.
->
-> **Not re-swept since five rules changes.** After `60667aa0`, `ai.rs`
-> changed under #29 (allies as candidates), #22 (resistance in the score),
-> #33 (defence in the score), #60 (the guard's divisor) and #63 (every effect
-> priced in HP), and `npc.iron_brawler`, the foe every row clones, moved to
-> `def` 15 and `atk` 155. *Re-running this* below says any change to `ai.rs`
-> invalidates the table, so it describes the rules of 2026-07-30, not the
-> shipped game; read its shape as history and its numbers as void until the
-> sweep is run again.
+> Older sections use the names of their day. The Flame Assassin is now Renzo Brand,
+> the Iron Brawler is Goran Pike and the Hex Weaver is Odile Marrow; their ids did
+> not change.
 
 ## Why this exists
 
@@ -38,13 +24,13 @@ read. The sweep should have come first.
 
 ## Method
 
-`tools/probe/combatants.probe.json` holds the shipped roster plus six clones of
-the Iron Brawler that differ in exactly one field: `atk`. Same hp, def, spd,
+`tools/probe/combatants.probe.json` holds eight shipped combatants plus seven
+clones of Goran Pike that differ in exactly one field: `atk`. Same hp, def, spd,
 will, stand, skills, AI profile **and resistance table**.
 
-`tools/probe/matchups.probe.json` holds six copies of `matchup.assassin_ambush`
-that differ in exactly one field: which clone stands beside the Flame Assassin.
-Same party, same 300 seeds (`1..=300`), same 300-turn limit.
+`tools/probe/matchups.probe.json` holds seven copies of `matchup.assassin_ambush`
+that differ in one field that matters: which clone stands beside Renzo Brand. Same
+party, same 300 seeds (`1..=300`), same 300-turn limit.
 
 ```text
 cd src
@@ -58,58 +44,62 @@ Neither file is reachable from the game, the data validator or the CI gate. The
 gate is `balance` with no arguments, which can only read the content compiled
 into the binary by `include_str!`.
 
-### Two things this sweep had to fix before it could run
+### What this sweep had to fix before it could run
 
-The probe roster had silently stopped being a clone.
-
-1. **No combatant in it had a `resist` table.** Issue #10 added elemental
-   resistance, and the field is `#[serde(default)]`, so a file written before it
-   loads without complaint as an empty table. The clones were taking full
-   physical damage from Jotaro where the shipped Iron Brawler takes 25% less, and
-   ordinary psychic damage from Kakyoin where the shipped one takes 25% more.
-   Every clone now carries `{ physical: 25, psychic: -25 }` verbatim.
-2. **The control had moved and nobody had moved it.** Change G shipped
-   `npc.iron_brawler.stats.atk` 105 -> 135, so `a105` stopped being the shipped
-   creature two releases ago. The control is now `probe.curve_a135`.
-
-Had the sweep run without these, the gap between control and shipped encounter
-would have mixed six rules changes with one missing resistance table, and there
-would have been no way to separate them afterwards.
+The clones had fallen behind again. Goran Pike shipped with `def` 15 and `atk` 155
+while all six clones kept `def` 48, and no row had his `atk`, so there was no
+control. The clones now have `def` 15 and `probe.curve_a155` is new. Their skill
+list also named `blood_drain`, which he now gets from his Stand; that changed no
+battle.
 
 ### The control
 
-`probe.curve_a135` is the shipped encounter with the combatant renamed. It
-reported 300 battles, 158 won, 142 lost, 53%, 21 turns median, 13 shortest, 32
-longest; Jotaro 900 dealt / 487 taken / 81 sp / 2232 rolls / 8% miss / 51%
-alive; Kakyoin 344 / 497 / 78 / 2018 / 10% / 15%; Flame Assassin 344 / 611 / 43
-/ 1290 / 8% / 16%; probe 631 / 632 / 6 heal / 67 / 1514 / 11% / 42%; and every
-skill-use count identical, down to Kakyoin's six uses of `strike`.
-
-That is the shipped `matchup.assassin_ambush` in every digit. The probe harness
-measures what it claims to measure, and the five other rows are readable.
+`probe.curve_a155` is the shipped encounter with the combatant renamed. Both
+report 300 battles, 178 won, 122 lost, 59%, 19 turns median, 10 shortest, 28
+longest, and agree on every combatant row and every skill-use count. The report on
+shipped content has the sha256 `3e1cc47e` that `BALANCE-LOG.md` recorded on
+2026-12-24, and two runs of each sweep are byte-identical.
 
 ## The curve
 
 Party HP is **1140**: Jotaro 620, Kakyoin 520. Neither Star Platinum nor
-Hierophant Green grants `hp`, so no stand bonus applies. (The old table gave
-this as "Jotaro 700, Kakyoin 440, stand bonuses included". The total was right
-and the split was invented.) Foe HP is **1340**: Flame Assassin 640, probe 620
-plus Iron Hymn's `hp: 80`.
+Hierophant Green grants `hp`, so no stand bonus applies. Foe HP is **1340**: Renzo
+Brand 640, probe 620 plus Iron Hymn's `hp: 80`.
 
-"Output" is damage dealt per battle, summed across a side.
+"Output" is damage dealt per battle, summed across a side. The interval is Wilson's.
 
-| Probe | `atk` | Foe out/b | Party out/b | Foe out / party HP | Exchange ratio | Win rate | 95% interval | Jotaro alive | Turns |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `a075` | 75 | 694 | 1337 | 0.61 | 0.61 | **96%** | 94..98 | 93% | 22 |
-| `a105` | 105 | 845 | 1310 | 0.74 | 0.76 | **81%** | 77..85 | 78% | 21 |
-| `a135` | 135 | 975 | 1244 | 0.86 | 0.92 | **53%** | 47..59 | 51% | 21 |
-| `a165` | 165 | 1044 | 1150 | 0.92 | 1.07 | **34%** | 29..39 | 33% | 19 |
-| `a195` | 195 | 1080 | 1048 | 0.95 | 1.21 | **20%** | 16..25 | 19% | 17 |
-| `a225` | 225 | 1101 | 953 | 0.97 | 1.36 | **12%** | 8..16 | 12% | 16 |
+| Probe | `atk` | Foe out/b | Party out/b | Foe out / party HP | Exchange ratio | Win rate (won) | 95% interval | Over 10,000 seeds | Jotaro alive | Turns |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `a075` | 75 | 648 | 1339 | 0.57 | 0.57 | **98%** (294) | 96..99 | 98.0% | 96% | 20 |
+| `a105` | 105 | 784 | 1318 | 0.69 | 0.70 | **86%** (259) | 82..90 | 90.4% | 82% | 20 |
+| `a135` | 135 | 910 | 1266 | 0.80 | 0.85 | **70%** (209) | 64..75 | 73.5% | 65% | 20 |
+| `a155` | 155 | 956 | 1232 | 0.84 | 0.91 | **59%** (178) | 54..65 | 60.2% | 55% | 19 |
+| `a165` | 165 | 985 | 1207 | 0.86 | 0.96 | **53%** (160) | 48..59 | 53.5% | 49% | 18 |
+| `a195` | 195 | 1047 | 1118 | 0.92 | 1.10 | **36%** (107) | 30..41 | 37.3% | 33% | 18 |
+| `a225` | 225 | 1077 | 1038 | 0.94 | 1.22 | **24%** (71) | 19..29 | 25.8% | 22% | 16 |
 
-`a135` is the shipped encounter. **Exchange ratio** is
+`a155` is the shipped encounter. **Exchange ratio** is
 `(foe out / party HP) / (party out / foe HP)`: how fast each side is being
 killed, relative to each other. See *Pricing a new enemy* for why it is there.
+
+### Goran Pike's defence moved the curve, the rules hardly did
+
+On the six rows it shares with July the curve is higher by 2 to 20 points. To see
+why, the July build and today's each ran both rosters. Win rates over 10,000 seeds:
+
+| `atk` | July build, `def` 48 | Today's build, `def` 48 | July build, `def` 15 | Today's build, `def` 15 |
+| --- | --- | --- | --- | --- |
+| 75 | 95.3 | 95.7 | 97.9 | 98.0 |
+| 105 | 80.3 | 81.6 | 89.4 | 90.4 |
+| 135 | 56.5 | 58.6 | 71.4 | 73.5 |
+| 165 | 36.3 | 37.0 | 52.3 | 53.5 |
+| 195 | 22.7 | 23.4 | 37.2 | 37.3 |
+| 225 | 15.0 | 14.9 | 26.3 | 25.8 |
+
+- **`def` 48 to 15** is worth 2 to 17 points to the party, most at `atk` 165.
+- **Everything else since July** (the scorer, the skills, stopped time) is worth 2.1
+  points at most. That is the net of all of it, in this encounter alone; the single
+  steps are in `BALANCE-LOG.md`.
 
 ### Writing the ratio out in full
 
@@ -121,100 +111,84 @@ term that `matchup.dio_boss` needs:
 
 - It is **not** `foe out/b / party out/b`. That quantity ignores both HP pools,
   and it is the form the log twice recorded by mistake.
-- Healing belongs in the **defending** pool. Josuke heals 1091 per battle in
+- Healing belongs in the **defending** pool. Josuke heals 853 per battle in
   `matchup.dio_boss`, more than Jotaro's entire HP bar; leaving it out
-  understates the party pool by a third.
+  understates the party pool by a quarter.
 - Both outputs are per battle, summed across a side, as everywhere else here.
 
 ### The axis is nearly degenerate in fixtures the party wins
 
-| Encounter | Party out/b | Foe HP pool | Quotient |
+| Encounter, shipped | Party out/b | Foe HP pool | Quotient |
 | --- | --- | --- | --- |
-| `weaver_gambit`, weaver hp 480 | 1179 | 1180 | 1.00 |
-| `weaver_gambit`, weaver hp 560 | 1256 | 1260 | 1.00 |
-| `weaver_gambit`, shipped | 1368 | 1390 | 0.98 |
-| `dancer_rush`, shipped | 1268 | 1320 | 0.96 |
-| `bell_race`, shipped | 1193 | 1260 | 0.95 |
-| `assassin_ambush` | 1244 | 1340 | 0.93 |
+| `weaver_gambit` | 1366 | 1390 | 0.98 |
+| `dancer_rush` | 1278 | 1320 | 0.97 |
+| `bell_race` | 1201 | 1260 | 0.95 |
+| `assassin_ambush` | 1232 | 1340 | 0.92 |
 
 The party stops dealing damage the moment the last foe dies, so in any encounter
 it usually wins, its per-battle output is pinned to the pool it had to chew
 through. The second term of the ratio is therefore close to 1 by construction,
 and the ratio quietly collapses onto `foe out/b / party HP`, the axis that
-finding 6 above declares dead above 0.9. Use the exchange ratio to **size** an
+finding 6 below declares dead above 0.9. Use the exchange ratio to **size** an
 encounter that has not been run. Do not use it to **explain** one that has.
 
-### What the axis got wrong on the 0.4.0 encounters
+### What the axis gets wrong on the 0.4.0 encounters
 
-| Encounter | Ratio | Curve says | Measured | Error |
-| --- | --- | --- | --- | --- |
-| `dancer_rush` | 0.815 | 71% | 70% | +1 |
-| `bell_race` | 0.826 | 70% | 68% | +2 |
-| `weaver_gambit` | 0.716 | 85% | 77% | +8 |
+| Encounter | Ratio | Curve says | Measured | Error | Error in August |
+| --- | --- | --- | --- | --- | --- |
+| `dancer_rush` | 0.783 | 77% | 77% | 0 | +1 |
+| `bell_race` | 0.797 | 75% | 73% | +2 | +2 |
+| `weaver_gambit` | 0.670 | 89% | 85% | +4 | +8 |
 
-It over-calls every time, and the size of the miss is not random. The eight-point
-miss is the Hex Weaver, whose signature skill deals no damage at all: the
-numerator credits it with its `strike` output alone, and a party HP pool cannot
-record a debuff. **The ratio is blind to an enemy that does not deal damage**,
-and blind in the optimistic direction. Any enemy priced on this axis must be
-priced on its damage, with its status effects treated as unmeasured.
+The first two misses are inside the sampling error. The largest is still Odile
+Marrow, whose signature skill deals no damage at all: the numerator credits her
+with `strike` alone, and a party HP pool cannot record a debuff. Four points are
+also close to the sampling error, so this sweep alone would not prove it. Keep
+pricing an enemy on its damage, with its status effects treated as unmeasured.
 
 ### What the shape says
 
 1. **It is a smooth monotone decline. There is no plateau and no cliff.**
-   Win rate falls 96, 81, 53, 34, 20, 12 with no flat step anywhere, and the
-   95% intervals of adjacent rows do not overlap except at the extremes. The
-   steepest segment is `atk` 105 to 135, which loses 28 points, and the slope
-   eases in both directions from there, the ordinary shape of any binary
-   outcome, steepest where it passes 50%.
+   Win rate falls 98, 86, 70, 59, 53, 36, 24. Rows 30 `atk` apart have intervals
+   that do not overlap; `a155` overlaps both neighbours, which 10,000 seeds
+   separate.
 
-2. **The shipped encounter sits on the steepest part of the curve.** At `atk`
-   135 the local slope is about 0.8 win-rate points per point of enemy `atk`.
-   A ten-point stat change to either side of this encounter moves it about eight
-   points of win rate, which is larger than the sampling error and comfortably
-   inside the 45..90 band. It is tunable, but it is not stable: this is the
-   opposite of what the old table claimed when it placed the encounter on a
-   plateau, and it means `assassin_ambush` must be re-measured after any change
-   touching Jotaro, Kakyoin, the Flame Assassin or the Iron Brawler.
+2. **The shipped encounter still sits on the steepest part of the curve.** Over
+   10,000 seeds a point of enemy `atk` costs 0.25, 0.56, 0.67, 0.67, 0.54 and 0.38
+   points of win rate from one row to the next. The steepest stretch is now `atk`
+   135 to 165, where it was 105 to 135, and it is gentler than July's 0.8. A
+   ten-point change to `atk` moves this encounter by about seven points, so
+   re-measure it after any change touching Jotaro, Kakyoin, Renzo Brand or Goran
+   Pike.
 
-3. **Jotaro's HP bar is the win condition, and this is now the best-supported
-   finding in the file.** His survival tracks the win rate to within three
-   points at every row: 93 against 96, 78 against 81, 51 against 53, 33 against
-   34, 19 against 20, 12 against 12. The party essentially never wins without
-   him and rarely loses with him. Kakyoin's survival is 48, 28, 15, 8, 6, 2:
-   far below the win rate everywhere, so his death is a symptom, not the
-   mechanism. Any encounter designed around this party is really an encounter
-   designed against one character.
+3. **Jotaro's HP bar is the win condition, a little less strictly than in July.**
+   He is alive in 96, 82, 65, 55, 49, 33 and 22% of the battles, 1 to 5 points
+   under the win rate, where the gap was 3 at most. Kakyoin finishes a few fights
+   without him. Kakyoin's own survival is 58, 36, 25, 20, 17, 11 and 7%, far below
+   the win rate everywhere, so his death is still a symptom.
 
-4. **Fights get monotonically shorter as the enemy gets stronger**: 22, 21, 21,
-   19, 17, 16. The old table claimed they got shorter *in both directions* and
-   read a non-monotonicity into 18, 19, 17, 17, 16. At 300 seeds there is no
-   such wobble. Median turn count is still not a difficulty signal on its own
-   (it says how fast the battle resolves, not who wins), but it is a clean
-   monotone function of enemy strength.
+4. **Fights hardly get shorter as the enemy gets stronger.** The median is 20, 20,
+   20, 19, 18, 18, 16, and 19 on the first five rows over 10,000 seeds. July's
+   clean fall from 22 to 16 is gone. Median turn count is not a difficulty signal.
 
-5. **Damage per turn is linear in `atk`; only damage per battle saturates.**
-   Probe output per battle grows 347, 501, 631, 700, 745, 781 across a
-   threefold rise in `atk`: heavily sublinear. Divided by median turn count it
-   is 15.8, 23.9, 30.0, 36.8, 43.8, 48.8, and the ratio of that to `atk` is
-   0.21, 0.23, 0.22, 0.22, 0.23, 0.22. **Constant to within 4% across the whole
-   range.** The saturation is entirely battle-length compression: a stronger
-   enemy ends the fight sooner and therefore banks fewer per-battle totals.
-   (Caveat: this divides a mean by a median, so treat it as a good
-   approximation rather than an identity.)
+5. **Damage is close to proportional to `atk` per action, and saturates per
+   battle.** One probe action deals 0.99, 0.98, 0.97, 0.96, 0.95, 0.93 and 0.89
+   times `atk`. The likely cause of the slow fall is that a hit is cut off at the
+   HP its target has left (inferred, not measured). Per battle the probe deals 289,
+   428, 558, 624, 656, 721 and 759: `atk` triples and output grows 2.6 times. Per
+   median turn that is 0.19 to 0.22 times `atk`, not constant to 4% as in July.
 
-6. **The ratio axis dies above 0.9.** `Foe out / party HP` moves only 0.92 ->
-   0.97 across the last three rows while the win rate falls 34% -> 12%. It is
-   partly an *outcome* of the fight rather than an input to it, because per-
-   battle output is depressed by the short battles that a strong enemy causes.
-   The exchange ratio does not have this problem: it moves 1.07 -> 1.36 over the
-   same rows, and it crosses 1.0 between `a135` and `a165`, exactly where the
-   win rate crosses 50%.
+6. **The ratio axis dies above 0.9.** `Foe out / party HP` moves only 0.92 to 0.94
+   across the last two rows while the win rate falls from 36% to 24%. It is partly
+   an *outcome* of the fight rather than an input to it. The exchange ratio does
+   not have this problem: it moves 1.10 to 1.22 over the same rows. A 50% win rate
+   falls at a ratio of about 0.97, or `atk` 171.
 
 ## How sensitive the win rate is, and how wide a band must be
 
-The 0.4.0 readings supplied the measurement this file was missing: the same
-encounter, twice, differing only in one status duration.
+The 0.4.0 readings of August supplied the measurement this file was missing: the
+same encounter, twice, differing only in one status duration. It was not repeated
+in December, so read it as an order of magnitude.
 
 `matchup.weaver_gambit` with `wither_hex` at duration 8 delivered 89.8 damage per
 party action and won 77% (232 of 300). At duration 3 it delivered 96.0 and won
@@ -230,14 +204,50 @@ Two consequences, both of which have already cost this project commits:
    than the 6-point sampling interval at 300 seeds. A band narrower than about
    25 points will be crossed by changes too small to predict in advance. The
    shipped widths are `weaver_gambit` 28, `dancer_rush` 30, `bell_race` 32,
-   `dio_boss` 40, `assassin_ambush` 45.
+   `diavolo_boss` 30, `dio_boss` 40, `assassin_ambush` 45.
 2. **A prediction range of plus or minus four points is not honest here.** It
    claims to know the party's throughput to within 3% before the run, which no
    reading in this project has ever supported.
 
 This is a local slope near 80% win rate, on this party, from one pair of
 readings. Finding 2 above states the same sensitivity in the enemy's units:
-about 0.8 win-rate points per point of enemy `atk`.
+about 0.7 win-rate points per point of enemy `atk`.
+
+## The July table
+
+Measured 2026-07-30 at commit `60667aa0`, over the same 300 seeds, with
+`npc.iron_brawler` at `def` 48. Superseded by the table above and kept as history.
+Built again from that commit on 2026-12-26, it reproduces in every win rate. Its
+intervals are the normal approximation, not Wilson's.
+
+| Probe | `atk` | Foe out/b | Party out/b | Foe out / party HP | Exchange ratio | Win rate | 95% interval | Jotaro alive | Turns |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `a075` | 75 | 694 | 1337 | 0.61 | 0.61 | **96%** | 94..98 | 93% | 22 |
+| `a105` | 105 | 845 | 1310 | 0.74 | 0.76 | **81%** | 77..85 | 78% | 21 |
+| `a135` | 135 | 975 | 1244 | 0.86 | 0.92 | **53%** | 47..59 | 51% | 21 |
+| `a165` | 165 | 1044 | 1150 | 0.92 | 1.07 | **34%** | 29..39 | 33% | 19 |
+| `a195` | 195 | 1080 | 1048 | 0.95 | 1.21 | **20%** | 16..25 | 19% | 17 |
+| `a225` | 225 | 1101 | 953 | 0.97 | 1.36 | **12%** | 8..16 | 12% | 16 |
+
+`a135` was the control: 158 won, 142 lost, and the shipped encounter in every digit.
+
+### Two things that sweep had to fix before it could run
+
+The probe roster had silently stopped being a clone.
+
+1. **No combatant in it had a `resist` table.** Issue #10 added elemental
+   resistance, and the field is `#[serde(default)]`, so a file written before it
+   loads without complaint as an empty table. The clones were taking full
+   physical damage from Jotaro where the shipped Iron Brawler takes 25% less, and
+   ordinary psychic damage from Kakyoin where the shipped one takes 25% more.
+   Every clone was given `{ physical: 25, psychic: -25 }` verbatim.
+2. **The control had moved and nobody had moved it.** Change G shipped
+   `npc.iron_brawler.stats.atk` 105 -> 135, so `a105` stopped being the shipped
+   creature two releases ago. The control became `probe.curve_a135`.
+
+Had the sweep run without these, the gap between control and shipped encounter
+would have mixed six rules changes with one missing resistance table, and there
+would have been no way to separate them afterwards.
 
 ## The retracted table
 
@@ -261,9 +271,9 @@ measurement of what the rules changes did". It is not, and the reason is
 instructive.
 
 A twelve-seed reading carries roughly +/-14 points of standard error. Put 95%
-intervals on the old rows and compare them to the new ones:
+intervals on the old rows and compare them to July's:
 
-| `atk` | Old | Old 95% interval | New | Contradicted? |
+| `atk` | Old | Old 95% interval | July | Contradicted? |
 | --- | --- | --- | --- | --- |
 | 105 | 100% | 76..100 | 81% | no |
 | 135 | 67% | 39..94 | 53% | no |
@@ -291,8 +301,9 @@ absence of information that looks like a number.
 > points, `a135` and `a165`, both report 8 won / 4 lost. Sitting a shipped
 > encounter on a plateau is worth more than sitting it on a slope.
 
-Retracted. At 300 seeds those two points read **53%** and **34%**, nineteen
-points apart with about 3 points of error each. "Two independent points agree"
+Retracted. In July, at 300 seeds, those two points read **53%** and **34%**,
+nineteen points apart with about 3 points of error each. In December they read 70%
+and 53%. "Two independent points agree"
 was two draws of 8/12 landing on the same value, which is the single most
 likely coincidence available to a twelve-seed instrument.
 
@@ -305,16 +316,17 @@ but the plateau argument behind it is void.
 
 ### What survives
 
-- **Jotaro is the win condition.** Stated from five points, now confirmed on six
-  at fifty times the precision, and tighter than before.
+- **Jotaro is the win condition.** Stated from five points, confirmed on six in
+  July and on seven in December.
 - **Kakyoin's death is not the mechanism.** Confirmed.
 - **The probe harness reproduces shipped content exactly.** Confirmed again, on
   a different row, after a resistance system was added to the engine.
 
 ## Where the throughput model failed
 
-The model's predictions were made under `0.3.0`; the measurements below are new.
-The comparison is therefore about the model's *shape*, not a controlled test.
+This section is July's. The model's predictions were made under `0.3.0`, and the
+measurements below on 2026-07-30. The comparison is therefore about the model's
+*shape*, not a controlled test.
 
 | `atk` | Predicted | Measured (300 seeds) | Error |
 | --- | --- | --- | --- |
@@ -330,56 +342,54 @@ arrived after that sweep. The error is now a **slope error**: the model is 15%
 low at the bottom of the range and 15% high at the top, crossing zero near
 `atk` 175.
 
-Finding 5 above explains it. Damage per *turn* is very nearly proportional to
-`atk`; damage per *battle* is not, because battle length falls from 22 turns to
-16 across the range. A model that converts a stat into per-battle damage without
-modelling battle length must get the slope wrong, and will do so in exactly this
-direction.
+Damage per *turn* was very nearly proportional to `atk`; damage per *battle* was
+not, because battle length fell from 22 turns to 16 across the range. A model that
+converts a stat into per-battle damage without modelling battle length must get the
+slope wrong, and will do so in exactly this direction.
 
 **Replacement rule of thumb, for this skill kit:** per-turn output is about
-`0.22 x atk`. Multiply by the expected battle length rather than fitting
-per-battle damage directly.
+`0.2 x atk` in December, where it was `0.22 x atk` in July. Multiply by the expected
+battle length rather than fitting per-battle damage directly.
 
-## An unexplained trend
+## A trend that July could not explain
 
 Kakyoin abandons `emerald_snare` as the enemy gets stronger, and does it very
 smoothly:
 
 | Probe | `emerald_splash` | `emerald_snare` | Snare uses per battle | Kakyoin turns per battle |
 | --- | --- | --- | --- | --- |
-| `a075` | 64% | 35% | 1.75 | 5.00 |
-| `a105` | 67% | 32% | 1.45 | 4.49 |
-| `a135` | 72% | 28% | 1.09 | 3.92 |
-| `a165` | 78% | 21% | 0.74 | 3.47 |
-| `a195` | 81% | 19% | 0.60 | 3.19 |
-| `a225` | 86% | 14% | 0.40 | 2.83 |
+| `a075` | 77% | 23% | 1.03 | 4.39 |
+| `a105` | 81% | 19% | 0.76 | 3.96 |
+| `a135` | 84% | 16% | 0.58 | 3.67 |
+| `a155` | 86% | 14% | 0.48 | 3.45 |
+| `a165` | 86% | 13% | 0.45 | 3.35 |
+| `a195` | 89% | 10% | 0.31 | 3.03 |
+| `a225` | 91% | 9% | 0.24 | 2.81 |
 
-Six points, monotone, and far too regular to be sampling noise. It is not merely
-an artefact of shorter battles: Kakyoin's turns per battle fall by a factor of
-1.8 across the range while his snare uses fall by a factor of 4.4, so he really
-is choosing it less often per turn.
-
-The probe's `spd` is 62 on every row and only `atk` varies, so nothing about the
-enemy's speed (the thing `spd_down` is supposed to counter) has changed. The
-mechanism is in `ai.rs` and this file will not guess at it. Recorded here as an
-observation to be explained, not as a finding.
+The July sweep recorded this without a cause and filed it as issue #27. A test in
+`ai.rs` has held the answer since: an area skill is worth its power once per living
+enemy, so `emerald_splash` wins while two foes stand and `emerald_snare` when one is
+left, and against a stronger enemy Kakyoin rarely sees one left. He uses the snare
+less than in July on every row, 23% to 9% where it was 35% to 14%.
 
 ## Pricing a new enemy
 
 For an encounter shaped like this one (two foes, this party, no healer):
 
-1. Estimate each foe's per-turn output as `0.22 x atk`, adjusted for its skill
+1. Estimate each foe's per-turn output as `0.2 x atk`, adjusted for its skill
    kit, then multiply by the party's HP-weighted expected battle length.
 2. Compute the **exchange ratio**, not the one-sided ratio. Use
    `(foe out / party HP) / (party out / foe HP)`.
-3. Read across: 0.61 -> 96%, 0.76 -> 81%, 0.92 -> 53%, 1.07 -> 34%,
-   1.21 -> 20%, 1.36 -> 12%. Parity (1.0) lands near 45%.
+3. Read across: 0.57 -> 98%, 0.70 -> 86%, 0.85 -> 70%, 0.91 -> 59%,
+   0.96 -> 53%, 1.10 -> 36%, 1.22 -> 24%. Parity (1.0) lands near 46%.
 4. Expect to be wrong, and measure. Every number above is a property of the
    current rules and the current party.
 
 ## Prediction scorecard
 
-Pre-registered in the commit message of `60667aa0`, before the run:
+The sweep of 2026-12-26 had no predictions beyond the control matching, which it
+did. These are July's, pre-registered in the commit message of `60667aa0`, before
+the run:
 
 | Probe | Predicted | Measured | Verdict |
 | --- | --- | --- | --- |
@@ -411,9 +421,9 @@ The curve is a property of the current rules, not a constant. Any change to
 the sweep after any of those before sizing another encounter, and replace the
 table above rather than appending to it.
 
-**Before re-running, diff `tools/probe/combatants.probe.json` against
-`data/combatants.json`.** The probe roster is a hand-maintained copy and it has
-silently drifted once already, through a schema field that defaults to empty
-when absent. A control row that does not reproduce the shipped encounter in
-every digit means the sweep is void, and it is the first thing to check in the
-output.
+**Before re-running, compare the clones with `npc.iron_brawler` in
+`data/combatants.json`, field by field.** CI compares the eight mirrored
+combatants and cannot see the clones, which have drifted twice: once through a
+schema field that defaults to empty, once through his `def`. A control row that
+does not reproduce the shipped encounter in every digit means the sweep is void,
+and it is the first thing to check in the output.

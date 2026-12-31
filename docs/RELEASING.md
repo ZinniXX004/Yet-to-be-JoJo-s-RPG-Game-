@@ -29,7 +29,9 @@ Milestone mapping, from [ROADMAP.md](ROADMAP.md):
 | M3 content pass | `0.4.0` | Full roster, statuses, elemental resistances | Released |
 | Scorer and schema | `0.5.0` | One unit in `score_action`; the loader refuses unknown keys | Released |
 | M4 playable build | `0.6.0` | A desktop build a stranger can open and play | Released |
-| M5 polish | `1.0.0` | Sound, a stable content schema, the design written up | Next |
+| Sound and browser | `0.7.0` | Every battle plays in a browser, from a link, with sound | Next |
+| M5 polish | `1.0.0` | A stable content schema, the design written up | Planned |
+| M6 cutscenes | `1.1.0` | A drawn scene opens and ends every battle, and can be skipped | Planned |
 
 **One tag per fixation.** If work is not worth a changelog entry, it is not worth
 a tag.
@@ -155,11 +157,13 @@ git switch -c chore/release-0.6.0 origin/development
    branch's checks, and the release workflow refuses a tag whose commit is not
    on `main`.
 
-8. **Verify the published release.** Confirm three archives (Windows, Linux,
-   macOS), a `.sha256` beside each, and release notes that match the changelog
-   section. Extract the Windows one and play a battle in it. To check a download on Windows, run
-   `certutil -hashfile <archive> SHA256` and compare the hash it prints with
-   the one in the archive's `.sha256` file.
+8. **Verify the published release.** Confirm the Windows installer and three
+   archives (Windows, Linux, macOS), a `.sha256` beside each, and release notes that
+   match the changelog section. Run the installer and play a battle. To check a
+   download on Windows, run `certutil -hashfile <file> SHA256` and compare the hash
+   it prints with the one in the `.sha256` file. Then open the page
+   (`https://zinnixx004.github.io/Yet-to-be-JoJo-s-RPG-Game-/`) and play a battle
+   with the sound on, because CI cannot hear it.
 
 9. **Clean up.**
 
@@ -175,6 +179,12 @@ git switch -c chore/release-0.6.0 origin/development
    out, so a later `git switch main` cannot restore files `main` no longer
    tracks. Then close the milestone in *Issues → Milestones* and create the
    next one.
+
+### A release candidate
+
+A tag such as `v0.7.0-rc.1` takes the same nine steps. Its section in `CHANGELOG.md` is short,
+and the changes stay under `Unreleased` until the version itself is released. The milestone
+tables stay as they are, and no milestone is closed. The candidate replaces the page.
 
 ### Two failures that are not yours
 
@@ -230,6 +240,7 @@ jojo-rpg-v0.6.0-windows-x86_64.zip
 ├── rpg_bridge.dll            # release build, LTO enabled
 ├── GODOT-LICENSE.txt, GODOT-COPYRIGHT.txt, GODOT-RUST.txt
 ├── BarlowSemiCondensed-OFL.txt, DelaGothicOne-OFL.txt
+├── AUDIO-SOURCES.md
 ├── LICENSE
 ├── README.md
 └── CHANGELOG.md
@@ -242,6 +253,12 @@ until every encounter has played to an outcome in both. The three files sit side
 by side: the game does not start without the other two. The builds are not
 signed, so Windows SmartScreen may warn before the first start.
 
+`jojo-rpg-v0.7.0-windows-x86_64-installer.exe` holds the same files as the Windows
+archive. [`installer.nsi`](../tools/installer/installer.nsi) installs them for one user in
+`%LOCALAPPDATA%\Programs\jojo-rpg`, a folder that an update and the uninstaller delete
+whole. Both stop while the game runs. The workflow installs it on a clean Windows, plays
+a battle and uninstalls it before anything is published.
+
 The Windows library links the C runtime statically (`crt-static`). The default
 needs `VCRUNTIME140.dll`, which a clean Windows does not have, and the workflow
 fails if that import comes back.
@@ -251,7 +268,18 @@ Its `bin/` and `data/` go into `src/game/` of a checkout of the same tag. There
 is no Intel macOS build. The library is not signed with a Developer ID or
 notarised, so macOS may refuse a copy downloaded through a browser until its
 quarantine flag is cleared with `xattr -dr com.apple.quarantine bin`; the release
-notes say so. Each archive has a SHA-256 checksum file beside it.
+notes say so. Each download has a SHA-256 checksum file beside it.
+
+The page is the same game in a browser, on GitHub Pages. Nothing is published until every
+encounter has ended in Chrome as it does on the desktop
+([DEVELOPMENT.md](DEVELOPMENT.md#35-building-the-page)). It is deployed after the archives,
+with every licence in one `licences.txt`. There is one page, so each tag replaces the one before
+it, and a `-rc.N` tag does too.
+
+If only the `deploy the page` job fails, the release itself is complete. Correct the cause,
+usually a setting from section 4, and choose *Re-run failed jobs* on that run within 30 days.
+Do not choose *Re-run all jobs*: a second page artifact in the same run stops the deployment,
+and new archives would no longer match the checksums people have.
 
 The release job re-runs `cargo test -p rpg-core --release` before packaging.
 Release-profile builds enable LTO, which changes optimisation; testing only debug
@@ -296,6 +324,11 @@ These are manual, one-time, and cannot be committed to the repo:
    are unaffected.
 4. **Issue labels:** the taxonomy in [TRIAGE.md](TRIAGE.md) has to exist in
    *Issues → Labels* before the issue forms can apply it.
+5. **GitHub Pages:** *Settings → Pages → Source* is *GitHub Actions*. Then, in
+   *Settings → Environments → github-pages*, add a deployment rule with the ref type *Tag*
+   and the pattern `v*`. GitHub creates that environment with a rule for the default branch
+   only, which refuses a release tag. If it is not there yet, create it under that name.
+   On a free account Pages needs a public repository.
 
 ---
 

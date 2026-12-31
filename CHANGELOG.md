@@ -12,6 +12,187 @@ with its archives. A section here without a tag is not a release.
 
 ## [Unreleased]
 
+### Added
+
+- **A main menu** with Play, Settings and Quit. Enter twice still leads into a battle.
+- **Settings, over any screen.** `S` or the button at the lower right opens them, and in a
+  battle Esc does too, which stops the battle. Music and effects have a volume each, contrast
+  can be high, motion reduced and battles 1.6 times as fast, and the game can fill the screen.
+  They are remembered.
+- **A battle can be left before it is over,** from the settings.
+- **A browser's reduce-motion setting is read,** as it already was on Windows and macOS.
+- **A finger can play.** The first tap on an encounter or a command shows what it is, and the
+  second one confirms. A phone held upright is asked to turn.
+- **The game builds for the browser.** CI exports the page, plays all seven battles in Chrome,
+  Firefox and Safari and on the desktop, and fails unless every event is the same. The page is
+  a download of 14 MB, because its engine leaves out 3D and other parts the game never uses.
+- **Each release publishes the page.** The release workflow plays all seven battles in Chrome
+  first and then puts the page on GitHub Pages. While the game loads, the page says that this
+  is an unofficial fan project and links to the licences.
+- **An installer for Windows.** It needs no administrator, puts the game in the Start menu,
+  replaces an earlier version and can be uninstalled like any program. Settings are kept.
+- **The line that ends a battle on the console carries a digest** of every event the core
+  sent. Two runs with the same digest were the same battle, on any platform.
+- **Dio stops time.** `skill.time_stop` freezes the whole party for 13 ticks and leaves him
+  free to act inside it. He uses it in every battle, 2.7 times on average; before, he had
+  not stopped time once in 10,000 battles. The predictions and the results are in
+  [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#dio-stops-time).
+- **Jotaro stops time too, and the player can feel it.** Tempo Halt costs 25 SP and no turn:
+  the foes are frozen for 7 ticks and Jotaro acts again at once. Against Dio the party takes
+  about five turns in a row after it, where it took two. It had cost 45 SP and a whole turn,
+  and lowered a player's chances against both bosses. It no longer deals damage. The
+  measurements are in [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#jotaros-own-stop).
+- **A frozen fighter's panel turns negative** for as long as the freeze holds. Ground and ink
+  trade places, so everything on it stays as readable.
+- **The line at the top shows the turns to come,** as far as they fit, with the foes on
+  paper. A freeze or a stun can be seen there at once. It assumes that everyone takes a full
+  turn. Before, it named each fighter once and put the frozen ahead of those who could act.
+- **A Stand steps out of its user.** When a fighter uses a skill of their Stand, the user
+  falls back into a black shadow and the Stand fills the screen with the name of the skill.
+  Before that it is faint behind them, also in the menu while such a skill is in focus. All
+  Stands share one plain figure until they are drawn; each has a file name waiting in
+  [docs/DESIGN.md](docs/DESIGN.md#out-of-bounds).
+- **Every skill has a pattern of its own.** It is printed behind the Stand and on each panel
+  the skill reaches: rings of a stopped dial for Tempo Halt, blades for Blade Volley,
+  splinters that close for Restore, missing strips for Erase Time, and so on for all
+  seventeen. Strike has a star, and Guard two plates that close.
+- **Skills move.** The blows of a barrage land one after another, stones and blades fly past
+  the Stand, a slam strikes and then the ground cracks. A fighter who acts without a Stand
+  steps in, whoever is hit is knocked back, and the HP bar slides. A battle takes no longer
+  for it.
+- **Every skill but Strike and Guard has a sound that keeps time with the picture:** a barrage
+  is heard blow by blow, Crimson Rage as four rips, Grave Toll as one bell. Most of the
+  thirteen new files are made from the same CC0 packs, and
+  [SOURCES.md](src/game/audio/SOURCES.md) says how.
+- **Stopped time takes the whole screen.** A circle spreads from the Stand of Jotaro or Dio
+  and leaves everything in negative, then nothing moves, and everyone it holds freezes in the
+  same instant. The music winds down like a tape and drags at half speed until nobody is
+  frozen.
+- **Erased time breaks the screen.** The battle falls away in pieces. In the dark behind it
+  only Diavolo and King Crimson are whole, and the one he strikes stands in six places at
+  once. Then the battle is back, with the music six seconds further along.
+- **Nothing on screen flickers.** Pieces come one after another and stay, below the limit
+  that keeps people with photosensitive epilepsy safe. The system's reduce-motion setting
+  shows every picture complete at once, with the same sounds.
+- **The battle stops for what nobody should miss.** A critical hit, a fighter going down and
+  the result each get the whole screen for one to two and a half seconds. Enter or a click
+  goes on.
+- **"Low HP" marks a fighter at a quarter of the HP or less.**
+- **Tempo Halt says who it would not hold,** because a frozen fighter gets a turn before the
+  next freeze.
+- **A tip after each defeat:** the one habit that helps most in that encounter, measured
+  for each. A casual player who takes Renzo Brand down first beats Dio 51% of the time and
+  not 22%. `data/matchups.json` has a new key for it, `tip`.
+- **Diavolo's Stand is King Crimson,** and the battle screen says so.
+- **Four tests that keep signature moves in play,** because no win rate shows when one
+  drops out. They fail when a fighter leaves a skill unused in every encounter, when Dio
+  stops time less than once a battle, when Jotaro no longer thaws in half of it, and when a
+  foe acts within a round of Jotaro's own stop.
+- **Sound effects and music.** Hits, critical hits, misses, heals, conditions, tempo
+  freezes and defeats have a sound, and so do the menus. Both bosses have their own theme
+  and the other fights share two. The music starts quietly in the menus, rises when
+  a battle starts and dips while an effect plays. `M` turns all sound off and on.
+- **`src/game/audio/SOURCES.md` lists the origin of every audio file,** all CC0. The Godot
+  smoke test fails when a file is not in it, and the page travels with the playable
+  builds.
+
+### Changed
+
+- **Nothing is drawn while nothing changes,** so a laptop or a phone rests while the player
+  thinks.
+- **The display font holds only the letters that the game shows,** 53 KB instead of 2.5 MB.
+- **godot-rust goes back from 0.5.6 to 0.5.5,** because 0.5.6 does not compile for the browser.
+- **In stopped time nobody dodges and nobody resists a condition.** What is aimed at a frozen
+  fighter always lands, unless that fighter can stop time too, as Jotaro and Dio can. It
+  helped Dio most, so he has 1,670 HP and not 1,770. The party beats him in 45.9% of 10,000
+  battles, where 0.6.0 had 54.8%. Against Diavolo a player who stops time gains most: his will
+  turned a 75% chance into 20%. What was tried is in docs/BALANCE-LOG.md, for
+  [the dodge](docs/BALANCE-LOG.md#nobody-dodges-in-stopped-time) and for
+  [the conditions](docs/BALANCE-LOG.md#nobody-resists-a-condition-in-stopped-time).
+- **A frozen fighter always gets a turn before it can be frozen again.** It holds for both
+  sides, so also for Jotaro's Tempo Halt and Diavolo's Erase Time. A lock that does not
+  land is a new event, `tempo_lock_resisted`.
+- **Temporal resistance shortens a freeze.** Jotaro has 50% of it, so he thaws after 6 of
+  Dio's 13 ticks and takes a turn inside half of the stops. Diavolo has 15%, so Jotaro's
+  Tempo Halt holds him for 5 ticks and not 7.
+- **Josuke's Restore reaches the others and never himself,** as his Stand's description
+  always said. The content says it with a new target kind, `other_ally`, and the menu
+  leaves him out. Each boss fight is about five points harder for it, see
+  [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#signature-moves-of-the-others).
+- **Odile Marrow's curse weakens attacks by 30%,** where it was 26%. It makes up for what
+  Jotaro's stop adds to `matchup.weaver_gambit`.
+- **The skills of four foes belong to their Stands now,** as their descriptions say: Flurry
+  Cut, Wither Hex, Grave Toll and Goran Pike's Blood Drain. Nobody gains or loses a skill, and
+  every battle is the same.
+- **The win-rate curve is measured again.** The probe's copies of Goran Pike had an old
+  defence, so its control row no longer matched `matchup.assassin_ambush`. With that fixed
+  and a new control at `atk` 155, the party wins 98% to 24% of the battles as his attack
+  goes from 75 to 225. The curve is higher than in July because of his defence; the rules
+  changes since then add up to about two points. See
+  [docs/BALANCE-CURVE.md](docs/BALANCE-CURVE.md).
+- **The bridge has `turn_order` in place of `constants`,** which nothing called.
+- **The AI sees which conditions are active** and no longer spends a turn on one its
+  recipient still has. Renzo Brand buffs himself on 33% of his turns beside Dio, where it
+  was 45%, and Odile Marrow casts her curse on 43% of hers, where it was 63%. With the two
+  fixes below every win rate but `matchup.thug_solo`'s moved, none out of its band:
+  `dio_boss` most, from 56% to 47%, because the AI that plays the party in the harness
+  stops slowing him. No combat number changed. The predictions and the results are in
+  [docs/BALANCE-LOG.md](docs/BALANCE-LOG.md#issues-85-and-82-the-scorer-sees-active-statuses).
+
+### Fixed
+
+- **The mouse no longer hides the name of an encounter.** Since `0.6.0` the row under the
+  pointer was ink on ink.
+- **The AI prices a condition at the chance it really lands** (#85). `resolve.rs` rolls
+  the chance after the target's will and the AI read it before, so it counted on a 40%
+  stun that lands about 5% of the time. Both now call the same function.
+- **The AI prices a guard by its holder's own defence** (#82), as the rules apply it. It
+  had read the percentage as a flat number of points.
+- **Esc twice in one frame no longer stops the game with an error** when a battle is over.
+
+### Known limitations
+
+- **`matchup.weaver_gambit` sits closer to its ceiling.** It is won 254 times in 300, and
+  the gate fails it at 260.
+- **The AI undervalues slowing or stunning a strong foe.** It prices the action it denies
+  at its own hit, not at the foe's.
+- **A skill's tempo cost above about 1,100 has no effect,** so the heaviest skills do not
+  delay their user as their numbers say.
+- **The win rates say little about a person.** The harness AI beats Dio in under half of
+  its battles, a casual player in one of five and a careful one in more than four of five. The AI
+  hardly uses Jotaro's stop, because it does not price the turn he gets back.
+
+## [0.7.0-rc.1] - 2027-01-01
+
+A release candidate, for the three things that only a tag can start: the installer, the page
+in the browser and the game on a real phone. Everything new since `0.6.0` is listed under
+[Unreleased](CHANGELOG.md#unreleased). It becomes `0.7.0` together with what this candidate
+turns up.
+
+- **Time stops.** Dio freezes the whole party, Jotaro freezes the foes and acts again at once,
+  and whoever is frozen can neither dodge nor resist a condition. Diavolo erases a moment.
+- **Stands step out of their users,** and every skill has a movement and a sound of its own.
+- **Music, effects, a main menu and settings** for sound, contrast, motion, speed and full
+  screen.
+- **The game runs in a browser,** also with a finger.
+- **Windows has an installer.**
+
+The harness AI, over 300 seeds. A person fares differently, see
+[the balance log](docs/BALANCE-LOG.md#what-every-skill-is-worth-to-a-person):
+
+| Encounter | `0.6.0` | Now |
+| --- | --- | --- |
+| Jotaro vs Dobbs | 100% | 100% |
+| Renzo Brand and Goran Pike | 57% | 59% |
+| Dio and Renzo Brand | 56% | 44% |
+| Livia Sorrel and Goran Pike | 80% | 77% |
+| Odile Marrow and Goran Pike | 82% | 85% |
+| Ansel Crow and Goran Pike | 70% | 73% |
+| Diavolo | 38% | 38% |
+
+Not done yet: on a phone the text is small, all fighters share one figure, and macOS has no
+game to open with a double click.
+
 ## [0.6.0] - 2026-12-23
 
 Playable build. The Windows and Linux archives now hold a game to extract and
@@ -1358,6 +1539,7 @@ recorded rather than squashed away, because the reasoning is the useful part.
   `u64` seed would have to cross the boundary as a string.
 
 [Unreleased]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.6.0...HEAD
+[0.7.0-rc.1]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.6.0...v0.7.0-rc.1
 [0.6.0]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/compare/v0.4.0...v0.4.1

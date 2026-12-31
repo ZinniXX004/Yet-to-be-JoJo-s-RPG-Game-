@@ -197,12 +197,12 @@ source.
 
 ### 3.1 Choosing the encounter and the seed
 
-The game opens on a title screen that lists every encounter in
+The game opens on a main menu. Play leads to a list of every encounter in
 `data/matchups.json`, so the screen and the balance harness fight the same
 battles. After a result, "Fight again" replays the encounter with a new seed and
-"Back to the list" (or Esc) returns to the title.
+"Back to the list" (or Esc) returns to the list.
 
-Any argument after a lone `--` skips the title and starts a battle at once,
+Any argument after a lone `--` skips both and starts a battle at once,
 `matchup.dio_boss` unless told otherwise. The arguments apply to that first
 battle only (CMD shown; PowerShell needs `&` before the quoted path):
 
@@ -227,9 +227,14 @@ py -3 tools\godot_smoke.py --godot "C:\Tools\Godot\Godot_v4.7.1-stable_win64_con
 (`python` instead of `py -3` works too, when it is a real Python and not the
 Microsoft Store stub.) It builds `rpg-bridge`, copies it into `src/game/bin`,
 syncs `data/`, imports the project, then autoplays one battle per encounter.
-Last, `src/game/tests/keyboard_run.gd` plays every encounter from the title
-screen to its result and back with simulated keys only.
-It fails on a non-zero exit, a battle that never reaches an outcome, or any
+Last, `src/game/tests/keyboard_run.gd` goes through the main menu, changes every
+setting with keys and with the mouse, leaves a battle in the middle of a scene, and plays
+every encounter from the list to its result and back with simulated keys only. A headless battle skips the
+moments of [DESIGN.md](DESIGN.md#moments), so that run plays one battle with them on. It also
+draws each of them at nine points of its way, and HP bars far thinner than a pixel, because
+Godot reports a shape that is too small to fill as an error.
+It fails on an audio file without an entry in `src/game/audio/SOURCES.md`, a
+non-zero exit, a battle that never reaches an outcome, or any
 `ERROR` or `WARNING` on the Godot console, and an event kind
 `battle_view.gd` has no case for is pushed as a warning. This is the `godot`
 CI job. `tools/check.*` run it as well when `GODOT` points at a Godot binary:
@@ -242,8 +247,8 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 Use the `_console.exe` build, or let the script find it next to the windowed
 one: the windowed build may write nothing to a pipe, and the script reads the
 output. Close the Godot editor first; Windows will not replace a DLL that is
-loaded. The test says nothing about how the screen looks or answers the mouse;
-that still takes a playthrough.
+loaded. The test says nothing about how the screen looks or answers the mouse, and
+a headless run plays no sound; those still take a playthrough.
 
 One behaviour it works around, stated so it is not mistaken for flakiness: the
 first `--import` of a project with no `.godot/` folder can abort while shutting
@@ -299,6 +304,61 @@ The export path is relative to `src\game`, not to the current folder. `build/` i
 gitignored. The second command plays every encounter in the exported build. CI
 does the same with the Linux build; the Windows build is exported and played by
 `release.yml` only.
+
+### 3.5 Building the page
+
+CI's `web` job builds the page on every pull request, plays every encounter on the desktop, in
+Chrome and in Firefox, and fails unless all end on the same line: the outcome, and a digest of
+every event the core sent. The `safari` job does the same in Safari on macOS. That says nothing
+about sound, speed or a real phone, which a person has to try. The page is an artifact of the
+`web` job, with the same name. To play it, unpack it and serve the folder; a browser refuses to
+start it from a double-clicked file:
+
+```bat
+cd web
+py -3 -m http.server 8060
+```
+
+Then open `http://localhost:8060`. The browser keeps the sound off until the first key or click.
+A phone needs the published page, because Godot does not start over plain `http` from another
+computer.
+
+The same comparison runs on Windows, with that folder and any browser:
+
+```bat
+py -3 tools\godot_smoke.py --web web --browser "C:\Program Files\Mozilla Firefox\firefox.exe"
+```
+
+To build it yourself on Linux you need the `rust-src` component, the
+`wasm32-unknown-emscripten` target, the web export templates and
+[Emscripten 3.1.74](https://github.com/emscripten-core/emsdk), the version
+[godot-rust's book](https://godot-rust.github.io/book/toolchain/export-web.html) recommends:
+
+```sh
+sh tools/build_web.sh build/web
+python3 tools/godot_smoke.py --web build/web
+```
+
+CI first replaces the official web template with one that has no 3D, physics or navigation. The page
+downloads 14 MB with it instead of 18, takes about 60 MB less memory, and looks the same to the
+pixel. `sh tools/build_web_template.sh` builds it in a quarter of an hour, and CI keeps the result
+until that script or the Godot version changes. A feature that needs a part it leaves out works in
+the editor and fails in the `web` job, or only on the page: then switch the part on in the script.
+
+Nobody has tried to build it on Windows. godot-rust calls its web support experimental, so two
+choices are deliberate. The page is built without threads, which is why it needs no special
+server headers. And `godot` stays at `0.5.5`, because
+[`0.5.6` does not compile for the browser](https://github.com/godot-rust/gdext/issues/1731).
+A newer version may go in as soon as the `web` job passes with it.
+
+In a browser the engine unpacks a sound before it plays, about 40 MB for a theme, and each start,
+seek and end of a pause makes one more copy that stays until the browser cleans up. So `sound.gd`
+mutes the music and never pauses it. An `AudioStreamRandomizer` cannot be unpacked: it plays as a
+stream, which breaks up whenever a frame takes longer than 43 ms. And `AudioServer.add_bus()` puts
+the buses in another order than on the desktop, so set `AudioServer.bus_count`.
+
+`low_processor_mode` in `project.godot` draws a frame only when something on screen has changed.
+Its wait between frames is 0 in a browser, where waiting keeps the processor busy.
 
 ### Iteration loop
 
@@ -414,9 +474,9 @@ bypassed; the full gate stays a deliberate step before a pull request.
 also carries the Git LFS hooks that `git lfs install` normally writes there.
 Do not delete those files: LFS would stop working without any error.
 
-One CI job cannot be reproduced locally without extra tooling: the Markdown link
-check. It resolves every URL in every `.md` file over the network, so it fails
-for reasons that have nothing to do with your change: a slow academic host, a
+Three CI jobs cannot be reproduced locally without extra tooling: `web` and `safari` (section
+3.5) and the Markdown link check. The link check resolves every URL in every `.md` file over
+the network, so it fails for reasons that have nothing to do with your change: a slow academic host, a
 rate-limited CDN, or a link to a Git tag that does not exist yet. Exclusions live
 in [`.lycheeignore`](../.lycheeignore), one regex per line, each with the reason
 it is there. Add to that list only when the failure is genuinely outside the
@@ -479,6 +539,7 @@ Every row below is a failure that actually occurred, not a hypothetical.
 | `Copy-Item : Cannot find path '...\src\src\target\...'` | The command was run from inside `src\`, so `src\target\` resolved to `src\src\target\` | `cd ..` to the repository root and repeat the command |
 | `where` returns a parameter-binding error | In PowerShell, `where` is an alias for `Where-Object` | Use `where.exe /r C:\ Godot*.exe`, or `Get-ChildItem -Recurse -Filter` |
 | Alias `godot` reports the full path as unrecognized | The archive extracted into a directory named after the archive, so the path points at a folder | `Get-ChildItem -Recurse C:\Tools\Godot\*.exe`, flatten the directory, then `. $PROFILE` |
+| Browser: `Out of memory` before the title screen | `--headless` was passed to the page | Leave it out; Chrome itself runs headless in `tools/godot_smoke.py` |
 | Godot: `Can't open dynamic library` | Library not in `src/game/bin/`, or a 32-bit/64-bit mismatch | Rebuild and copy again; confirm the path in `src/game/rpg.gdextension` |
 | Godot: `Class 'BattleSession' not found` | Extension not loaded | Check `entry_symbol = "gdext_rust_init"`, that `rpg.gdextension` sits beside `project.godot`, and reopen the project |
 | Godot: extension built for a newer API | `compatibility_minimum` above your Godot build | Upgrade Godot to 4.7. API version must be <= runtime version ([compatibility docs](https://godot-rust.github.io/book/toolchain/compatibility.html)) |

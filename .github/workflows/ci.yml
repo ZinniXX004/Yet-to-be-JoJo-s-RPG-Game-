@@ -81,6 +81,8 @@ jobs:
         with:
           workspaces: src
           key: core-${{ matrix.os }}
+          # A pull request reads the caches of development. Its own copies would push them out of the 10 GB limit.
+          save-if: ${{ github.ref == 'refs/heads/development' }}
       - name: Clippy
         run: cargo clippy -p rpg-core --all-targets --all-features -- -D warnings
       - name: Tests
@@ -103,6 +105,7 @@ jobs:
         with:
           workspaces: src
           key: balance-ubuntu-latest
+          save-if: ${{ github.ref == 'refs/heads/development' }}
       # The gate is tests/balance_bounds.rs in `core`; this prints the full table for reviewers.
       # No arguments: an override would measure something other than the shipped game.
       - name: Every encounter inside its declared band
@@ -229,6 +232,7 @@ jobs:
         with:
           workspaces: src
           key: bridge-${{ matrix.os }}
+          save-if: ${{ github.ref == 'refs/heads/development' }}
       # Only our crate: warnings in the generated gdext bindings are not ours to fix.
       - name: Clippy
         run: cargo clippy -p rpg-bridge --all-targets -- -D warnings
@@ -256,6 +260,7 @@ jobs:
         with:
           workspaces: src
           key: godot-ubuntu-latest
+          save-if: ${{ github.ref == 'refs/heads/development' }}
       - uses: ./.github/actions/godot
       # Fails on a non-zero exit, a battle without an outcome, or any ERROR or WARNING on the console.
       - name: Every encounter plays to an outcome in Godot
@@ -266,6 +271,73 @@ jobs:
           mkdir -p "$RUNNER_TEMP/export"
           "$GODOT" --headless --path src/game --export-release Linux "$RUNNER_TEMP/export/jojo-rpg.x86_64"
           python tools/godot_smoke.py --exported "$RUNNER_TEMP/export/jojo-rpg.x86_64"
+
+  web:
+    name: web (Chrome, Firefox)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The fonts and the audio are in Git LFS; without this the page gets pointer files.
+          lfs: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/web
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          key: web-ubuntu-latest
+          save-if: ${{ github.ref == 'refs/heads/development' }}
+      - uses: ./.github/actions/godot
+      # Replaces the official template with a smaller one. Building it takes a quarter of an hour, so it is kept.
+      - uses: actions/cache@v6
+        id: template
+        with:
+          path: ${{ env.WEB_TEMPLATE }}
+          key: web-template-${{ hashFiles('tools/build_web_template.sh', '.github/actions/godot/action.yml') }}
+      - name: Build the web template
+        if: steps.template.outputs.cache-hit != 'true'
+        run: sh tools/build_web_template.sh "$WEB_TEMPLATE"
+      - name: Build the page
+        run: sh tools/build_web.sh "$RUNNER_TEMP/web"
+      # Both browsers are part of the runner image. With `shell: bash` a failure before the pipe counts.
+      - name: Every encounter ends in Chrome as on the desktop
+        shell: bash
+        run: python tools/godot_smoke.py --web "$RUNNER_TEMP/web" | tee "$RUNNER_TEMP/battles.txt"
+      # In a window nobody sees, because Firefox has no WebGL without one.
+      - name: Every encounter ends in Firefox as on the desktop
+        run: xvfb-run -a python tools/godot_smoke.py --web "$RUNNER_TEMP/web" --browser firefox --expect "$RUNNER_TEMP/battles.txt"
+      # To play it: unpack, then `python -m http.server` in the folder.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: ${{ runner.temp }}/web
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: battles
+          path: ${{ runner.temp }}/battles.txt
+          retention-days: 7
+          if-no-files-found: error
+
+  safari:
+    name: web (Safari)
+    needs: web
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}
+      - name: Every encounter ends in Safari as on the desktop
+        run: python tools/godot_smoke.py --web "$RUNNER_TEMP/web" --browser Safari --expect "$RUNNER_TEMP/battles/battles.txt"
 
   audit:
     name: supply chain
@@ -286,7 +358,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # An exact release, not @v1, which floats: a dictionary update could turn unrelated work red.
-      - uses: crate-ci/typos@v1.52.0
+      - uses: crate-ci/typos@v1.53.0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -318,7 +390,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [format, content, core, balance, bridge, godot, audit, spelling, links]
+    needs: [format, content, core, balance, bridge, godot, web, safari, audit, spelling, links]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -12,27 +12,70 @@ checked against each other.
 | M3 Content depth | `0.4.0` | Full roster, statuses and elemental resistances | Released |
 | Scorer and schema | `0.5.0` | `score_action` in one unit; unknown content keys fail the load | Released |
 | M4 Playable build | `0.6.0` | A stranger can play it in under 60 seconds | Released |
-| M5 Polish | `1.0.0` | Sound, a stable content schema and a written account of the design | Next |
+| Sound and browser | `0.7.0` | Every battle plays in a browser, from a link, with sound | Next |
+| M5 Polish | `1.0.0` | A stable content schema and a written account of the design | Planned |
+| M6 Cutscenes | `1.1.0` | Every battle opens and ends with a drawn scene that can be skipped | Planned |
 
 ## Planned
+
+### Sound and browser (`0.7.0`)
+
+**Exit criterion:** the page opens from a link, and in CI all seven battles end in
+the browser as they do on the desktop.
+
+- [x] Audio: a sound for each event a player must notice, and three battle themes
+- [x] An AI scorer that sees active statuses, with #85 and #82 on top of it
+- [x] Skills that move, with a sound for each that keeps time with the picture
+- [x] Stopped time and erased time that take the whole screen, and the music with it
+- [x] The web build. CI plays all seven battles in Chrome and on the desktop, and compares
+  every event. godot-rust still calls its web support experimental
+- [x] A main menu, and settings for sound, contrast, motion, battle speed and full screen
+- [x] An installer for Windows, built and tried out with each release
+- [ ] The page, published with each release
 
 ### M5 - Polish (`1.0.0`)
 
 **Exit criterion:** every item below is done or struck out with a reason.
 
-- [ ] Audio: SFX per event type, one battle track
-- [ ] Web export, tried once; godot-rust calls its web support experimental
-- [ ] An AI scorer that sees active statuses, then #85 and #82
 - [x] `matchup.thug_solo`'s report pinned byte for byte in a test (#84)
-- [ ] Write-up of the determinism design with a replay demo
-- [ ] `v1.0.0-rc.1` published as a pre-release before the final tag
+- [ ] Five people who have never seen the game open the page, and at least four
+  choose a first command within 60 seconds. `0.6.0` set that goal and nobody
+  measured it
+- [ ] The page works where people open it: in Chrome, Firefox and Safari on a computer, on an
+  iPhone and on an Android phone. On each, one person plays from the link to a result, with
+  sound, and then against Dio without the page reloading. CI only compares the events
+- [ ] On a phone every command is at least 24 CSS pixels tall. Now it is 19, with text of 7
+  to 10
+- [ ] A macOS app that opens with a double click. The macOS archive of a release is a
+  library and its content, not a game
+- [ ] The last battle saved as a replay that plays back the same on every platform
+- [ ] One page that explains every key in `data/*.json`, and a test that fails when
+  a key is missing from it
+- [ ] Write-up of the determinism design, with the replay as its demo
+- [ ] A drawn figure for each of the twelve fighters. Their Stands have a slot each too,
+  and `1.0.0` does not wait for those
+- [ ] `v1.0.0-rc.1` published as a pre-release, then seven days without a bug that
+  stops play
+
+### M6 - Cutscenes (`1.1.0`)
+
+**Exit criterion:** every battle has a scene before it, one for a win and one for a
+loss, and any key ends each of them.
+
+The battle already stops for a Stand, a critical hit, a fighter going down and the
+result, for one picture each. A scene is several panels of drawn art in a row, so it waits
+for the figures of `1.0.0`.
+
+- [ ] A scene is content: a file in `data/` that names its panels and lines
+- [ ] A scene for a fighter who goes down, at most once per battle
+- [ ] A battle plays the same with every scene skipped, seed for seed
 
 ## Decided
 
 - **Every encounter declares a win-rate band, and a red gate never widens it.**
   The content changes, or the log argues why the old band was wrong.
-- **No skill may be unreachable.** The AI has to choose each one in at least one
-  encounter.
+- **No skill may be unreachable.** Every fighter has to choose each of its own in
+  at least one encounter, and a test checks it.
 - **A rules change voids every earlier win rate.** So does a change to who stands
   in a fight. Rules settle first, then content is measured.
 - **Four balance questions are settled for now** (#81 to #84): `weaver_gambit`
@@ -45,11 +88,13 @@ checked against each other.
 | Risk | Symptom | Response |
 | --- | --- | --- |
 | Bands break after a rules change | `balance_bounds` fails on encounters nobody touched | Check the 95% interval first, then retune content |
-| The curve goes stale | A probe sweep disagrees with [BALANCE-CURVE.md](BALANCE-CURVE.md) | Stale now: five scorer changes since the last sweep. Sweep again before using it |
+| The curve goes stale | A probe sweep disagrees with [BALANCE-CURVE.md](BALANCE-CURVE.md) | Swept on 2026-12-26 at `5b3417a`. Sweep again after a change to the rules, the party or Goran Pike |
 | A roster edit breaks a comparison | Two win rates for one encounter describe different fights | Record a new comparability boundary |
 | A skill is a downgrade the AI still picks | Its user's damage per battle falls while the skill is used constantly | Compare it with the free attack; usage is not proof |
 | Longer fights stall | `no_encounter_stalls` fails on the turn limit | Shorten the fight in content |
 | Godot misses a new event | The console warns about an event with no case, and the smoke test fails | Add the case in `battle_view.gd` |
+| The page reloads by itself on an iPhone | It takes too much memory: 500 to 600 MB in Chrome and 900 MB in WebKit during a boss fight | Set `audio/driver/mix_rate.web` to 32000 first. It saves about 50 MB, but nobody has heard it on an iPhone |
+| godot-rust stops compiling for the browser | The `web` job fails on a Dependabot pull request, as `0.5.6` would have | Stay on the last version that passes |
 | A seed reaches 2^53 | A battle started from GDScript does not replay | Keep seeds below 2^53, or pass them as strings |
 
 ## Explicit non-goals
@@ -60,7 +105,7 @@ These are out until `1.0.0` ships:
 - Procedural content generation
 - 3D
 - Mod support / plugin API
-- Mobile ports
+- Phone apps. A phone plays the page. An app can be weighed again after `1.0.0`
 
 These are real features that no milestone includes yet:
 

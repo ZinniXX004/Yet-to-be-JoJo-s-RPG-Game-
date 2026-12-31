@@ -54,30 +54,39 @@
   {
     "id": "skill.tempo_halt",
     "name": "Tempo Halt",
-    "description": "Freezes the flow of the battle for every opponent.",
-    "sp_cost": 45,
+    "description": "Stops time for every opponent: the user acts again at once, and only those who stop time too can dodge or resist.",
+    "sp_cost": 25,
     "target": "all_enemies",
     "accuracy": 100,
-    "tempo_cost": 1500,
+    "tempo_cost": 1,
     "effects": [
       {
         "kind": "tempo_lock",
-        "ticks": 6
-      },
+        "ticks": 7
+      }
+    ]
+  },
+  {
+    "id": "skill.time_stop",
+    "name": "Time Stop",
+    "description": "Stops time for every opponent and leaves the user free to act again almost at once.",
+    "sp_cost": 40,
+    "target": "all_enemies",
+    "accuracy": 100,
+    "tempo_cost": 250,
+    "effects": [
       {
-        "kind": "damage",
-        "power": 60,
-        "element": "temporal",
-        "variance": 0
+        "kind": "tempo_lock",
+        "ticks": 13
       }
     ]
   },
   {
     "id": "skill.restore",
     "name": "Restore",
-    "description": "Closes an ally's wounds, giving back enough HP to buy them another turn.",
+    "description": "Closes an ally's wounds, never the user's own, and buys them another turn.",
     "sp_cost": 20,
-    "target": "one_ally",
+    "target": "other_ally",
     "accuracy": 100,
     "tempo_cost": 900,
     "effects": [
@@ -280,7 +289,7 @@
       {
         "kind": "status",
         "status": "atk_down",
-        "potency": 26,
+        "potency": 30,
         "duration": 8,
         "chance": 85
       }

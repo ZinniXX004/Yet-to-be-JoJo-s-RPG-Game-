@@ -97,6 +97,8 @@ pub enum TargetKind {
     OneEnemy,
     AllEnemies,
     OneAlly,
+    /// One ally, never the user itself.
+    OtherAlly,
     AllAllies,
 }
 

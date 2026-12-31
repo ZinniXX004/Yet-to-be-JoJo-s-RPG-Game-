@@ -6,7 +6,7 @@ extends Control
 ## The look follows docs/DESIGN.md, on a fixed 1280 x 720 canvas.
 ## Parsed numbers arrive as floats; the bridge turns them into integers, so do not round them here.
 ## A new event kind needs a case below. The smoke test fails on the warning until it has one.
-## The turn order sorts by `tempo` as Battle::ready_actor does. It is the order now, not a forecast.
+## The turn order is the core's forecast, as if everyone took a full turn.
 ## title.gd sets `chosen_encounter`. When it is empty the command line decides, see
 ## docs/DEVELOPMENT.md section 3.1.
 
@@ -14,6 +14,11 @@ signal again_requested(encounter_id: String)
 signal list_requested(encounter_id: String)
 
 const Palette := preload("res://scripts/palette.gd")
+const Sound := preload("res://scripts/sound.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Art := preload("res://scripts/art.gd")
+const Marks := preload("res://scripts/marks.gd")
+const Moment := preload("res://scripts/moment.gd")
 
 enum Menu { NONE, COMMAND, TARGET, END }
 
@@ -46,12 +51,19 @@ const TARGET_NAMES := {
 	"one_enemy": "One foe",
 	"all_enemies": "All foes",
 	"one_ally": "One ally",
+	"other_ally": "Another ally",
 	"all_allies": "All allies",
 }
 
 const EVENT_DELAY_SECONDS := 0.45
 const FLOAT_SECONDS := 1.1
 const LANDING_SECONDS := 0.12
+const FREEZES := ["tempo_locked", "tempo_lock_resisted"]
+const PATTERN_SECONDS := 0.4
+const BAR_SECONDS := 0.4
+# Pixels towards the other side, and the seconds to get there. The blow lands when the next event is shown.
+const LUNGE := [[-16.0, 0.26], [70.0, 0.16], [0.0, 0.3]]
+const FLINCH := [[-22.0, 0.05], [8.0, 0.1], [0.0, 0.2]]
 const SMALL_FLOAT_SIZE := 32
 const FLOAT_TILT := deg_to_rad(-7.0)
 
@@ -73,20 +85,17 @@ const TURN_PANEL := [Vector2(16, MENU_TOP), Vector2(300, MENU_TOP), Vector2(265,
 const COMMAND_PANEL := [Vector2(306, MENU_TOP), Vector2(1264, MENU_TOP), Vector2(1264, MENU_BOTTOM), Vector2(271, MENU_BOTTOM)]
 const DETAIL_LEFT := 752.0
 
-const FIGURE_DIR := "res://art/figures"
-# The plain stand-in: a bust one unit tall, centred on x = 0.
-const STAND_IN := [
-	Vector2(-0.07, 0), Vector2(0.07, 0), Vector2(0.125, 0.07), Vector2(0.12, 0.2), Vector2(0.06, 0.28),
-	Vector2(0.065, 0.34), Vector2(0.3, 0.42), Vector2(0.38, 0.55), Vector2(0.42, 1),
-	Vector2(-0.42, 1), Vector2(-0.38, 0.55), Vector2(-0.3, 0.42), Vector2(-0.065, 0.34),
-	Vector2(-0.06, 0.28), Vector2(-0.12, 0.2), Vector2(-0.125, 0.07),
-]
-const TONE_SPACING := 9.0
+# More than fit beside the caption, whoever is in them.
+const TURNS_AHEAD := 14
 
 var chosen_encounter: String = ""
+var sound: Sound
+var settings: Settings
 
 var _menu: Menu = Menu.NONE
 var _session: RefCounted = null
+# A digest of every event the core sent, so two platforms can be compared by one line.
+var _digest := ""
 var _awaiting_actor: int = -1
 var _finished: bool = false
 var _skills_by_id: Dictionary = {}
@@ -103,8 +112,10 @@ var _foes: Array = []
 
 # The latest state snapshot, refreshed once the events that led to it are shown.
 var _fighters: Array = []
-var _stand_names: Dictionary = {}
+var _order: Array = []
+var _stands: Dictionary = {}
 var _caption: String = ""
+var _tip: String = ""
 
 # Who is in colour, and the large panel of each side.
 var _actor: int = -1
@@ -114,12 +125,21 @@ var _lead: Dictionary = {"party": -1, "foe": -1}
 var _last_foe: int = -1
 var _panels: Dictionary = {}
 
+# The skill in use, how far its pattern has come on each panel it reached, and whether the one who acts has
+# their Stand behind them.
+var _skill: String = ""
+var _marked: Dictionary = {}
+var _stand_shown: bool = false
+# How far each figure is from its place, in pixels towards the other side.
+var _moved: Dictionary = {}
+
 var _float_stack: Dictionary = {}
-var _figures: Dictionary = {}
-var _tone: ImageTexture
+var _art := Art.new()
 
 var _stage: Control
+var _negative: Control
 var _float_layer: Control
+var _moment := Moment.new()
 var _heading: Label
 var _last_event: Label
 var _log: RichTextLabel
@@ -129,6 +149,7 @@ var _detail_name: Label
 var _detail_text: Label
 var _detail_facts: Label
 var _hint: Label
+var _settings_button: Button
 
 
 func _ready() -> void:
@@ -158,11 +179,12 @@ func _ready() -> void:
 			_skills_by_id[skill["id"]] = skill
 	for stand in stands:
 		if stand is Dictionary and stand.has("id"):
-			_stand_names[stand["id"]] = String(stand.get("name", ""))
+			_stands[stand["id"]] = stand
 
 	var encounter: Dictionary = _find_encounter(matchups, _encounter_id)
 	if encounter.is_empty():
 		return
+	_tip = String(encounter.get("tip", ""))
 	_party = encounter.get("party", [])
 	_foes = encounter.get("foes", [])
 
@@ -183,6 +205,7 @@ func _ready() -> void:
 		_fail("battle creation failed: %s" % created.get("error", "unknown"))
 		return
 
+	sound.play_theme(_encounter_id, Sound.LOUD)
 	_refresh()
 	var encounter_name := String(encounter.get("name", _encounter_id))
 	# "Full party vs Diavolo" leaves "Diavolo": the party is on screen already.
@@ -253,7 +276,7 @@ func _fail(message: String) -> void:
 
 func _finish(outcome: String) -> void:
 	# tools/godot_smoke.py requires this line, so a battle that never ended cannot pass.
-	print("[battle] finished encounter=%s seed=%d outcome=%s" % [_encounter_id, _seed, outcome])
+	print("[battle] finished encounter=%s seed=%d outcome=%s digest=%s" % [_encounter_id, _seed, outcome, _digest.left(16)])
 	if _quit_on_end:
 		get_tree().quit(0)
 
@@ -265,13 +288,16 @@ func _advance() -> void:
 			_fail("advance failed: %s" % result.get("error", "unknown"))
 			return
 
-		await _animate(result.get("events", []))
-		_refresh()
+		var events: Array = result.get("events", [])
+		await _animate(events)
+		# Without events nothing has changed, and a new snapshot would stop the bars that still slide.
+		if events:
+			_refresh()
 
 		var phase: Dictionary = result.get("phase", {})
 		if phase.get("phase", "") == "finished":
 			_finished = true
-			_show_result(String(phase.get("outcome", "unknown")))
+			await _show_result(String(phase.get("outcome", "unknown")))
 			_finish(String(phase.get("outcome", "unknown")))
 			return
 
@@ -334,6 +360,7 @@ func _show_command_menu(actor: int) -> void:
 	_add_skill_row(actor, GUARD_ID, "Guard", func(): submit_guard())
 	_add_row("Wait", "free", func(): _submit({"kind": "wait"}), func():
 		_show_detail("Wait", "Passes the turn, and the next one comes sooner.", "Self, free")
+		_stand_shown = false
 		_aim(actor, -1)
 	)
 	_focus_row(0)
@@ -346,18 +373,26 @@ func _add_skill_row(actor: int, skill_id: String, label: String, on_pressed: Cal
 	var sp := int(_fighters[actor].get("sp", 0))
 	var kind := String(def.get("target", "one_enemy"))
 	var facts: String = TARGET_NAMES.get(kind, kind)
-	if cost <= 0:
+	var alone := kind == "other_ally" and _living("party").size() < 2
+	if alone:
+		facts += ", nobody else is standing"
+	elif cost <= 0:
 		facts += ", free"
 	elif sp >= cost:
 		facts += ", %d SP, leaves %d" % [cost, sp - cost]
 	else:
 		facts += ", %d SP, needs %d more" % [cost, cost - sp]
-	# A skill that costs too much still takes focus, so its text can be read.
+	if def.get("effects", []).any(func(effect): return effect.get("kind") == "tempo_lock"):
+		var immune := _living("foe").filter(func(index): return _fighters[index].get("owed_turn", false))
+		if not immune.is_empty():
+			facts += ". %s must act before another freeze" % " and ".join(immune.map(_name))
+	# A skill that cannot be used still takes focus, so its text can be read.
 	var row := _add_row(title, "%d SP" % cost if cost > 0 else "free", on_pressed, func():
 		_show_detail(title, String(def.get("description", "")), facts)
+		_stand_shown = _stand_of(actor).get("skills", []).has(skill_id)
 		_aim_command(actor, kind)
 	)
-	row.disabled = sp < cost
+	row.disabled = sp < cost or alone
 
 
 # Colours the fighter a command would be aimed at first, before one is chosen.
@@ -379,19 +414,21 @@ func _use_skill(actor: int, skill_id: String) -> void:
 	match target_kind:
 		"self_only", "all_enemies", "all_allies":
 			submit_skill(skill_id, actor)
-		"one_ally":
-			_begin_target_selection(actor, "one_ally", func(target: int): submit_skill(skill_id, target))
+		"one_ally", "other_ally":
+			_begin_target_selection(actor, target_kind, func(target: int): submit_skill(skill_id, target))
 		_:
 			_begin_target_selection(actor, "one_enemy", func(target: int): submit_skill(skill_id, target))
 
 
 func _begin_target_selection(actor: int, kind: String, on_pick: Callable) -> void:
-	var targets := _living("party" if kind == "one_ally" else "foe")
+	var targets := _living("foe" if kind == "one_enemy" else "party")
+	if kind == "other_ally":
+		targets.erase(actor)
 	var first := maxi(targets.find(_target), 0)
 	_open_menu(Menu.TARGET)
 	for index in targets:
 		_add_row(_name(index), "", func(): on_pick.call(index), func():
-			if kind != "one_ally":
+			if kind == "one_enemy":
 				_last_foe = index
 			_aim(actor, index)
 		)
@@ -432,7 +469,8 @@ func _open_menu(menu: Menu) -> void:
 	# Whole lines of 22 pixels, so the oldest visible one is not cut in half.
 	_log.size = Vector2(1240.0 - _log.position.x, 198.0 if menu == Menu.NONE else 154.0)
 	_hint.visible = menu != Menu.NONE
-	_hint.text = "Up and Down choose, Enter confirms" + ("" if menu == Menu.COMMAND else ", Esc goes back")
+	_settings_button.visible = _hint.visible
+	_hint.text = "Arrows choose, Enter confirms" + ("" if menu == Menu.COMMAND else ", Esc goes back")
 
 
 func _add_row(label: String, cost: String, on_pressed: Callable, on_focus: Callable) -> Button:
@@ -440,7 +478,6 @@ func _add_row(label: String, cost: String, on_pressed: Callable, on_focus: Calla
 	row.text = label
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.custom_minimum_size = Vector2(0, 40)
-	row.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	var cost_label := Label.new()
 	cost_label.text = cost
 	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -448,8 +485,10 @@ func _add_row(label: String, cost: String, on_pressed: Callable, on_focus: Calla
 	cost_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cost_label.offset_right = -13
 	row.add_child(cost_label)
+	row.pressed.connect(sound.play.bind("choose"))
 	row.pressed.connect(on_pressed)
 	row.mouse_entered.connect(row.grab_focus)
+	Palette.look_first(row)
 	row.focus_exited.connect(_paint_row.bind(row, cost_label, false))
 	row.focus_entered.connect(func():
 		_paint_row(row, cost_label, true)
@@ -461,17 +500,10 @@ func _add_row(label: String, cost: String, on_pressed: Callable, on_focus: Calla
 
 
 func _paint_row(row: Button, cost_label: Label, focused: bool) -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Palette.INK if focused else Palette.PAPER
-	box.skew = Vector2(Palette.LEAN, 0)
-	box.content_margin_left = 20
-	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		row.add_theme_stylebox_override(state, box)
+	Palette.paint_row(row, focused, Palette.LEAN, 20)
 	var color := Palette.PAPER if focused else Palette.INK
-	Palette.style(row, Palette.NUMBERS if focused else Palette.STRONG, 21, color)
-	for state in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		row.add_theme_color_override(state, color)
-	row.add_theme_color_override("font_disabled_color", Color(color, 0.6))
+	# Any lighter, and high contrast could not bring it to 7:1.
+	row.add_theme_color_override("font_disabled_color", Color(color, 0.66))
 	Palette.style(cost_label, Palette.NUMBERS, 21, color)
 
 
@@ -495,20 +527,49 @@ func _animate(events: Array) -> void:
 		var event: Dictionary = _event_queue.pop_front()
 		_render_event(event)
 		if _event_delay > 0.0:
-			await get_tree().create_timer(_event_delay).timeout
+			await _linger(event)
 	_animating = false
+
+
+# How long an event stays. What nobody may miss gets the screen to itself, see moment.gd.
+func _linger(event: Dictionary) -> void:
+	var kind := String(event.get("kind", ""))
+	# A freeze takes everyone in the same instant, together with the blow that may come with it.
+	if kind in FREEZES and _event_queue and _event_queue[0]["kind"] in FREEZES + ["damaged"]:
+		return
+	if kind == "damaged" and event.get("crit", false):
+		await _moment.critical(_fighters[int(event["actor"])], _fighters[int(event["target"])], int(event["amount"]))
+	elif kind == "downed":
+		await _moment.down(_fighters[int(event["target"])])
+	elif kind != "sp_consumed":
+		# Not while the settings are open.
+		await get_tree().create_timer(_event_delay, false).timeout
+	if kind == "action_used" and _stand_shown:
+		var actor := int(event["actor"])
+		var aimed := _event_queue.filter(func(later): return later.has("target"))
+		var target: Dictionary = _fighters[int(aimed[0]["target"])] if aimed else {}
+		await _moment.stand(_fighters[actor], String(_stand_of(actor)["name"]), _skill, String(event["name"]), target)
 
 
 func _render_event(event: Dictionary) -> void:
 	var kind: String = String(event.get("kind", ""))
+	sound.event_shown(event)
 	# A condition ticking or fading is not something the actor aimed at anyone.
 	if event.has("target") and not kind in ["status_damaged", "status_healed", "status_expired", "downed"]:
-		_aim(_actor, int(event["target"]))
+		# Of all those a freeze takes at once, the first stays in colour.
+		if kind in FREEZES and _marked:
+			_aim(_actor, _target, _tagged + [int(event["target"])])
+		else:
+			_aim(_actor, int(event["target"]))
+		if not kind in ["missed", "status_resisted", "tempo_lock_resisted"]:
+			_mark(int(event["target"]))
 	match kind:
 		"battle_started":
 			pass
 		"turn_started":
-			_aim(int(event.get("actor", -1)), -1)
+			_fighters[int(event["actor"])]["tempo_lock"] = 0
+			_use("", false)
+			_aim(int(event["actor"]), -1)
 			# The heading says the same, so the last event stays as the caption.
 			_heading.text = "%s’s turn" % _name(event.get("actor"))
 			_log_line("%s's turn." % _name(event.get("actor")), false)
@@ -517,12 +578,20 @@ func _render_event(event: Dictionary) -> void:
 			_log_line("%s's turn is skipped (%s)." % [_name(event.get("actor")), STATUS_NAMES.get(reason, reason)])
 		"action_used":
 			_log_line("%s uses %s!" % [_name(event.get("actor")), event.get("name", "?")])
+			_use(String(event["skill"]), _stand_of(int(event["actor"])).get("skills", []).has(event["skill"]))
+			# A Stand does this in its own scene. Without one the fighter moves, and the skill sounds here.
+			if not _stand_shown:
+				sound.play(_skill)
+				if _skills_by_id.get(_skill, {}).get("target") in ["one_enemy", "all_enemies"]:
+					_move(int(event["actor"]), LUNGE)
 		"waited":
 			_log_line("%s waits." % _name(event.get("actor")))
 		"sp_consumed":
 			_log_line("  (%d SP spent)" % int(event.get("amount", 0)))
 		"missed":
-			_log_line("%s's attack misses %s." % [_name(event.get("actor")), _name(event.get("target"))])
+			# Nobody else dodges or resists while frozen, so whoever does can stop time too.
+			var told := "%s's attack misses %s, who moves in stopped time." if _is_frozen(int(event["target"])) else "%s's attack misses %s."
+			_log_line(told % [_name(event.get("actor")), _name(event.get("target"))])
 			_spawn_float(int(event.get("target", -1)), "miss", 40)
 		"damaged":
 			var element: String = String(event.get("element", "physical"))
@@ -533,6 +602,7 @@ func _render_event(event: Dictionary) -> void:
 				int(event.get("amount", 0)), suffix, crit,
 			])
 			_spawn_float(int(event.get("target", -1)), "%d%s" % [int(event.get("amount", 0)), "!" if event.get("crit", false) else ""], 76)
+			_move(int(event.get("target", -1)), FLINCH)
 		"status_damaged":
 			_log_line("%s takes %d damage from %s." % [
 				_name(event.get("target")), int(event.get("amount", 0)),
@@ -571,12 +641,18 @@ func _render_event(event: Dictionary) -> void:
 					int(event.get("potency", 0)), int(event.get("duration", 0)),
 				])
 		"status_resisted":
-			_log_line("%s resists %s." % [_name(event.get("target")), _status_name(String(event.get("status", "")))])
+			var how := "%s moves in stopped time and resists %s." if _is_frozen(int(event["target"])) else "%s resists %s."
+			_log_line(how % [_name(event.get("target")), _status_name(String(event.get("status", "")))])
 			_spawn_float(int(event.get("target", -1)), "resist", 40)
 		"status_expired":
 			_log_line("%s's %s fades." % [_name(event.get("target")), _status_name(String(event.get("status", "")))])
 		"tempo_locked":
-			_log_line("%s's tempo is frozen for %d ticks." % [_name(event.get("target")), int(event.get("ticks", 0))])
+			_log_line("%s is frozen for %d ticks." % [_name(event.get("target")), int(event.get("ticks", 0))])
+			# Not left to the next snapshot, so the panel turns together with the log.
+			_fighters[int(event["target"])]["tempo_lock"] = event.get("ticks", 0)
+		"tempo_lock_resisted":
+			_log_line("%s cannot be frozen again before their next turn." % _name(event.get("target")))
+			_spawn_float(int(event.get("target", -1)), "no effect", 40)
 		"downed":
 			_log_line("%s is downed!" % _name(event.get("target")))
 		"battle_ended":
@@ -586,8 +662,52 @@ func _render_event(event: Dictionary) -> void:
 			_log_line(JSON.stringify(event))
 
 
+func _use(skill_id: String, by_stand: bool) -> void:
+	_skill = skill_id
+	_stand_shown = by_stand
+	_marked.clear()
+	_stage.queue_redraw()
+
+
+# Calls `step` with 0 to 1 over some seconds and redraws the panels each time. Nobody sees a headless run,
+# and some players ask for no motion, so then it is only called with 1.
+func _run(seconds: float, step: Callable) -> void:
+	if _event_delay <= 0.0 or Moment.is_calm():
+		step.call(1.0)
+		return
+	step.call(0.0)
+	create_tween().tween_method(func(at): step.call(at); _stage.queue_redraw(), 0.0, 1.0, seconds)
+
+
+func _mark(index: int) -> void:
+	var skill := _skill
+	_run(PATTERN_SECONDS, func(at):
+		if _skill == skill:
+			_marked[index] = at
+	)
+
+
+func _move(index: int, path: Array) -> void:
+	if _event_delay <= 0.0 or Moment.is_calm():
+		return
+	var tween := create_tween().set_trans(Tween.TRANS_SINE)
+	var from := 0.0
+	for step in path:
+		tween.tween_method(func(way): _moved[index] = way; _stage.queue_redraw(), from, step[0], step[1])
+		from = step[0]
+
+
 func _refresh() -> void:
+	var before := _fighters
 	_fighters = _state().get("combatants", [])
+	if not range(_fighters.size()).any(_is_frozen):
+		sound.let_time_run()
+	for index in before.size():
+		var fighter: Dictionary = _fighters[index]
+		var was := float(before[index]["hp"])
+		if was != float(fighter["hp"]):
+			_run(BAR_SECONDS, func(at): fighter["bar"] = lerpf(was, fighter["hp"], ease(at, 0.4)))
+	_order = _call_bridge("turn_order", [TURNS_AHEAD]).get("order", []).map(func(index): return int(index))
 	_lay_out()
 
 
@@ -640,6 +760,7 @@ func _lay_out() -> void:
 	for label in _float_layer.get_children():
 		_place_float(label)
 	_stage.queue_redraw()
+	_negative.queue_redraw()
 
 
 func _add_column(members: Array, left: float, right: float) -> void:
@@ -677,50 +798,74 @@ func _draw_stage() -> void:
 		_draw_fighter(index, _panels[index])
 
 
+# The one who acts, then who follows. A foe's name is on paper, so its next turn is easy to find.
 func _draw_turn_order() -> void:
-	var by_tempo := func(a, b):
-		var tempo_a := int(_fighters[a].get("tempo", 0))
-		var tempo_b := int(_fighters[b].get("tempo", 0))
-		return a < b if tempo_a == tempo_b else tempo_a > tempo_b
-	var everyone := _living("party") + _living("foe")
-	everyone.sort_custom(by_tempo)
-	if everyone.has(_actor):
-		everyone.erase(_actor)
-		everyone.push_front(_actor)
+	var end := STAGE_RIGHT - Palette.TEXT.get_string_size(_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	_text(Palette.TEXT, 17, Vector2(end, 20), _caption, Palette.PAPER)
 	var x := 16.0
-	for slot in everyone.size():
-		var index: int = everyone[slot]
-		if index == _actor:
-			x += _text(Palette.DISPLAY, 26, Vector2(x, 15), _name(index), Palette.accent(String(_fighters[index].get("id", "")))) + 26
-		else:
-			var lead_in := "then " if slot == 1 and everyone[0] == _actor else ""
-			x += _text(Palette.STRONG, 18, Vector2(x, 21), lead_in + _name(index), Palette.PAPER) + 26
-	for index in _fighters.size():
-		if not everyone.has(index):
-			x += _text(Palette.TEXT, 18, Vector2(x, 21), "%s, down" % _name(index), Palette.PAPER) + 26
-	var width := Palette.TEXT.get_string_size(_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-	_text(Palette.TEXT, 17, Vector2(STAGE_RIGHT - width, 20), _caption, Palette.PAPER)
+	if _actor >= 0:
+		x += _text(Palette.DISPLAY, 26, Vector2(x, 15), _name(_actor), Palette.accent(String(_fighters[_actor].get("id", "")))) + 20
+		x += _text(Palette.TEXT, 18, Vector2(x, 21), "then", Palette.PAPER) + 14
+	# While events play, the one who acts can be further along than the last snapshot.
+	for index in _order.slice(_order.find(_actor) + 1):
+		var width := Palette.STRONG.get_string_size(_name(index), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		if x + width + 30.0 > end:
+			break
+		if _team(index) == "foe":
+			_stage.draw_rect(Rect2(x - 7.0, 20, width + 14.0, 26), Palette.PAPER)
+		_text(Palette.STRONG, 18, Vector2(x, 21), _name(index), Palette.INK if _team(index) == "foe" else Palette.PAPER)
+		x += width + 22.0
+
+
+func _ground(index: int) -> Color:
+	return Palette.accent(String(_fighters[index].get("id", ""))) if index == _actor or index == _target else Palette.PAPER
+
+
+# The fallen keep the lock they fell with.
+func _is_frozen(index: int) -> bool:
+	return int(_fighters[index].get("tempo_lock", 0)) > 0 and int(_fighters[index].get("hp", 0)) > 0
+
+
+# At a quarter of the HP one more blow can be the last.
+func _is_low(index: int) -> bool:
+	var hp := int(_fighters[index].get("hp", 0))
+	return hp > 0 and hp * 4 <= int(_fighters[index].get("max_hp", 0))
+
+
+func _draw_negative() -> void:
+	for index in _panels:
+		if _is_frozen(index):
+			var panel: Dictionary = _panels[index]
+			_negative.draw_colored_polygon(_shape(panel["left"], panel["right"], panel["top"], panel["bottom"]), _ground(index))
 
 
 func _draw_fighter(index: int, panel: Dictionary) -> void:
 	var fighter: Dictionary = _fighters[index]
 	var in_colour := index == _actor or index == _target
-	var ground := Palette.accent(String(fighter.get("id", ""))) if in_colour else Palette.PAPER
+	var ground := _ground(index)
 	var shape := _shape(panel["left"], panel["right"], panel["top"], panel["bottom"])
 	var tall: bool = panel["bottom"] - panel["top"] >= TALL_PANEL
+	# The part of a small panel that holds no text.
+	var open := shape if tall else _shape(panel["right"] - 90.0, panel["right"], panel["top"], panel["bottom"])
+	# Paper stands out from the ink figure, but in negative it would be ink on ink.
+	var light := in_colour and not _is_frozen(index)
 	Palette.fill(_stage, shape, ground)
-	if in_colour:
+	var hit: bool = _marked.has(index) and Marks.draw(_stage, _skill, open, Palette.PAPER if light else Palette.INK, Palette.INK if light else ground, _marked[index])
+	if in_colour and not hit:
 		_draw_speed_lines(shape, index, 46.0 if tall else 16.0)
-	elif not tall:
-		_draw_tone(_shape(panel["right"] - 90.0, panel["right"], panel["top"], panel["bottom"]), 0.45)
+	elif not tall and not hit:
+		_art.tone(_stage, open, 0.45)
 	if tall:
 		if int(fighter.get("hp", 0)) > 0:
-			_draw_figure(index, panel, shape, in_colour)
+			_draw_figure(index, panel, shape, in_colour, ground if hit and not light else Color.TRANSPARENT)
 		_draw_tall_text(index, panel, ground)
 	else:
 		_draw_small_text(index, panel, ground)
 	if in_colour:
 		Palette.outline(_stage, shape, Palette.PAPER, 4.0)
+	elif _is_frozen(index):
+		# In negative this line is paper, and keeps the panel apart from the gutters.
+		Palette.outline(_stage, shape, Palette.INK, 4.0)
 
 
 func _draw_tall_text(index: int, panel: Dictionary, ground: Color) -> void:
@@ -732,7 +877,7 @@ func _draw_tall_text(index: int, panel: Dictionary, ground: Color) -> void:
 	for word in _name(index).split(" "):
 		_text(Palette.DISPLAY, name_size, Vector2(x, y), word, Palette.INK, ground)
 		y += Palette.line_height(Palette.DISPLAY, name_size)
-	var stand: String = _stand_names.get(fighter.get("stand"), "")
+	var stand := String(_stand_of(index).get("name", ""))
 	if acting and not stand.is_empty():
 		_text(Palette.STRONG, 18, Vector2(x, y + 6), stand, Palette.INK, ground)
 		y += 28.0
@@ -760,6 +905,8 @@ func _draw_tall_text(index: int, panel: Dictionary, ground: Color) -> void:
 			Vector2(box_left + box_width - height * Palette.LEAN, bottom), Vector2(box_left, bottom),
 		])
 	Palette.fill(_stage, box, Palette.INK)
+	if _is_low(index):
+		_draw_tag(box[0] - Vector2(0, 28), 15, "Low HP")
 	x = box[0].x + 14.0 if panel["left"] <= STAGE_LEFT else box[0].x + 10.0
 	y = top + 6.0
 	_text(Palette.NUMBERS, hp_size, Vector2(x, y), _points(fighter, "hp"), Palette.PAPER)
@@ -782,6 +929,9 @@ func _draw_small_text(index: int, panel: Dictionary, ground: Color) -> void:
 	_draw_hp_bar(Vector2(_edge(panel["left"], top + 98.0) + 8.0, top + 98.0), 125.0, fighter, Palette.INK, Palette.PAPER)
 	if _tagged.has(index):
 		_draw_tag(Vector2(_edge(panel["right"], top + 54.0) - 8.0 - _tag_width(15), top + 32.0), 15)
+	if _is_low(index):
+		var under: float = top + (58.0 if _tagged.has(index) else 32.0)
+		_draw_tag(Vector2(_edge(panel["right"], under + 22.0) - 8.0 - _tag_width(15, "Low HP"), under), 15, "Low HP")
 
 
 func _points(fighter: Dictionary, stat: String) -> String:
@@ -837,13 +987,13 @@ func _text(font: Font, font_size: int, at: Vector2, text: String, color: Color, 
 	return width
 
 
-func _tag_width(font_size: int) -> float:
-	return Palette.NUMBERS.get_string_size("Target", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 20.0
+func _tag_width(font_size: int, word := "Target") -> float:
+	return Palette.NUMBERS.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 20.0
 
 
-func _draw_tag(at: Vector2, font_size: int) -> void:
-	_stage.draw_rect(Rect2(at, Vector2(_tag_width(font_size), Palette.line_height(Palette.NUMBERS, font_size) + 6)), Palette.INK)
-	_text(Palette.NUMBERS, font_size, at + Vector2(10, 3), "Target", Palette.PAPER)
+func _draw_tag(at: Vector2, font_size: int, word := "Target") -> void:
+	_stage.draw_rect(Rect2(at, Vector2(_tag_width(font_size, word), Palette.line_height(Palette.NUMBERS, font_size) + 6)), Palette.INK)
+	_text(Palette.NUMBERS, font_size, at + Vector2(10, 3), word, Palette.PAPER)
 
 
 func _draw_hp_bar(at: Vector2, width: float, fighter: Dictionary, full: Color, empty: Color) -> void:
@@ -853,55 +1003,24 @@ func _draw_hp_bar(at: Vector2, width: float, fighter: Dictionary, full: Color, e
 		return PackedVector2Array([
 			at + Vector2(TILT, 0), at + Vector2(TILT + length, 0), at + Vector2(length, HEIGHT), at + Vector2(0, HEIGHT),
 		])
-	var share := clampf(float(fighter.get("hp", 0)) / maxf(float(fighter.get("max_hp", 1)), 1.0), 0.0, 1.0)
+	# The number changes at once, and the bar slides after it.
+	var share := clampf(float(fighter.get("bar", fighter.get("hp", 0))) / maxf(float(fighter.get("max_hp", 1)), 1.0), 0.0, 1.0)
 	Palette.fill(_stage, bar.call(width - TILT), empty)
 	if share > 0.0:
 		Palette.fill(_stage, bar.call((width - TILT) * share), full)
 	Palette.outline(_stage, bar.call(width - TILT), full, 2.0)
 
 
-func _draw_figure(index: int, panel: Dictionary, shape: PackedVector2Array, in_colour: bool) -> void:
-	var texture := _figure(String(_fighters[index].get("id", "")))
+func _draw_figure(index: int, panel: Dictionary, shape: PackedVector2Array, in_colour: bool, edge: Color) -> void:
 	var name_height := _name(index).split(" ").size() * Palette.line_height(Palette.DISPLAY, 40 if index == _actor else 30)
 	var room: float = panel["bottom"] - panel["top"]
 	var height := minf(room * (0.8 if in_colour else 0.74), room - name_height - 16.0)
 	var middle: float = (panel["top"] + panel["bottom"]) / 2.0
 	var feet := Vector2(lerpf(_edge(panel["left"], middle), _edge(panel["right"], middle), 0.6), panel["bottom"])
-	if texture != null:
-		var size := Vector2(texture.get_size()) * (height / texture.get_height())
-		var frame := Rect2(feet - Vector2(size.x / 2.0, size.y), size)
-		var corners := PackedVector2Array([
-			frame.position, Vector2(frame.end.x, frame.position.y), frame.end, Vector2(frame.position.x, frame.end.y),
-		])
-		for piece in Geometry2D.intersect_polygons(shape, corners):
-			_draw_textured(piece, texture, frame.position, frame.size, Color.WHITE)
-		return
-	var figure := PackedVector2Array(STAND_IN.map(func(point): return feet + (point - Vector2(0, 1)) * height))
-	for piece in Geometry2D.intersect_polygons(shape, figure):
-		if in_colour:
-			Palette.fill(_stage, piece, Palette.INK)
-		else:
-			_draw_tone(piece)
-			Palette.outline(_stage, piece, Palette.INK, 3.0)
-
-
-# res://art/figures/jotaro.svg for "pc.jotaro", or null until it is drawn.
-func _figure(id: String) -> Texture2D:
-	if not _figures.has(id):
-		var path := "%s/%s.svg" % [FIGURE_DIR, id.get_slice(".", 1)]
-		_figures[id] = load(path) if ResourceLoader.exists(path) else null
-	return _figures[id]
-
-
-func _draw_tone(shape: PackedVector2Array, strength := 1.0) -> void:
-	_draw_textured(shape, _tone, Vector2.ZERO, Vector2(TONE_SPACING, TONE_SPACING), Color(Palette.INK, strength))
-
-
-func _draw_textured(shape: PackedVector2Array, texture: Texture2D, origin: Vector2, size: Vector2, color: Color) -> void:
-	var uvs := PackedVector2Array()
-	for point in shape:
-		uvs.append((point - origin) / size)
-	_stage.draw_polygon(shape, PackedColorArray([color]), uvs, texture)
+	feet.x += float(_moved.get(index, 0.0)) * (1.0 if _team(index) == "party" else -1.0)
+	if index == _actor and _stand_shown:
+		_art.stand(_stage, shape, String(_fighters[index]["stand"]), feet + Vector2(-60, 60), room * 1.12, false)
+	_art.fighter(_stage, shape, String(_fighters[index].get("id", "")), feet, height, in_colour, edge)
 
 
 func _draw_speed_lines(shape: PackedVector2Array, index: int, longest: float) -> void:
@@ -938,8 +1057,7 @@ func _spawn_float(target: int, text: String, font_size: int) -> void:
 	_place_float(label)
 
 	var tween := label.create_tween()
-	# The system's "reduce motion" setting: the number then simply appears.
-	if DisplayServer.accessibility_should_reduce_animation() != 1:
+	if not Moment.is_calm():
 		label.scale = Vector2(1.5, 1.5)
 		tween.tween_property(label, "scale", Vector2.ONE, LANDING_SECONDS)
 	tween.tween_interval(FLOAT_SECONDS)
@@ -979,9 +1097,16 @@ func _show_result(outcome: String) -> void:
 		_:
 			text = "Battle ended (%s)." % outcome
 
+	_use("", false)
 	_aim(-1, -1)
+	sound.play_theme(_encounter_id, Sound.QUIET)
 	_heading.text = text
 	_log_line(text, false)
+	if _event_delay > 0.0:
+		var winners: Array = {"party_wins": _members("party"), "party_wipes": _members("foe")}.get(outcome, [])
+		await _moment.result(text, winners.map(func(index): return _fighters[index]))
+	if outcome == "party_wipes":
+		_last_event.text = _tip
 	_show_end_menu(true)
 
 
@@ -993,7 +1118,9 @@ func _build_ui() -> void:
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_stage.draw.connect(_draw_stage)
 	add_child(_stage)
-	_tone = _make_tone()
+	_negative = Art.negative_layer()
+	_negative.draw.connect(_draw_negative)
+	add_child(_negative)
 
 	var turn_box := _place_box(Rect2(32, 488, 216, 204), 10)
 	_heading = _make_label(turn_box, Palette.DISPLAY, 26)
@@ -1034,12 +1161,17 @@ func _build_ui() -> void:
 	_hint.position = Vector2(DETAIL_LEFT, 664)
 	Palette.style(_hint, Palette.TEXT, 17)
 	add_child(_hint)
+	_settings_button = settings.make_button(660.0)
+	add_child(_settings_button)
 
-	# Last, so numbers draw above everything. It ignores the mouse, so it never takes a click.
+	# Late, so numbers draw above everything. It ignores the mouse, so it never takes a click.
 	_float_layer = Control.new()
 	_float_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_float_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_float_layer)
+	_moment.art = _art
+	_moment.sound = sound
+	add_child(_moment)
 	_open_menu(Menu.NONE)
 
 
@@ -1068,20 +1200,6 @@ func _make_label(parent: Control, font: Font, font_size: int) -> Label:
 	return label
 
 
-# One repeat of the screentone: a dot in the middle and a quarter in each corner.
-func _make_tone() -> ImageTexture:
-	const SIZE := 64
-	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	for y in SIZE:
-		for x in SIZE:
-			var point := Vector2(x + 0.5, y + 0.5)
-			var corner := Vector2(minf(point.x, SIZE - point.x), minf(point.y, SIZE - point.y))
-			var distance := minf(point.distance_to(Vector2(SIZE, SIZE) / 2.0), corner.length())
-			image.set_pixel(x, y, Color(1, 1, 1, clampf(SIZE * 0.19 - distance + 0.5, 0.0, 1.0)))
-	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
-
-
 func _log_line(text: String, is_caption := true) -> void:
 	_log.add_text(text + "\n")
 	if is_caption:
@@ -1097,6 +1215,10 @@ func _name(actor_value) -> String:
 	if index < 0 or index >= _fighters.size():
 		return "?"
 	return String(_fighters[index].get("name", "?"))
+
+
+func _stand_of(index: int) -> Dictionary:
+	return _stands.get(_fighters[index].get("stand"), {})
 
 
 func _team(index: int) -> String:
@@ -1125,6 +1247,7 @@ func _load_json(path: String) -> Variant:
 
 func _call_bridge(method: String, args: Array) -> Dictionary:
 	var raw: String = _session.callv(method, args)
+	_digest = (_digest + raw).sha256_text()
 	var parsed: Variant = JSON.parse_string(raw)
 	if parsed is Dictionary:
 		return parsed

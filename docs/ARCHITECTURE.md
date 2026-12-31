@@ -19,12 +19,16 @@
 Every combatant holds a `tempo` counter. Each tick, `tempo += effective_spd`.
 When `tempo >= TEMPO_THRESHOLD` (1000), that combatant may act; acting subtracts
 the action's `tempo_cost`. Heavy skills cost more than 1000, so they push the
-actor further down the order. This yields speed-relevant, interruptible turn
+actor further down the order. Tempo stops at zero, so nothing beyond the 1000 to
+about 1100 at hand is charged. This yields speed-relevant, interruptible turn
 order without floats and without a real-time loop.
 
 `tempo_lock` freezes a combatant's tempo accumulation for N ticks. This is the
 generic primitive behind time-stop style abilities. Note that it is expressed as
-a data-level effect, not a special case in the scheduler.
+a data-level effect, not a special case in the scheduler. A frozen combatant takes
+a turn before another lock lands on it, or a cheap lock could keep a whole side
+from ever acting. A turn lost to a stun does not count. Temporal resistance
+shortens a lock by its percentage, to one tick at least.
 
 ### Command / event pipeline
 
@@ -80,17 +84,23 @@ release blocker, not a flaky test.
 
 ### Damage formula
 
+An attack rolls its skill's `accuracy` once per target. A hostile status that
+comes with it lands with its own `chance` minus half the target's `will`, at least 5%.
+A frozen target can neither dodge nor resist a status, unless it knows a skill that
+freezes every opponent. What lands then deals:
+
 ```
 base      = power * effective_atk / 100
 mitigated = max(1, base - effective_def / 2)
-jittered  = mitigated * rng(100 - variance ..= 100 + variance) / 100
+resisted  = max(1, mitigated * (100 - resistance) / 100)
+jittered  = resisted * rng(100 - variance ..= 100 + variance) / 100
 crit      = clamp(5 + (atk_will - def_will) / 2, 1, 50) percent  -> x3/2
 ```
 
-The `max(1, ...)` floor guarantees no fully immune wall, so a fight can never
-deadlock through pure mitigation. Elemental resistance is a deliberate open
-extension point: `Element` is already carried through every damage event, but no
-resistance table is applied yet.
+The `max(1, ...)` floors guarantee no fully immune wall, so a fight can never
+deadlock through pure mitigation. `resistance` is the target's percentage for the
+element of the hit, from -100 to 100, in its `resist` table. A negative one adds
+damage.
 
 ## FFI contract
 
@@ -104,6 +114,7 @@ all exchange JSON strings (`GString`):
 | `submit(command_json)` | one command | `{ "ok": true, "events": [...] }` |
 | `step_with_ai()` | none | resolves the pending actor's turn with the built-in AI |
 | `state_json()` | none | full `BattleState` snapshot |
+| `turn_order(count)` | how many turns | `{ "ok": true, "order": [...] }`, a forecast that assumes full turns |
 
 `step_with_ai` exists so that a battle can run to completion with no UI at all.
 That is what makes the headless balance harness possible, and it is also how the

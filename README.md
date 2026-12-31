@@ -21,22 +21,30 @@ commands always replay the same battle.
   <img src="docs/assets/battle-dio-boss.png" width="88%" alt="The battle screen in the middle of a boss fight: turn order at the top, the party of four on the left, two foes on the right, the damage on the foe just hit, and the battle log">
 </div>
 
+Half a minute from two boss fights, with sound. Jotaro stops time, Dio answers with a stop of
+his own, and Diavolo erases a moment altogether:
+
+https://github.com/user-attachments/assets/168c8ba5-a720-4555-9063-6def0fa5b08f
+
 ## How to play
 
-Download the Windows or Linux archive from the
-[latest release](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/releases/latest),
-extract all of it, and start `jojo-rpg.exe` or `./jojo-rpg.x86_64`. The builds are
+Get it from the
+[latest release](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/releases/latest).
+On Windows, run the installer, which comes with `0.7.0` and later. Or extract all of the
+Windows or Linux archive and start `jojo-rpg.exe` or `./jojo-rpg.x86_64`. The builds are
 not signed, so Windows may ask first: choose *More info*, then *Run anyway*. On
 macOS, [build it](#how-to-build-it).
 
-Pick a battle on the title screen. On your turn, choose a command, then a target.
+Choose Play, then a battle. On your turn, choose a command, then a target.
 
 | Input | What it does |
 | --- | --- |
 | Arrow keys | Move through a menu |
-| Enter | Confirm |
-| Esc | Go back |
-| Mouse | Everything the keyboard does |
+| Enter | Confirm, or end a scene early |
+| Esc | Go back, or open the settings in a battle |
+| S | Settings: sound, contrast, motion, battle speed, full screen, and a way out of a battle |
+| M | All sound off and on |
+| Mouse or finger | Everything the keyboard does. The first tap on a command only shows what it does |
 
 ## How the code is split
 
@@ -59,12 +67,12 @@ result leaves its band.
 | Encounter | Win rate | Declared band | Median length |
 | --- | --- | --- | --- |
 | `matchup.thug_solo` | 100% | 85..100 | 3 turns |
-| `matchup.assassin_ambush` | 57% | 45..90 | 19 turns |
-| `matchup.dio_boss` | 56% | 35..75 | 52 turns |
-| `matchup.dancer_rush` | 80% | 60..90 | 19 turns |
-| `matchup.weaver_gambit` | 82% | 58..86 | 23 turns |
-| `matchup.bell_race` | 70% | 48..80 | 15 turns |
-| `matchup.diavolo_boss` | 38% | 25..55 | 73 turns |
+| `matchup.assassin_ambush` | 59% | 45..90 | 19 turns |
+| `matchup.dio_boss` | 44% | 35..75 | 51 turns |
+| `matchup.dancer_rush` | 77% | 60..90 | 19 turns |
+| `matchup.weaver_gambit` | 85% | 58..86 | 23 turns |
+| `matchup.bell_race` | 73% | 48..80 | 15 turns |
+| `matchup.diavolo_boss` | 38% | 25..55 | 69 turns |
 
 The seeds are fixed, so this prints the same table on any machine:
 
@@ -73,9 +81,10 @@ cd src
 cargo run -q -p rpg-core --bin balance
 ```
 
-The AI never plans ahead, so read a win rate as a floor for a competent player.
-The [balance log](docs/BALANCE-LOG.md) has the prediction and the result of each
-change, including the wrong predictions.
+The AI never plans ahead, so read a win rate as a floor for a competent player. A
+casual one wins about one boss fight in five, and gets a tip after each defeat. The
+[balance log](docs/BALANCE-LOG.md) has the prediction and the result of each change,
+including the wrong predictions, and what every skill is worth.
 
 ## How to build it
 
@@ -109,7 +118,8 @@ Then open `src/game/project.godot` in Godot and press F5.
 ## Licence and IP notice
 
 The code is [MIT](LICENSE) licensed. The [game fonts](src/game/fonts) are under the
-SIL Open Font License 1.1.
+SIL Open Font License 1.1, and the [sounds and music](src/game/audio/SOURCES.md) are
+CC0.
 
 This is an unaffiliated, non-commercial fan project. Some character and ability
 names reference *JoJo's Bizarre Adventure* by Hirohiko Araki (Shueisha). No

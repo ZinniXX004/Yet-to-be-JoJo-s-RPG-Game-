@@ -85,6 +85,10 @@ pub enum Event {
         target: usize,
         ticks: u32,
     },
+    /// A lock that did not land, because its target has not had a turn since the last one.
+    TempoLockResisted {
+        target: usize,
+    },
     Downed {
         target: usize,
     },
