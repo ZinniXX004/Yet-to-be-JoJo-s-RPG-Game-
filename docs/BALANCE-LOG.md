@@ -3669,7 +3669,7 @@ and the plans are those of [the entry above](#what-every-skill-is-worth-to-a-per
   habits it had been worth nothing there.
 
 If he turns out too easy, 15% temporal resistance is the lever: the last three rows become
-24.6, 86.0 and 95.9. More HP is not. At 3,200 the party still wins 97.7% with the last
+24.6, 86.0 and 95.9 ([done](#diavolo-shortens-a-freeze)). More HP is not. At 3,200 the party still wins 97.7% with the last
 plan, and a casual player who never stops time falls from 15.3 to 4.3.
 
 ### The tip against Diavolo
@@ -3698,6 +3698,41 @@ first 300-seed run (06:20 UTC).
   10,000 seeds for the rule itself, and it cost 1.2.
 - Slam was expected to pay only where a stun is certain. It pays 1.6 points at its printed
   chance too.
+
+## Diavolo shortens a freeze
+
+**A content change that no report shows.** All seven are bit-identical across it, sha256
+`a326d8c7`, because the harness AI never stops time against a single foe. It changes the
+fight for a person. The owner chose it after playing the build of
+[the entry above](#nobody-resists-a-condition-in-stopped-time), which had named it as the
+lever.
+
+`npc.diavolo` gets `"temporal": 15` in its `resist` table. Ticks are whole numbers and
+rounded down, so Tempo Halt holds him for 5 ticks and not 7, and any value from 15 to 28
+does the same. From 1 to 14 it is 6 ticks. In the best plan the party takes 4.9 turns
+after a stop before he acts, and not 5.5.
+
+### Measured, 10,000 seeds
+
+| Party's win rate | None | 10%, 6 ticks | **15%, 5 ticks** | 30%, 4 ticks |
+| --- | --- | --- | --- | --- |
+| AI | 40.6 | 40.6 | 40.6 | 40.6 |
+| Casual | 15.3 | 15.3 | 15.3 | 15.3 |
+| Casual with the stop | 27.4 | 26.9 | 24.6 | 17.5 |
+| Casual with every habit of the tip | 79.9 | 81.5 | 79.6 | 77.0 |
+| The best plan | 96.7 | 93.7 | 86.0 | 79.7 |
+| The same with Concussive Slam on him while frozen | 99.4 | 98.4 | 95.9 | 82.2 |
+| Every command tried in 300 continuations, 60 battles | 56 | not run | 56 | 56 |
+
+- **It takes the edge off a fixed plan and leaves the rest alone.** The tip is as good as
+  before, and a player who never stops time notices nothing.
+- **It does not stop a player who thinks ahead.** Not even 30% does, so more of it would
+  only punish the simple plans. A harder Diavolo for that player needs another lever.
+- **Slam is worth 9.9 points on a frozen Diavolo now,** where it was 2.7.
+
+Five predictions were written before any run (2026-12-31 14:36 UTC). The wrong one expected
+45 to 53 wins from the player who thinks ahead.
+**Scorecard: four of five.**
 
 ## Known limitations of the harness itself
 
