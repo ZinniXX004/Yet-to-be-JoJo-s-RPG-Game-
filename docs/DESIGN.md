@@ -29,7 +29,8 @@ Each fighter owns one accent:
 being aimed at. Everyone else is ink on paper. Colour therefore always answers
 "who, and at whom". Paper on an accent needs an ink outline or an ink box; alone it
 fails contrast. When an action reaches several fighters, each of them has the
-word "Target" and only the first is in colour. The result is the one moment that breaks
+word "Target" and only the first is in colour. Whom a freeze would pass by has the words
+"Must act first" in that place. The result is the one moment that breaks
 this rule: everyone who still stands on the winning side is in colour. The main menu shows
 two fighters in colour as well, the two who can stop time.
 

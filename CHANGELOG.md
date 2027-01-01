@@ -78,8 +78,9 @@ with its archives. A section here without a tag is not a release.
   the result each get the whole screen for one to two and a half seconds. Enter or a click
   goes on.
 - **"Low HP" marks a fighter at a quarter of the HP or less.**
-- **Tempo Halt says who it would not hold,** because a frozen fighter gets a turn before the
-  next freeze.
+- **Tempo Halt says whom it would hold before it is used.** A frozen fighter gets a turn before
+  the next freeze, and one lost to a stun does not count. The command names who is left, the
+  others are marked "Must act first", and with nobody left it cannot be used.
 - **A tip after each defeat:** the one habit that helps most in that encounter, measured
   for each. A casual player who takes Renzo Brand down first beats Dio 51% of the time and
   not 22%. `data/matchups.json` has a new key for it, `tip`.

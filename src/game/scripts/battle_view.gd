@@ -121,6 +121,8 @@ var _tip: String = ""
 var _actor: int = -1
 var _target: int = -1
 var _tagged: Array = []
+# Whom the freeze in focus would pass by.
+var _immune: Array = []
 var _lead: Dictionary = {"party": -1, "foe": -1}
 var _last_foe: int = -1
 var _panels: Dictionary = {}
@@ -148,6 +150,7 @@ var _detail: VBoxContainer
 var _detail_name: Label
 var _detail_text: Label
 var _detail_facts: Label
+var _detail_warning: Label
 var _hint: Label
 var _settings_button: Button
 
@@ -371,9 +374,18 @@ func _add_skill_row(actor: int, skill_id: String, label: String, on_pressed: Cal
 	var title := String(def.get("name", skill_id)) if label.is_empty() else label
 	var cost := int(def.get("sp_cost", 0))
 	var sp := int(_fighters[actor].get("sp", 0))
+	var price := "%d SP" % cost if cost > 0 else "free"
 	var kind := String(def.get("target", "one_enemy"))
 	var facts: String = TARGET_NAMES.get(kind, kind)
 	var alone := kind == "other_ally" and _living("party").size() < 2
+	var freezes: Array = def.get("effects", []).filter(func(effect): return effect.get("kind") == "tempo_lock")
+	var immune: Array = _living("foe").filter(func(index): return _fighters[index].get("owed_turn", false)) if freezes else []
+	var held := _living("foe").filter(func(index): return not immune.has(index))
+	var warning := ""
+	if immune:
+		facts = "%s only" % " and ".join(held.map(_name)) if held else "Nobody"
+		price = "%s, %s" % [facts, price]
+		warning = "%s must act first, and a stunned turn does not count" % (_name(immune[0]) if immune.size() == 1 else "They")
 	if alone:
 		facts += ", nobody else is standing"
 	elif cost <= 0:
@@ -382,26 +394,21 @@ func _add_skill_row(actor: int, skill_id: String, label: String, on_pressed: Cal
 		facts += ", %d SP, leaves %d" % [cost, sp - cost]
 	else:
 		facts += ", %d SP, needs %d more" % [cost, cost - sp]
-	if def.get("effects", []).any(func(effect): return effect.get("kind") == "tempo_lock"):
-		var immune := _living("foe").filter(func(index): return _fighters[index].get("owed_turn", false))
-		if not immune.is_empty():
-			facts += ". %s must act before another freeze" % " and ".join(immune.map(_name))
 	# A skill that cannot be used still takes focus, so its text can be read.
-	var row := _add_row(title, "%d SP" % cost if cost > 0 else "free", on_pressed, func():
-		_show_detail(title, String(def.get("description", "")), facts)
+	var row := _add_row(title, price, on_pressed, func():
+		_show_detail(title, String(def.get("description", "")), facts, warning)
 		_stand_shown = _stand_of(actor).get("skills", []).has(skill_id)
-		_aim_command(actor, kind)
+		_aim_command(actor, kind, held, immune)
 	)
-	row.disabled = sp < cost or alone
+	row.disabled = sp < cost or alone or (held.is_empty() and freezes.size() == def.get("effects", []).size())
 
 
 # Colours the fighter a command would be aimed at first, before one is chosen.
-func _aim_command(actor: int, kind: String) -> void:
+func _aim_command(actor: int, kind: String, foes: Array, immune: Array) -> void:
 	match kind:
 		"one_enemy", "all_enemies":
-			var foes := _living("foe")
 			var first: int = _last_foe if foes.has(_last_foe) else (foes[0] if not foes.is_empty() else -1)
-			_aim(actor, first, foes if kind == "all_enemies" else [first])
+			_aim(actor, first, foes if kind == "all_enemies" else [first], immune)
 		"all_allies":
 			_aim(actor, -1, _living("party"))
 		_:
@@ -511,10 +518,12 @@ func _focus_row(index: int) -> void:
 	_command_box.get_child(index).grab_focus()
 
 
-func _show_detail(title: String, description: String, facts: String) -> void:
+func _show_detail(title: String, description: String, facts: String, warning := "") -> void:
 	_detail_name.text = title
 	_detail_text.text = description
 	_detail_facts.text = facts
+	_detail_warning.text = warning
+	_detail_warning.visible = warning != ""
 
 
 func _animate(events: Array) -> void:
@@ -575,7 +584,8 @@ func _render_event(event: Dictionary) -> void:
 			_log_line("%s's turn." % _name(event.get("actor")), false)
 		"turn_skipped":
 			var reason := String(event.get("reason", ""))
-			_log_line("%s's turn is skipped (%s)." % [_name(event.get("actor")), STATUS_NAMES.get(reason, reason)])
+			var owed := " No new freeze before a real turn." if _fighters[int(event["actor"])].get("owed_turn", false) else ""
+			_log_line("%s's turn is skipped (%s).%s" % [_name(event.get("actor")), STATUS_NAMES.get(reason, reason), owed])
 		"action_used":
 			_log_line("%s uses %s!" % [_name(event.get("actor")), event.get("name", "?")])
 			_use(String(event["skill"]), _stand_of(int(event["actor"])).get("skills", []).has(event["skill"]))
@@ -713,7 +723,7 @@ func _refresh() -> void:
 
 # Colours at most two fighters: who acts and who is aimed at.
 # `tagged` lists everyone the action reaches.
-func _aim(actor: int, target: int, tagged: Array = [target]) -> void:
+func _aim(actor: int, target: int, tagged: Array = [target], immune := []) -> void:
 	if target == actor:
 		target = -1
 	if actor >= 0:
@@ -724,6 +734,7 @@ func _aim(actor: int, target: int, tagged: Array = [target]) -> void:
 	_actor = actor
 	_target = target
 	_tagged = tagged.filter(func(index): return index >= 0)
+	_immune = immune
 	_lay_out()
 
 
@@ -881,12 +892,13 @@ func _draw_tall_text(index: int, panel: Dictionary, ground: Color) -> void:
 	if acting and not stand.is_empty():
 		_text(Palette.STRONG, 18, Vector2(x, y + 6), stand, Palette.INK, ground)
 		y += 28.0
-	if _tagged.has(index):
+	var role := _role(index)
+	if role:
 		if _lead[_team(index)] == index:
 			var right: float = _edge(panel["right"], panel["top"] + 40.0)
-			_draw_tag(Vector2(right - 12.0 - _tag_width(17), panel["top"] + 12.0), 17)
+			_draw_tag(Vector2(right - 12.0 - _tag_width(17, role), panel["top"] + 12.0), 17, role)
 		else:
-			_draw_tag(Vector2(x, y + 6), 17)
+			_draw_tag(Vector2(x, y + 6), 17, role)
 
 	var facts := _conditions(fighter, true)
 	if _team(index) == "party":
@@ -927,10 +939,11 @@ func _draw_small_text(index: int, panel: Dictionary, ground: Color) -> void:
 		_text(Palette.NUMBERS, 17, Vector2(x, top + 51), _points(fighter, "sp"), Palette.INK, ground)
 	_text(Palette.NUMBERS, 15, Vector2(x, top + 73), _fit(_conditions(fighter, false), 168.0), Palette.INK, ground)
 	_draw_hp_bar(Vector2(_edge(panel["left"], top + 98.0) + 8.0, top + 98.0), 125.0, fighter, Palette.INK, Palette.PAPER)
-	if _tagged.has(index):
-		_draw_tag(Vector2(_edge(panel["right"], top + 54.0) - 8.0 - _tag_width(15), top + 32.0), 15)
+	var role := _role(index)
+	if role:
+		_draw_tag(Vector2(_edge(panel["right"], top + 54.0) - 8.0 - _tag_width(15, role), top + 32.0), 15, role)
 	if _is_low(index):
-		var under: float = top + (58.0 if _tagged.has(index) else 32.0)
+		var under: float = top + (58.0 if role else 32.0)
 		_draw_tag(Vector2(_edge(panel["right"], under + 22.0) - 8.0 - _tag_width(15, "Low HP"), under), 15, "Low HP")
 
 
@@ -987,11 +1000,16 @@ func _text(font: Font, font_size: int, at: Vector2, text: String, color: Color, 
 	return width
 
 
-func _tag_width(font_size: int, word := "Target") -> float:
+# What the command in focus, or the action on screen, is to this fighter.
+func _role(index: int) -> String:
+	return "Target" if _tagged.has(index) else ("Must act first" if _immune.has(index) else "")
+
+
+func _tag_width(font_size: int, word: String) -> float:
 	return Palette.NUMBERS.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 20.0
 
 
-func _draw_tag(at: Vector2, font_size: int, word := "Target") -> void:
+func _draw_tag(at: Vector2, font_size: int, word: String) -> void:
 	_stage.draw_rect(Rect2(at, Vector2(_tag_width(font_size, word), Palette.line_height(Palette.NUMBERS, font_size) + 6)), Palette.INK)
 	_text(Palette.NUMBERS, font_size, at + Vector2(10, 3), word, Palette.PAPER)
 
@@ -1147,6 +1165,13 @@ func _build_ui() -> void:
 	_detail_name = _make_label(_detail, Palette.DISPLAY, 26)
 	_detail_text = _make_label(_detail, Palette.TEXT, 21)
 	_detail_facts = _make_label(_detail, Palette.NUMBERS, 17)
+	_detail_warning = _make_label(_detail, Palette.NUMBERS, 17, Palette.PAPER)
+	var ground := StyleBoxFlat.new()
+	ground.bg_color = Palette.INK
+	ground.set_content_margin_all(3)
+	ground.content_margin_left = 10
+	ground.content_margin_right = 10
+	_detail_warning.add_theme_stylebox_override("normal", ground)
 
 	_log = RichTextLabel.new()
 	_log.position.y = 488
@@ -1192,10 +1217,10 @@ func _place_box(rect: Rect2, separation: int) -> VBoxContainer:
 	return box
 
 
-func _make_label(parent: Control, font: Font, font_size: int) -> Label:
+func _make_label(parent: Control, font: Font, font_size: int, color := Palette.INK) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Palette.style(label, font, font_size)
+	Palette.style(label, font, font_size, color)
 	parent.add_child(label)
 	return label
 
