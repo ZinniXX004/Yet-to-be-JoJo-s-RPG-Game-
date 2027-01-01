@@ -199,8 +199,9 @@ source.
 
 The game opens on a main menu. Play leads to a list of every encounter in
 `data/matchups.json`, so the screen and the balance harness fight the same
-battles. After a result, "Fight again" replays the encounter with a new seed and
-"Back to the list" (or Esc) returns to the list.
+battles. After a result, "Fight again" starts the encounter with a new seed, "Watch
+it again" shows the same battle once more, and "Back to the list" (or Esc) returns to
+the list.
 
 Any argument after a lone `--` skips both and starts a battle at once,
 `matchup.dio_boss` unless told otherwise. The arguments apply to that first
@@ -216,7 +217,13 @@ battle only (CMD shown; PowerShell needs `&` before the quoted path):
 | `--encounter=<id>` | Any `id` from `data/matchups.json`. An unknown id lists the known ones |
 | `--seed=<n>` | 0 to 2^53 - 1. The same encounter and seed replay the same battle. Without it the seed comes from the clock and is printed in the first log line, which is what a defect report needs ([TRIAGE.md](TRIAGE.md)) |
 | `--autoplay` | The AI plays the party as well as the foes |
+| `--replay=<file>` | Plays a recorded battle; give the whole path. It fails when the battle goes another way than recorded, which it does as soon as a rule or a number differs |
 | `--quit-on-end` | Exit when the battle ends: 0 for any outcome, 1 if it could not be set up or advanced |
+
+The game records every battle a person plays, and keeps the last one in
+`last_battle.json`. On Windows it is in
+`%APPDATA%\Godot\app_userdata\Yet-to-be JoJo's RPG`, on Linux in
+`~/.local/share/godot/app_userdata/Yet-to-be JoJo's RPG`. The page does not write it.
 
 ### 3.2 Headless smoke test
 
@@ -226,7 +233,8 @@ py -3 tools\godot_smoke.py --godot "C:\Tools\Godot\Godot_v4.7.1-stable_win64_con
 
 (`python` instead of `py -3` works too, when it is a real Python and not the
 Microsoft Store stub.) It builds `rpg-bridge`, copies it into `src/game/bin`,
-syncs `data/`, imports the project, then autoplays one battle per encounter.
+syncs `data/`, imports the project, then autoplays one battle per encounter and plays
+one from a recording.
 Last, `src/game/tests/keyboard_run.gd` goes through the main menu, changes every
 setting with keys and with the mouse, leaves a battle in the middle of a scene, and plays
 every encounter from the list to its result and back with simulated keys only. A headless battle skips the

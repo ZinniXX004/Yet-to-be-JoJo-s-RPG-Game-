@@ -55,7 +55,8 @@ body:
     attributes:
       label: Reproduction
       description: >-
-        The exact commands, and the command sequence inside the battle. Say so
+        The exact commands, and the command sequence inside the battle. The game
+        keeps it in last_battle.json, see docs/DEVELOPMENT.md section 3.1. Say so
         explicitly if the battle ran unattended.
       placeholder: |
         cd src

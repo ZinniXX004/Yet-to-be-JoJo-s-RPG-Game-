@@ -8,6 +8,7 @@
 Builds the bridge, copies it and data/ into src/game, imports the project and plays. Fails on a
 non-zero exit, a missing outcome, or any ERROR or WARNING. It says nothing about look or mouse.
 An exported build carries all of that, so it skips those steps and the keyboard run.
+One battle is also played from a recording, and a recording with one command changed must fail.
 With --web each battle is played here and in a browser, and both must end on the same line. The
 browser is --browser, $BROWSER, or Chrome from PATH. It says nothing about sound, touch or speed.
 With --expect the lines come from the saved output of such a run, and nothing is played here.
@@ -49,6 +50,7 @@ QUIT_AFTER_FRAMES = "600"
 IMPORT_TIMEOUT_S = 300
 BATTLE_TIMEOUT_S = 120
 BROWSER_TIMEOUT_S = 180
+BLOWS = [{"kind": "attack", "target": 1}] * 50
 
 
 def fail(message: str) -> "NoReturn":  # type: ignore[name-defined]
@@ -179,12 +181,21 @@ def import_project(godot: Path) -> None:
     print("project imported")
 
 
-def play(launch: list[str], encounter: str, seed: int) -> tuple[bool, str]:
-    command = [
-        *launch, "--headless", "--quit-after", QUIT_AFTER_FRAMES,
-        "--", f"--encounter={encounter}", f"--seed={seed}", "--autoplay", "--quit-on-end",
-    ]
-    code, output = run(command, timeout=BATTLE_TIMEOUT_S)
+def recording(**changes: object) -> str:
+    """A battle as the game saves it. A single foe can always be hit, so this one always reaches its end."""
+    return json.dumps({"encounter": "matchup.thug_solo", "seed": 1, "commands": BLOWS, **changes})
+
+
+def play(launch: list[str], encounter: str, seed: int, replay: str = "") -> tuple[bool, str]:
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder) / "battle.json"
+        file.write_text(replay, encoding="utf-8")
+        how = f"--replay={file}" if replay else "--autoplay"
+        command = [
+            *launch, "--headless", "--quit-after", QUIT_AFTER_FRAMES,
+            "--", f"--encounter={encounter}", f"--seed={seed}", how, "--quit-on-end",
+        ]
+        code, output = run(command, timeout=BATTLE_TIMEOUT_S)
     found = problems(output)
     finished = [m for m in (FINISHED.match(line) for line in output.splitlines()) if m]
     reasons = []
@@ -199,6 +210,19 @@ def play(launch: list[str], encounter: str, seed: int) -> tuple[bool, str]:
     if reasons:
         return False, "\n      ".join(reasons)
     return True, f"{finished[-1].group(3)} {finished[-1].group(4)}"
+
+
+def replay_run(launch: list[str]) -> tuple[bool, str]:
+    """A recording ends as its battle did. With another first command it does not, and the game says so."""
+    ok, line = play(launch, "matchup.thug_solo", 1, recording())
+    if not ok:
+        return ok, line
+    digest = line.split()[1]
+    again = play(launch, "matchup.thug_solo", 1, recording(digest=digest))
+    changed = play(launch, "matchup.thug_solo", 1, recording(digest=digest, commands=[{"kind": "wait"}, *BLOWS]))
+    if again != (True, line) or changed[0] or "goes another way" not in changed[1]:
+        return False, f"{line}, then {again[1]}, and with a command changed {changed[1]}"
+    return True, line
 
 
 # Sends each line of the console back here, and goes on to the next battle after a result.
@@ -229,9 +253,10 @@ class Page(http.server.SimpleHTTPRequestHandler):
         index = int(self.path[2:])
         body = b"done"
         if index < len(self.server.battles):
-            encounter, seed = self.server.battles[index]
+            encounter, seed, replay = self.server.battles[index]
             # Two frames per game second: without a graphics card a boss takes minutes at normal speed.
-            args = ["--fixed-fps", "2", "--", f"--encounter={encounter}", f"--seed={seed}", "--autoplay"]
+            how = f"--replay={replay}" if replay else "--autoplay"
+            args = ["--fixed-fps", "2", "--", f"--encounter={encounter}", f"--seed={seed}", how]
             page = (Path(self.directory) / "index.html").read_text(encoding="utf-8")
             page = page.replace('"args":[]', '"args":' + json.dumps(args)).replace("<head>", "<head>" + REPORTER, 1)
             body = page.encode()
@@ -302,7 +327,7 @@ def watch(console: queue.Queue, index: int) -> tuple[bool, str]:
     return True, f"{finished.group(3)} {finished.group(4)}"
 
 
-def compare_with_browser(folder: Path, browser: str, here: dict[tuple[str, int], tuple[bool, str]]) -> int:
+def compare_with_browser(folder: Path, browser: str, here: dict[tuple[str, int, str], tuple[bool, str]]) -> int:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Page, directory=str(folder)))
     server.battles = list(here)
     server.console = queue.Queue()
@@ -311,12 +336,13 @@ def compare_with_browser(folder: Path, browser: str, here: dict[tuple[str, int],
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         command = browser_command(browser, profile, f"http://127.0.0.1:{server.server_port}/?0")
         process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for index, (encounter, seed) in enumerate(here):
+        for index, (battle, expected) in enumerate(here.items()):
+            encounter, seed, _ = battle
             ended, there = watch(server.console, index)
-            ok = ended and here[encounter, seed] == (True, there)
+            ok = ended and expected == (True, there)
             print(f"  {'ok  ' if ok else 'FAIL'} {encounter:<26} seed {seed:<6} {there}", flush=True)
             if not ok:
-                print(f"       here: {here[encounter, seed][1]}")
+                print(f"       here: {expected[1]}")
             right += ok
             if not ended:
                 # The page may be stuck here, and each later battle would wait for its timeout.
@@ -364,10 +390,14 @@ def main() -> int:
     if args.seed is not None and not 0 <= args.seed < 2**53:
         fail("--seed must be from 0 to 2^53 - 1")
 
+    battles = [(e, args.seed if args.seed is not None else int(declared[e]["seeds"][0]), "") for e in wanted]
+    if args.web and not args.encounter:
+        battles.append(("matchup.thug_solo", 1, recording()))
+
     if args.expect:
         saved = EXPECTED.findall(args.expect.read_text(encoding="utf-8"))
-        if not args.web or [encounter for encounter, _, _ in saved] != wanted:
-            fail(f"--expect needs --web, and one line in {args.expect} for each of: {', '.join(wanted)}")
+        if not args.web or [(encounter, int(seed)) for encounter, seed, _ in saved] != [b[:2] for b in battles]:
+            fail(f"--expect needs --web, and one line in {args.expect} for each of: {', '.join(b[0] for b in battles)}")
     elif args.exported:
         if not args.exported.is_file():
             fail(f"exported build does not exist: {args.exported}")
@@ -389,24 +419,27 @@ def main() -> int:
         if not (args.web / "index.html").is_file():
             fail(f"no index.html in {args.web}. Run sh tools/build_web.sh {args.web} first.")
         if args.expect:
-            here = {(encounter, int(seed)): (True, line) for encounter, seed, line in saved}
+            here = {battle: (True, line) for battle, (_, _, line) in zip(battles, saved)}
         else:
-            battles = [(e, args.seed if args.seed is not None else int(declared[e]["seeds"][0])) for e in wanted]
             here = {battle: play(launch, *battle) for battle in battles}
         failures = compare_with_browser(args.web.resolve(), browser, here)
         if failures:
-            print(f"\n{failures} of {len(wanted)} encounter(s) did not end in the browser as they do here.")
+            print(f"\n{failures} of {len(here)} battle(s) did not end in the browser as they do here.")
             return 1
-        print(f"\nAll {len(wanted)} encounter(s) ended in the browser as they do here.")
+        print(f"\nAll {len(here)} battle(s) ended in the browser as they do here.")
         return 0
 
     failures = 0
-    for encounter in wanted:
-        seed = args.seed if args.seed is not None else int(declared[encounter]["seeds"][0])
+    for encounter, seed, _ in battles:
         ok, detail = play(launch, encounter, seed)
         status = "ok  " if ok else "FAIL"
         print(f"  {status} {encounter:<26} seed {seed:<6} {detail}", flush=True)
         failures += 0 if ok else 1
+
+    replay_ok = True
+    if not args.encounter:
+        replay_ok, detail = replay_run(launch)
+        print(f"  {'ok  ' if replay_ok else 'FAIL'} recorded battle: {detail}", flush=True)
 
     keyboard_ok = True
     if not args.encounter and not args.exported:
@@ -417,7 +450,9 @@ def main() -> int:
         print(f"\n{failures} of {len(wanted)} encounter(s) failed in Godot.")
     if not keyboard_ok:
         print("\nThe keyboard run failed.")
-    if failures or not keyboard_ok:
+    if not replay_ok:
+        print("\nThe recorded battle failed.")
+    if failures or not keyboard_ok or not replay_ok:
         return 1
     print(f"\nAll {len(wanted)} encounter(s) played to an outcome with a clean console.")
     return 0

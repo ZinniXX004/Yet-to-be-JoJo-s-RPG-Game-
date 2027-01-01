@@ -59,7 +59,10 @@ defect, one `sev:`**. Anything else is a queue that cannot be filtered.
 A report without the first three items gets `needs: repro` and nothing else:
 
 1. **The seed**, and the encounter or matchup id.
-2. **The command sequence**, or a statement that the battle ran unattended.
+2. **The command sequence**, or a statement that the battle ran unattended. The game
+   writes it to `last_battle.json`, which has the seed and the version too. Attach it
+   before the next battle replaces it
+   ([where it is](DEVELOPMENT.md#31-choosing-the-encounter-and-the-seed)).
 3. **The version**: a tag such as `v0.3.0`, or a commit SHA.
 4. Expected behaviour, quoting the document or doc-comment that states it.
 5. Observed behaviour, pasted verbatim: console output, panic message, or the

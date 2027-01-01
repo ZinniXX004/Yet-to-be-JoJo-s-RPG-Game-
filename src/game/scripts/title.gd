@@ -132,10 +132,11 @@ func _show_menu() -> void:
 
 
 # An empty id means the command line chooses.
-func _start_battle(encounter_id: String) -> void:
+func _start_battle(encounter_id: String, replay := "") -> void:
 	_menu.hide()
 	_battle = BATTLE_SCENE.instantiate()
 	_battle.chosen_encounter = encounter_id
+	_battle.replay = replay
 	_battle.sound = _sound
 	_battle.settings = _settings
 	_settings.in_battle = true
@@ -145,11 +146,11 @@ func _start_battle(encounter_id: String) -> void:
 
 
 # Two keys in one frame can both ask to leave, and after the first the battle is gone.
-func _on_again_requested(encounter_id: String) -> void:
+func _on_again_requested(encounter_id: String, replay: String) -> void:
 	if _battle == null:
 		return
 	_battle.queue_free()
-	_start_battle(encounter_id)
+	_start_battle(encounter_id, replay)
 
 
 func _on_list_requested(encounter_id: String) -> void:
