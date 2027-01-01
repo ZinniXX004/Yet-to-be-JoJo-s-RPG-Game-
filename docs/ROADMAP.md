@@ -12,26 +12,11 @@ checked against each other.
 | M3 Content depth | `0.4.0` | Full roster, statuses and elemental resistances | Released |
 | Scorer and schema | `0.5.0` | `score_action` in one unit; unknown content keys fail the load | Released |
 | M4 Playable build | `0.6.0` | A stranger can play it in under 60 seconds | Released |
-| Sound and browser | `0.7.0` | Every battle plays in a browser, from a link, with sound | Next |
-| M5 Polish | `1.0.0` | A stable content schema and a written account of the design | Planned |
+| Sound and browser | `0.7.0` | Every battle plays in a browser, from a link, with sound | Released |
+| M5 Polish | `1.0.0` | A stable content schema and a written account of the design | Next |
 | M6 Cutscenes | `1.1.0` | Every battle opens and ends with a drawn scene that can be skipped | Planned |
 
 ## Planned
-
-### Sound and browser (`0.7.0`)
-
-**Exit criterion:** the page opens from a link, and in CI all seven battles end in
-the browser as they do on the desktop.
-
-- [x] Audio: a sound for each event a player must notice, and three battle themes
-- [x] An AI scorer that sees active statuses, with #85 and #82 on top of it
-- [x] Skills that move, with a sound for each that keeps time with the picture
-- [x] Stopped time and erased time that take the whole screen, and the music with it
-- [x] The web build. CI plays all seven battles in Chrome and on the desktop, and compares
-  every event. godot-rust still calls its web support experimental
-- [x] A main menu, and settings for sound, contrast, motion, battle speed and full screen
-- [x] An installer for Windows, built and tried out with each release
-- [ ] The page, published with each release
 
 ### M5 - Polish (`1.0.0`)
 
@@ -158,3 +143,11 @@ Windows and Linux archives that start with nothing else installed, a title scree
 for every encounter, a battle screen with its own look that the keyboard alone can
 play, and original names for the six regular foes. The rules and the numbers did
 not change. [Changelog](../CHANGELOG.md#060---2026-12-23), [design](DESIGN.md).
+
+### Sound and browser (`0.7.0`)
+
+The game on a page, with sound and by touch, and an installer for Windows. CI plays all seven
+battles in Chrome, Firefox and Safari, and each event is the same as on the desktop. Jotaro and Dio
+stop time, which changed the rules and the win rates.
+[Changelog](../CHANGELOG.md#070---2027-01-02),
+[balance log](BALANCE-LOG.md#dio-stops-time).
