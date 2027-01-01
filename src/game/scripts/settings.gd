@@ -31,10 +31,7 @@ uniform vec3 ink;
 uniform vec3 paper;
 void fragment() { COLOR.rgb = (texture(below, SCREEN_UV).rgb - ink) / (paper - ink) * 1.01; }"
 
-const PANEL := [Vector2(790, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(683.4, 720)]
-const TOP := 100.0
-const STEP := 64.0
-const ROW_HEIGHT := 52.0
+const LEFT := 790.0
 const RIGHT := 1262.0
 const CHOICES_LEFT := 985.0
 const CELL := 21.0
@@ -53,17 +50,23 @@ var _values := DEFAULTS.duplicate()
 var _row := 0
 var _dragged := -1
 var _slide := 1.0
+# A lower canvas has all rows too, closer together.
+var _step: float:
+	get: return (size.y - 144.0) / 9.0
+var _row_height: float:
+	get: return minf(_step - 5.0, 52.0)
 var _contrast: CanvasLayer
 
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
-	set_anchors_preset(PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	z_index = 1
 	hide()
 	if OS.has_feature("web") and not JavaScriptBridge.eval(CAN_FILL):
 		_rows = ROWS.slice(0, -1)
+	_values["full_screen"] = int(Palette.by_finger)
 	_make_contrast()
 	_load()
 	_apply()
@@ -90,6 +93,12 @@ func close() -> void:
 	get_tree().paused = false
 
 
+## The bars of a browser take a third of a phone's height. Called by a tap, because only then a page may do this.
+func fill_phone() -> void:
+	if Palette.by_finger and _rows.size() == ROWS.size() and _values["full_screen"]:
+		_fill_screen(true)
+
+
 ## The way in for a mouse or a finger. It takes no focus, so the arrow keys pass it by.
 func make_button(top: float) -> Button:
 	var button := Palette.corner_button(top)
@@ -101,7 +110,7 @@ func make_button(top: float) -> Button:
 
 
 func _button_text() -> String:
-	return "Settings (S)" if _values["sound"] else "Sound off, settings (S)"
+	return Palette.with_key("Settings" if _values["sound"] else "Sound off, settings", "S")
 
 
 func _load() -> void:
@@ -110,7 +119,7 @@ func _load() -> void:
 		return
 	for row in _rows:
 		var most: int = FULL if row[2].is_empty() else row[2].size() - 1
-		_values[row[0]] = clampi(int(config.get_value("settings", row[0], DEFAULTS[row[0]])), 0, most)
+		_values[row[0]] = clampi(int(config.get_value("settings", row[0], _values[row[0]])), 0, most)
 
 
 func _change(key: String, value: int) -> void:
@@ -219,7 +228,7 @@ func _on_mouse(event: InputEventMouse) -> void:
 	if pressed and (CLOSE.has_point(at) or at.x < _left(at.y)):
 		close.call_deferred()
 		return
-	var row := floori((at.y - TOP) / STEP)
+	var row := floori((at.y - _row_top(0)) / _step)
 	if row < 0 or row >= _row_count() or at.x < _left(at.y):
 		return
 	var chosen := row == _row
@@ -258,7 +267,11 @@ func _value(row: int) -> int:
 
 
 func _left(y: float) -> float:
-	return PANEL[0].x - y * Palette.LEAN
+	return LEFT - y * Palette.LEAN
+
+
+func _row_top(row: int) -> float:
+	return 100.0 - (Palette.HEIGHT - size.y) / 10.0 + row * _step
 
 
 # As tall as its row, so a finger can hit it.
@@ -266,7 +279,7 @@ func _choice(row: int, choice: int) -> Rect2:
 	var x := CHOICES_LEFT - 7.0
 	for before in choice:
 		x += _choice_width(row, before) + 8.0
-	return Rect2(x, TOP + row * STEP, _choice_width(row, choice), ROW_HEIGHT)
+	return Rect2(x, _row_top(row), _choice_width(row, choice), _row_height)
 
 
 func _choice_width(row: int, choice: int) -> float:
@@ -274,20 +287,23 @@ func _choice_width(row: int, choice: int) -> float:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color(Palette.INK, 0.72))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.INK, 0.72))
 	draw_set_transform(Vector2((1.0 - _slide) * 600.0, 0))
-	Palette.fill(self, PackedVector2Array(PANEL), Palette.PAPER)
+	Palette.fill(self, PackedVector2Array([Vector2(LEFT, 0), Vector2(size.x, 0), size, Vector2(_left(size.y), size.y)]), Palette.PAPER)
 	_text(Palette.DISPLAY, 40, Vector2(812, 62), "Settings")
-	_text(Palette.STRONG, 17, Vector2(CLOSE.position.x, 54), "Close (Esc)")
+	_text(Palette.STRONG, 17, Vector2(CLOSE.position.x, 54), Palette.with_key("Close", "Esc"))
 	for row in _row_count():
 		_draw_row(row)
-	_text(Palette.TEXT, 19, Vector2(722, 652), "Up and Down choose, Left and Right change it.")
-	_text(Palette.TEXT, 19, Vector2(717, 682), "M turns the sound off and on anywhere.")
+	if Palette.by_finger:
+		return
+	for line in [["Up and Down choose, Left and Right change it.", 68.0], ["M turns the sound off and on anywhere.", 38.0]]:
+		_text(Palette.TEXT, 19, Vector2(_left(size.y - line[1]) + 28.0, size.y - line[1]), line[0])
 
 
 func _draw_row(row: int) -> void:
-	var top := TOP + row * STEP
-	var bottom := top + ROW_HEIGHT
+	var top := _row_top(row)
+	var bottom := top + _row_height
+	var middle := (top + bottom) / 2.0
 	var focused := row == _row
 	var ink := Palette.PAPER if focused else Palette.INK
 	if focused:
@@ -295,26 +311,26 @@ func _draw_row(row: int) -> void:
 			Vector2(_left(top) + 14.0, top), Vector2(RIGHT, top), Vector2(RIGHT, bottom), Vector2(_left(bottom) + 14.0, bottom),
 		]), Palette.INK)
 	var label: String = "Leave the battle" if row == _rows.size() else _rows[row][1]
-	_text(Palette.NUMBERS if focused else Palette.STRONG, 24, Vector2(_left(top) + 30.0, top + 35.0), label, ink)
+	_text(Palette.NUMBERS if focused else Palette.STRONG, 24, Vector2(_left(top) + 30.0, middle + 9.0), label, ink)
 	if row == _rows.size():
 		return
 	if _rows[row][2].is_empty():
 		for cell in FULL:
-			var at := Vector2(CHOICES_LEFT + cell * CELL, top + 15.0)
+			var at := Vector2(CHOICES_LEFT + cell * CELL, middle - 11.0)
 			var shape := PackedVector2Array([at + Vector2(3, 0), at + Vector2(18, 0), at + Vector2(15, 22), at + Vector2(0, 22)])
 			if cell < _value(row):
 				Palette.fill(self, shape, ink)
 			else:
 				Palette.outline(self, shape, ink, 1.5)
-		_text(Palette.NUMBERS, 21, Vector2(1206, top + 34.0), "%d%%" % (_value(row) * 10), ink)
+		_text(Palette.NUMBERS, 21, Vector2(1206, middle + 8.0), "%d%%" % (_value(row) * 10), ink)
 		return
 	for choice in _rows[row][2].size():
 		var chosen: bool = choice == _value(row)
-		var place := _choice(row, choice).grow_side(SIDE_TOP, -10.0).grow_side(SIDE_BOTTOM, -10.0)
+		var place := Rect2(_choice(row, choice).position.x, middle - 16.0, _choice_width(row, choice), 32.0)
 		if chosen:
 			draw_rect(place, ink)
 		var color := ink if not chosen else (Palette.INK if focused else Palette.PAPER)
-		_text(Palette.NUMBERS if chosen else Palette.TEXT, 19, Vector2(place.position.x + 7.0, top + 33.0), _rows[row][2][choice], color)
+		_text(Palette.NUMBERS if chosen else Palette.TEXT, 19, Vector2(place.position.x + 7.0, middle + 7.0), _rows[row][2][choice], color)
 
 
 func _text(font: Font, font_size: int, at: Vector2, text: String, color := Palette.INK) -> void:

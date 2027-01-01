@@ -47,6 +47,17 @@ them, so nothing else changes. Text then has a contrast of 7:1 or more everywher
 is 5.7:1 or more without it. The lowest are a command that costs too much and ink on
 Diavolo's red.
 
+## Screen
+
+The canvas is 1280 wide and 720 high. A window wider than 16:9 gets a lower one, down to 576
+at 20:9, the whole screen of a phone, so everything is larger there and no bars are left. In a
+battle the fighters give up that height and the menu keeps its own: five rows of 41 pixels,
+which are 24 CSS pixels where a browser leaves a phone 340 of them. Full-screen scenes keep
+their proportions and get wider.
+
+On a phone Play fills the screen, unless the player has turned that off, and the hints speak of
+taps and not of keys.
+
 ## Type
 
 - **Dela Gothic One** for names, damage and headings: a heavy poster face whose
@@ -55,7 +66,7 @@ Diavolo's red.
   `1471 / 1770 HP` in a small panel, with tabular figures so numbers do not shift.
 
 Both are under the SIL Open Font License 1.1. The licence files ship beside the
-fonts. Nothing below 15 px at 1280 x 720. Sentence case, no wide tracking.
+fonts. Nothing below 15 px on the canvas. Sentence case, no wide tracking.
 
 Dela Gothic One comes with 9,000 characters, most of them Japanese, that the game never
 shows. The file here holds Latin letters, figures and punctuation only, 53 KB instead of
