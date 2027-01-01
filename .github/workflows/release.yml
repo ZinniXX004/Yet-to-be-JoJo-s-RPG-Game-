@@ -375,6 +375,14 @@ jobs:
 
           The `.sha256` file beside a download is its checksum.
           EOF
+          # GitHub shows every line break of these notes, so each paragraph and list item becomes one line.
+          awk '
+            { start = /^$|^[#|]|^ *- / || last ~ /^$|^[#|]/; last = $0 }
+            !start { sub(/^ */, " ") }
+            { printf "%s%s", (start && NR > 1 ? "\n" : ""), $0 }
+            END { print "" }
+          ' notes.md > joined.md
+          mv joined.md notes.md
           # A dry run publishes nothing, so show the notes it would have used.
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
