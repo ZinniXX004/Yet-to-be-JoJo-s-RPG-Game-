@@ -10,7 +10,7 @@ extends Control
 ## title.gd sets `chosen_encounter`. When it is empty the command line decides, see
 ## docs/DEVELOPMENT.md section 3.1.
 
-signal again_requested(encounter_id: String)
+signal again_requested(encounter_id: String, replay: String)
 signal list_requested(encounter_id: String)
 
 const Palette := preload("res://scripts/palette.gd")
@@ -96,7 +96,12 @@ var _stage_top: float:
 var _stage_bottom: float:
 	get: return 452.0 - _missing
 
+# The keyboard run has a file of its own, so it never replaces the player's last battle.
+static var last_battle := "user://last_battle.json"
+
 var chosen_encounter: String = ""
+# A recorded battle to show: its text, or the path of its file. A browser has no file to name.
+var replay: String = ""
 var sound: Sound
 var settings: Settings
 
@@ -104,6 +109,10 @@ var _menu: Menu = Menu.NONE
 var _session: RefCounted = null
 # A digest of every event the core sent, so two platforms can be compared by one line.
 var _digest := ""
+# What the party did so far. With the encounter and the seed that is the whole battle.
+var _commands: Array = []
+var _recorded: Dictionary = {}
+var _version: String = ""
 var _awaiting_actor: int = -1
 var _finished: bool = false
 var _skills_by_id: Dictionary = {}
@@ -172,6 +181,8 @@ func _ready() -> void:
 		_encounter_id = chosen_encounter
 	elif not _parse_args():
 		return
+	if replay and not _read_replay():
+		return
 
 	if not ClassDB.class_exists("BattleSession"):
 		_fail("GDExtension not loaded. Build rpg-bridge and copy the library into res://bin/ (docs/DEVELOPMENT.md, section 3).")
@@ -215,13 +226,14 @@ func _ready() -> void:
 	if not created.get("ok", false):
 		_fail("battle creation failed: %s" % created.get("error", "unknown"))
 		return
+	_version = created["version"]
 
 	sound.play_theme(_encounter_id, Sound.LOUD)
 	_refresh()
 	var encounter_name := String(encounter.get("name", _encounter_id))
 	# "Full party vs Diavolo" leaves "Diavolo": the party is on screen already.
 	var against := encounter_name.get_slice(" vs ", encounter_name.get_slice_count(" vs ") - 1)
-	_caption = "%s, seed %d" % [against.left(1).to_upper() + against.substr(1), _seed]
+	_caption = "%s%s, seed %d" % ["Replay: " if replay else "", against.left(1).to_upper() + against.substr(1), _seed]
 	_log_line("%s, seed %d." % [encounter_name, _seed])
 	_log_line("%s vs %s." % [_team_names("party"), _team_names("foe")])
 	await _advance()
@@ -234,6 +246,8 @@ func _parse_args() -> bool:
 			_encounter_id = arg.trim_prefix("--encounter=")
 		elif arg.begins_with("--seed="):
 			seed_text = arg.trim_prefix("--seed=")
+		elif arg.begins_with("--replay="):
+			replay = arg.trim_prefix("--replay=")
 		elif arg == "--autoplay":
 			_autoplay = true
 		elif arg == "--quit-on-end":
@@ -248,6 +262,34 @@ func _parse_args() -> bool:
 			return false
 		_seed = seed_text.to_int()
 	return true
+
+
+func _read_replay() -> bool:
+	var battle: Variant = JSON.parse_string(replay if replay.begins_with("{") else FileAccess.get_file_as_string(replay))
+	if not battle is Dictionary or not battle.get("commands") is Array or not battle.get("seed") is float:
+		_fail("not a recorded battle: %s" % replay.left(200))
+		return false
+	_recorded = battle
+	_encounter_id = str(battle.get("encounter"))
+	_seed = clampi(int(battle["seed"]), 0, MAX_SEED - 1)
+	return true
+
+
+# The battle so far. The same commands on the same rules give the same events.
+func _record() -> String:
+	var record := {"version": _version, "encounter": _encounter_id, "seed": _seed, "commands": _commands}
+	if _finished:
+		record["digest"] = _digest.left(16)
+	return JSON.stringify(record)
+
+
+# After every command, so a battle that breaks off can be reported too. On a page nobody could reach the file.
+func _save_record() -> void:
+	if replay or _autoplay or OS.has_feature("web"):
+		return
+	var file := FileAccess.open(last_battle, FileAccess.WRITE)
+	if file != null:
+		file.store_string(_record())
 
 
 func _load_content(file_name: String) -> Variant:
@@ -308,6 +350,10 @@ func _advance() -> void:
 		var phase: Dictionary = result.get("phase", {})
 		if phase.get("phase", "") == "finished":
 			_finished = true
+			_save_record()
+			if _recorded.get("digest", _digest.left(16)) != _digest.left(16):
+				_fail_replay()
+				return
 			await _show_result(String(phase.get("outcome", "unknown")))
 			_finish(String(phase.get("outcome", "unknown")))
 			return
@@ -315,6 +361,13 @@ func _advance() -> void:
 		var actor: int = int(phase.get("actor", -1))
 		if _is_party_member(actor) and not _autoplay:
 			_awaiting_actor = actor
+			var commands: Array = _recorded.get("commands", [])
+			if _commands.size() < commands.size() and await _carry_out(commands[_commands.size()]):
+				continue
+			if _recorded.has("digest"):
+				_fail_replay()
+				return
+			# The end of a battle that broke off. From here it can be played on.
 			_show_command_menu(actor)
 			return
 
@@ -324,6 +377,10 @@ func _advance() -> void:
 			return
 		await _animate(ai_result.get("events", []))
 		_refresh()
+
+
+func _fail_replay() -> void:
+	_fail("This battle was recorded with version %s and goes another way in %s." % [_recorded.get("version", "?"), _version])
 
 
 func submit_attack(target: int) -> void:
@@ -341,19 +398,25 @@ func submit_guard() -> void:
 func _submit(command: Dictionary) -> void:
 	if _awaiting_actor < 0:
 		return
-	var actor := _awaiting_actor
-	_open_menu(Menu.NONE)
+	if await _carry_out(command):
+		await _advance()
+	else:
+		_show_command_menu(_awaiting_actor)
 
+
+# Whether the core accepted it. If not, the turn is still open.
+func _carry_out(command: Variant) -> bool:
+	_open_menu(Menu.NONE)
 	var result: Dictionary = _call_bridge("submit", [JSON.stringify(command)])
 	if not result.get("ok", false):
 		_log_line("Rejected: %s" % result.get("error", "unknown"))
-		_show_command_menu(actor)
-		return
-
+		return false
+	_commands.append(command)
+	_save_record()
 	await _animate(result.get("events", []))
 	_refresh()
 	_awaiting_actor = -1
-	await _advance()
+	return true
 
 
 func _show_command_menu(actor: int) -> void:
@@ -466,7 +529,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _show_end_menu(can_repeat: bool) -> void:
 	_open_menu(Menu.END)
 	if can_repeat:
-		_add_row("Fight again", "", func(): again_requested.emit(_encounter_id), func(): pass)
+		_add_row("Fight again", "", func(): again_requested.emit(_encounter_id, ""), func(): pass)
+		if _commands:
+			_add_row("Watch it again", "", func(): again_requested.emit(_encounter_id, _record()), func(): pass)
 	_add_row("Back to the list", "", func(): list_requested.emit(_encounter_id), func(): pass)
 	_focus_row(0)
 
@@ -1298,9 +1363,10 @@ func _load_json(path: String) -> Variant:
 
 func _call_bridge(method: String, args: Array) -> Dictionary:
 	var raw: String = _session.callv(method, args)
-	_digest = (_digest + raw).sha256_text()
 	var parsed: Variant = JSON.parse_string(raw)
 	if parsed is Dictionary:
+		if parsed.get("events"):
+			_digest = (_digest + raw).sha256_text()
 		return parsed
 	return {"ok": false, "error": "bridge returned an unparsable payload: %s" % raw}
 

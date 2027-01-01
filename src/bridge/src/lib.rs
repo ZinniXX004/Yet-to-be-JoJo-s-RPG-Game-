@@ -40,7 +40,8 @@ pub struct BattleSession {
 #[godot_api]
 impl BattleSession {
     /// Creates the battle. `config_json` matches `rpg_core::BattleConfig`:
-    /// `{ seed, stands, skills, combatants, party, foes }`.
+    /// `{ seed, stands, skills, combatants, party, foes }`. Returns `{ ok, version }`, because a
+    /// recorded battle only plays back on the rules it was fought with.
     #[func]
     fn create(&mut self, config_json: GString) -> GString {
         let normalized = match normalize_incoming(&config_json, "battle config") {
@@ -50,7 +51,8 @@ impl BattleSession {
         match Battle::from_json(&normalized) {
             Ok(battle) => {
                 self.battle = Some(battle);
-                GString::from("{\"ok\":true}")
+                let version = env!("CARGO_PKG_VERSION");
+                json_to_gstring(&serde_json::json!({ "ok": true, "version": version }))
             }
             Err(error) => error_json(&error.to_string()),
         }

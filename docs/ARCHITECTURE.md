@@ -109,7 +109,7 @@ all exchange JSON strings (`GString`):
 
 | Method | Input | Output |
 |---|---|---|
-| `create(config_json)` | full battle config, incl. seed and content | session handle |
+| `create(config_json)` | full battle config, incl. seed and content | `{ "ok": true, "version": "..." }` |
 | `advance()` | none | `{ "phase": ..., "events": [...] }` |
 | `submit(command_json)` | one command | `{ "ok": true, "events": [...] }` |
 | `step_with_ai()` | none | resolves the pending actor's turn with the built-in AI |

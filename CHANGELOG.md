@@ -12,6 +12,22 @@ with its archives. A section here without a tag is not a release.
 
 ## [Unreleased]
 
+### Added
+
+- **"Watch it again" after a result** plays the same battle once more, move for move.
+- **The last battle is kept in a file.** `last_battle.json` has the encounter, the seed and every
+  command of the party, and `--replay=<file>` plays it on any computer with the same version. It is
+  written after each command, so a battle that breaks off can be reported, and played on from where
+  it stopped. [DEVELOPMENT.md](docs/DEVELOPMENT.md#31-choosing-the-encounter-and-the-seed) says
+  where it is.
+- **CI plays a recorded battle** on the desktop, in Chrome, Firefox and Safari, and fails unless
+  every event is the same. A recording with one command changed has to be refused.
+
+### Changed
+
+- **The digest at the end of a battle covers events only.** It had also counted how often the
+  screen asked for the order of turns. So a digest of `0.7.0` says nothing about a later version.
+
 ## [0.7.0] - 2027-01-02
 
 Sound and browser. Every battle plays

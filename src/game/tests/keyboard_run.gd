@@ -8,6 +8,7 @@ extends SceneTree
 
 const Settings := preload("res://scripts/settings.gd")
 const Palette := preload("res://scripts/palette.gd")
+const BattleView := preload("res://scripts/battle_view.gd")
 const MAX_KEYS_PER_BATTLE := 3000
 # Points on the way of a pattern or a moment, where a shape that cannot be filled would be an error.
 const WAY := [0.0, 0.1, 0.3, 0.5, 0.7, 0.9]
@@ -19,6 +20,7 @@ var _restore_checked := false
 
 func _initialize() -> void:
 	Settings.file = "user://keyboard_run.cfg"
+	BattleView.last_battle = "user://keyboard_run.json"
 	if FileAccess.file_exists(Settings.file):
 		DirAccess.remove_absolute(Settings.file)
 	_title = load("res://scenes/title.tscn").instantiate()
@@ -162,6 +164,8 @@ func _play_from_list(index: int) -> void:
 		await _press(KEY_ENTER)
 		_check(_title._battle != first and _title._battle._encounter_id == id, "%s: Fight again did not restart it" % id)
 		await _watch_battle(id)
+	if not _failed:
+		await _check_replay(id)
 	if _failed:
 		return
 
@@ -171,6 +175,7 @@ func _play_from_list(index: int) -> void:
 		_send(KEY_ESCAPE, true)
 		await _press(KEY_ESCAPE)
 	else:
+		await _press(KEY_DOWN)
 		await _press(KEY_DOWN)
 		await _press(KEY_ENTER)
 	_check(_title._battle == null and _title._menu.visible, "%s: no way back to the list" % id)
@@ -276,6 +281,9 @@ func _finish_battle(id: String) -> void:
 			await _check_restore_menu()
 		await _press(KEY_ENTER)
 		keys += 1
+		var battle: Control = _title._battle
+		if battle._commands and not battle.replay:
+			_check(FileAccess.get_file_as_string(BattleView.last_battle) == battle._record(), "%s: the saved battle lags behind" % id)
 	_check(_focused_text() == "Fight again", "%s: the result has no focused button" % id)
 	if _title._battle._heading.text == "Defeat.":
 		var tip := String(_title._matchups[_title._selected]["tip"])
@@ -298,6 +306,28 @@ func _watch_battle(id: String) -> void:
 	var told: String = battle._log.get_parsed_text()
 	var due := 1 + told.count("uses Rush Barrage!") + told.count("Critical hit!") + told.count("is downed!")
 	_check(shown.count(true) == due, "%s: %d moments where %d were due" % [id, shown.count(true), due])
+
+
+# The battle just fought, once from the result and once from its file.
+func _check_replay(id: String) -> void:
+	var fought: String = _title._battle._digest
+	var saved := FileAccess.get_file_as_string(BattleView.last_battle)
+	await _press(KEY_DOWN)
+	_check(_focused_text() == "Watch it again", "%s: the result offers no replay" % id)
+	await _press(KEY_ENTER)
+	_check(_title._battle._finished and _title._battle._digest == fought, "%s: the replay goes another way" % id)
+	_check(FileAccess.get_file_as_string(BattleView.last_battle) == saved, "%s: a replay replaces the last battle" % id)
+	_title._on_again_requested(id, BattleView.last_battle)
+	await _frames(2)
+	_check(_title._battle._finished and _title._battle._digest == fought, "%s: the saved battle goes another way" % id)
+	# Without its end it can be played on.
+	var record: Dictionary = JSON.parse_string(saved)
+	record.erase("digest")
+	record["commands"].pop_back()
+	_title._on_again_requested(id, JSON.stringify(record))
+	await _frames(2)
+	_check(_focused_text() == "Strike" and not _title._battle._finished, "%s: a battle that broke off cannot be played on" % id)
+	await _finish_battle(id)
 
 
 # A finger opens the settings, reads a command before using it, and gets from the main menu to a result.

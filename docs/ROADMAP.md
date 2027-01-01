@@ -34,7 +34,7 @@ checked against each other.
   nobody has tried it on a real one
 - [ ] A macOS app that opens with a double click. The macOS archive of a release is a
   library and its content, not a game
-- [ ] The last battle saved as a replay that plays back the same on every platform
+- [x] The last battle saved as a replay that plays back the same on every platform
 - [ ] One page that explains every key in `data/*.json`, and a test that fails when
   a key is missing from it
 - [ ] Write-up of the determinism design, with the replay as its demo
