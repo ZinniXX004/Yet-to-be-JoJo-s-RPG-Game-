@@ -15,7 +15,6 @@ body:
     attributes:
       label: Milestone
       options:
-        - 0.7.0 - sound and a browser build
         - M5 (1.0.0) - stable schema, replay, figures, write-up
         - M6 (1.1.0) - cutscenes
         - Unplanned, proposing it now

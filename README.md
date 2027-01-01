@@ -28,12 +28,15 @@ https://github.com/user-attachments/assets/168c8ba5-a720-4555-9063-6def0fa5b08f
 
 ## How to play
 
-Get it from the
+**[Play it in your browser](https://zinnixx004.github.io/Yet-to-be-JoJo-s-RPG-Game-/)**,
+on a computer or a phone. It is a download of 14 MB.
+
+To install it, get the
 [latest release](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/releases/latest).
-On Windows, run the installer, which comes with `0.7.0` and later. Or extract all of the
-Windows or Linux archive and start `jojo-rpg.exe` or `./jojo-rpg.x86_64`. The builds are
-not signed, so Windows may ask first: choose *More info*, then *Run anyway*. On
-macOS, [build it](#how-to-build-it).
+On Windows, run the installer, or extract all of the archive and start `jojo-rpg.exe`. On
+Linux, extract the archive and start `./jojo-rpg.x86_64`. The builds are not signed, so
+Windows may ask first: choose *More info*, then *Run anyway*. On macOS, play the page or
+[build it](#how-to-build-it).
 
 Choose Play, then a battle. On your turn, choose a command, then a target.
 

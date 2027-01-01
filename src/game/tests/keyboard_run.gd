@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays the game with simulated keys: the main menu, the settings, and every encounter from the
-## list to its result and back. Then one battle with taps alone, as on a phone.
+## list to its result and back. Then one battle with taps alone, on a screen as wide as a phone's.
 ## tools/godot_smoke.py runs it.
 ##
 ## It never sets focus itself, because a menu that opens without a focused item
@@ -92,7 +92,7 @@ func _check_settings() -> void:
 		# A volume to 30%, or the last choice.
 		var choices: Array = settings.ROWS[row][2]
 		var x: float = 1040.0 if choices.is_empty() else settings._choice(row, choices.size() - 1).get_center().x
-		await _click(Vector2(x, settings.TOP + settings.STEP * (row + 0.4)))
+		await _click(Vector2(x, settings._row_top(row) + 20.0))
 	wanted = {"sound": 1, "music": 3, "effects": 3, "contrast": 1, "motion": 2, "speed": 1, "full_screen": 1}
 	_check(settings._values == wanted, "the mouse sets %s" % settings._values)
 	_check(settings._contrast.visible and settings.Moment.is_calm() and Engine.time_scale > 1.0, "a setting has no effect")
@@ -124,7 +124,7 @@ func _check_leaving() -> void:
 				await _press(KEY_DOWN)
 			await _press(KEY_ENTER)
 		else:
-			var leave := Vector2(800, _title._settings.TOP + _title._settings.STEP * (_title._settings.ROWS.size() + 0.4))
+			var leave := Vector2(800, _title._settings._row_top(_title._settings.ROWS.size()) + 20.0)
 			await _click(leave)
 			_check(_title._battle != null, "one tap leaves the battle")
 			await _click(leave)
@@ -154,6 +154,7 @@ func _play_from_list(index: int) -> void:
 		return
 
 	await _check_target_cancel(id)
+	await _check_second_freeze(id)
 	await _check_moments(id)
 	await _finish_battle(id)
 	if index == 0 and not _failed:
@@ -183,6 +184,26 @@ func _check_target_cancel(id: String) -> void:
 	_check(not _focused_text() in ["", "Strike"], "%s: Strike opened no target menu" % id)
 	await _press(KEY_ESCAPE)
 	_check(_focused_text() == "Strike", "%s: Esc did not return to the commands" % id)
+
+
+# Before it is used, Tempo Halt says whom it passes by. With nobody left to hold, it cannot be used.
+func _check_second_freeze(id: String) -> void:
+	var battle: Control = _title._battle
+	var foes: Array = battle._living("foe")
+	for count in range(1, foes.size() + 1):
+		battle._fighters[foes[count - 1]]["owed_turn"] = true
+		battle._show_command_menu(0)
+		var row: Button = battle._command_box.get_children().filter(func(row): return row.text == "Tempo Halt")[0]
+		row.grab_focus()
+		await _frames(1)
+		var all := count == foes.size()
+		_check(row.disabled == all, "%s: Tempo Halt is %s with %d of %d to hold" % [id, "off" if row.disabled else "on", foes.size() - count, foes.size()])
+		_check(row.get_child(0).text.begins_with("Nobody" if all else battle._name(foes[count])), "%s: its row does not say whom it holds" % id)
+		_check(battle._role(foes[0]) == "Must act first" and battle._detail_warning.visible, "%s: nothing says who must act first" % id)
+	battle._refresh()
+	battle._show_command_menu(battle._awaiting_actor)
+	_check(not battle._detail_warning.visible and battle._role(foes[0]) == "Target", "%s: the warning stays" % id)
+	await _frames(1)
 
 
 # A battle nobody watches skips these, so each is drawn here at several points of its way and ended with a key.
@@ -283,6 +304,10 @@ func _watch_battle(id: String) -> void:
 func _play_by_touch() -> void:
 	var id := String(_title._matchups[0]["id"])
 	await _press(KEY_ESCAPE)
+	root.size = Vector2i(2400, 1080)
+	Palette.by_finger = true
+	await _frames(2)
+	_check(_title.size == Vector2(1280, 576), "a phone gets a canvas of %s" % _title.size)
 	var play: Button = _title._front_rows.get_child(0)
 	await _tap(_title._front_rows.get_child(1))
 	_check(_title._settings.visible, "a tap on Settings does not open them")
@@ -298,6 +323,9 @@ func _play_by_touch() -> void:
 	if _failed:
 		return
 	var battle: Control = _title._battle
+	_check_room(battle)
+	await _check_moments(id)
+	battle._show_command_menu(0)
 	await _tap(battle._settings_button)
 	_check(_title._settings.visible, "a tap does not open the settings")
 	await _click(_title._settings.CLOSE.get_center())
@@ -309,6 +337,16 @@ func _play_by_touch() -> void:
 		_check(taps < MAX_KEYS_PER_BATTLE, "no result after %d taps" % taps)
 		await _tap(battle._command_box.get_child(0))
 		taps += 1
+
+
+# Safari leaves a page about 340 CSS pixels on a phone held sideways, and a finger needs 24 of them.
+func _check_room(battle: Control) -> void:
+	for row in battle._command_box.get_children():
+		_check(row.size.y * 340.0 / _title.size.y >= 24.0, "a finger cannot hit a command %d high" % row.size.y)
+	for control in [battle._command_box, battle._detail, battle._hint, battle._settings_button, _title._list]:
+		_check(_title.get_global_rect().encloses(control.get_global_rect()), "%s is not on the screen of a phone" % control)
+	_check(battle._detail.get_global_rect().end.y <= battle._hint.get_global_rect().position.y, "the hint covers a description")
+	_check("Tap" in battle._hint.text, "a phone is told about keys")
 
 
 # The rules refuse Restore on its user, so the menu must not offer him.

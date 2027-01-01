@@ -1,5 +1,10 @@
 extends RefCounted
-## The colours, fonts and panel lean of docs/DESIGN.md, in one place.
+## The canvas, colours, fonts and panel lean of docs/DESIGN.md, in one place.
+
+const WIDTH := 1280.0
+const HEIGHT := 720.0
+# As wide as a phone's whole screen, 20 to 9. Any lower, and the panels have no room for a fighter.
+const LOWEST := 576.0
 
 const INK := Color("15120f")
 const PAPER := Color("f3ecdd")
@@ -21,6 +26,25 @@ const NUMBERS := preload("res://fonts/BarlowSemiCondensed-Bold.ttf")
 
 # Every gutter moves left by this much per pixel down.
 const LEAN := 0.148
+
+# In a browser this means a phone or a tablet, where a hint about keys would mislead.
+static var by_finger: bool = OS.has_feature("web") and JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches")
+
+
+## A window wider than 16 to 9 gets a lower canvas, so everything on it is larger.
+static func fit_canvas(window: Window) -> void:
+	var height := clampf(WIDTH * window.size.y / maxf(window.size.x, 1.0), LOWEST, HEIGHT)
+	window.content_scale_size = Vector2i(int(WIDTH), int(height))
+
+
+## For a control placed as on the full canvas.
+static func tie_to_bottom(control: Control) -> void:
+	control.position.y -= HEIGHT - control.get_parent_control().size.y
+	control.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+
+
+static func with_key(text: String, key: String) -> String:
+	return text if by_finger else "%s (%s)" % [text, key]
 
 
 static func accent(combatant_id: String) -> Color:
