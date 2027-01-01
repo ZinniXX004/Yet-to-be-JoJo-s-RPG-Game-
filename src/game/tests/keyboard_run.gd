@@ -154,6 +154,7 @@ func _play_from_list(index: int) -> void:
 		return
 
 	await _check_target_cancel(id)
+	await _check_second_freeze(id)
 	await _check_moments(id)
 	await _finish_battle(id)
 	if index == 0 and not _failed:
@@ -183,6 +184,26 @@ func _check_target_cancel(id: String) -> void:
 	_check(not _focused_text() in ["", "Strike"], "%s: Strike opened no target menu" % id)
 	await _press(KEY_ESCAPE)
 	_check(_focused_text() == "Strike", "%s: Esc did not return to the commands" % id)
+
+
+# Before it is used, Tempo Halt says whom it passes by. With nobody left to hold, it cannot be used.
+func _check_second_freeze(id: String) -> void:
+	var battle: Control = _title._battle
+	var foes: Array = battle._living("foe")
+	for count in range(1, foes.size() + 1):
+		battle._fighters[foes[count - 1]]["owed_turn"] = true
+		battle._show_command_menu(0)
+		var row: Button = battle._command_box.get_children().filter(func(row): return row.text == "Tempo Halt")[0]
+		row.grab_focus()
+		await _frames(1)
+		var all := count == foes.size()
+		_check(row.disabled == all, "%s: Tempo Halt is %s with %d of %d to hold" % [id, "off" if row.disabled else "on", foes.size() - count, foes.size()])
+		_check(row.get_child(0).text.begins_with("Nobody" if all else battle._name(foes[count])), "%s: its row does not say whom it holds" % id)
+		_check(battle._role(foes[0]) == "Must act first" and battle._detail_warning.visible, "%s: nothing says who must act first" % id)
+	battle._refresh()
+	battle._show_command_menu(battle._awaiting_actor)
+	_check(not battle._detail_warning.visible and battle._role(foes[0]) == "Target", "%s: the warning stays" % id)
+	await _frames(1)
 
 
 # A battle nobody watches skips these, so each is drawn here at several points of its way and ended with a key.
