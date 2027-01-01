@@ -7,14 +7,12 @@ const Art := preload("res://scripts/art.gd")
 const Marks := preload("res://scripts/marks.gd")
 const Sound := preload("res://scripts/sound.gd")
 
-# The panels and the menu of battle_view.gd together.
+# The panels and the menu of battle_view.gd together. On a lower canvas all of it is smaller and wider.
 const LEFT := 16.0
-const RIGHT := 1264.0
 const TOP := 74.0
 const BOTTOM := 704.0
 const GUTTER := 12.0
 const USER_WIDTH := 330.0
-const SCREEN := Vector2(1280, 720)
 
 const STAND_SECONDS := 1.2
 # The same skill of the same Stand, later in the battle.
@@ -49,6 +47,10 @@ var _broken: Texture2D
 var _fallen := 0.0
 var _negative := Art.negative_layer()
 var _pieces := Control.new()
+var _screen: Vector2:
+	get: return Vector2(Palette.WIDTH * Palette.HEIGHT / size.y, Palette.HEIGHT)
+var _right: float:
+	get: return _screen.x - LEFT
 
 
 ## Unless the player chose, the system's "reduce motion" decides. Windows, macOS and browsers answer it.
@@ -75,12 +77,13 @@ func _init() -> void:
 	add_child(_negative)
 	_pieces.draw.connect(_draw_pieces)
 	add_child(_pieces)
+	resized.connect(func(): scale = Vector2.ONE * size.y / Palette.HEIGHT)
 	hide()
 
 
 func _draw() -> void:
 	_reversed.clear()
-	draw_rect(Rect2(0, TOP - 6.0, 1280, 720), Palette.INK)
+	draw_rect(Rect2(Vector2(0, TOP - 6.0), _screen), Palette.INK)
 	_paint.call()
 	_negative.queue_redraw()
 	_pieces.queue_redraw()
@@ -124,7 +127,7 @@ func _stop_time(seconds: float, paint: Callable, user: Dictionary) -> void:
 			return
 		var circle := PackedVector2Array()
 		for i in 72:
-			circle.append(Vector2(_feet(ground).x, 330.0) + Vector2.from_angle(TAU * i / 72.0) * 1150.0 * reach)
+			circle.append(Vector2(_feet(ground).x, 330.0) + Vector2.from_angle(TAU * i / 72.0) * _screen.x * 0.9 * reach)
 		_reversed.append([circle, Palette.PAPER])
 		for piece in Geometry2D.intersect_polygons(circle, ground):
 			_reversed.append([piece, Palette.accent(user["id"])])
@@ -139,7 +142,7 @@ func _erase_time(seconds: float, paint: Callable, user: Dictionary, target: Dict
 	if DisplayServer.get_name() != "headless":
 		_broken = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 	_cues = [[0.36, sound.break_time]]
-	var whole := PackedVector2Array([Vector2.ZERO, Vector2(SCREEN.x, 0), SCREEN, Vector2(0, SCREEN.y)])
+	var whole := PackedVector2Array([Vector2.ZERO, Vector2(_screen.x, 0), _screen, Vector2(0, _screen.y)])
 	var forward := 1.0 if String(user["team"]) == "party" else -1.0
 	await _hold(seconds, func():
 		_fallen = clampf((_at - 0.36) / 0.4, 0.0, 1.0)
@@ -148,10 +151,10 @@ func _erase_time(seconds: float, paint: Callable, user: Dictionary, target: Dict
 			return
 		Palette.fill(self, whole, Palette.PAPER)
 		for i in (6 if target else 0):
-			var place := Vector2(640.0 + forward * (560.0 - i * 78.0 + (_at - 0.36) * 60.0 * (i - 2.0)), 740.0)
+			var place := Vector2(_screen.x / 2.0 + forward * (560.0 - i * 78.0 + (_at - 0.36) * 60.0 * (i - 2.0)), 740.0)
 			art.echo(self, whole, target["id"], place, 400.0 + i * 14.0)
-		art.stand(self, whole, String(user["stand"]), Vector2(640.0 - forward * 250.0, 790.0), 720.0, true)
-		art.fighter(self, whole, user["id"], Vector2(640.0 - forward * 470.0, 730.0), 430.0)
+		art.stand(self, whole, String(user["stand"]), Vector2(_screen.x / 2.0 - forward * 250.0, 790.0), 720.0, true)
+		art.fighter(self, whole, user["id"], Vector2(_screen.x / 2.0 - forward * 470.0, 730.0), 430.0)
 		_reversed.append([whole, Palette.PAPER])
 	)
 	_fallen = 0.0
@@ -164,7 +167,7 @@ func _draw_pieces() -> void:
 		return
 	var random := RandomNumberGenerator.new()
 	random.seed = 5
-	var centre := Vector2(760, 330)
+	var centre := Vector2(_screen.x * 0.6, 330)
 	var cells := Marks.splinters(centre, 170.0, random)
 	for i in cells.size():
 		var ring := i / 11
@@ -178,7 +181,7 @@ func _draw_pieces() -> void:
 		for corner in cells[i]:
 			# They shrink fast: large pieces that tumble over the dark would make it flicker.
 			points.append(middle + ((corner - middle) * (1.0 - fall) ** 2).rotated(spin * fall) + push * fall + Vector2(0, 760.0 * fall * fall))
-			uvs.append(corner / SCREEN)
+			uvs.append(corner / _screen)
 		# At the end of its way a piece is too small to fill.
 		if Geometry2D.triangulate_polygon(points).is_empty():
 			continue
@@ -194,7 +197,7 @@ func _run_at(progress: float) -> float:
 
 func _paint_stand(at: float, user: Dictionary, stand_name: String, skill_id: String, skill_name: String) -> void:
 	var party := String(user["team"]) == "party"
-	var user_shape := _panel(LEFT, LEFT + USER_WIDTH) if party else _panel(RIGHT - USER_WIDTH + 90.0, RIGHT)
+	var user_shape := _panel(LEFT, LEFT + USER_WIDTH) if party else _panel(_right - USER_WIDTH + 90.0, _right)
 	var stand_shape := _stand_panel(user)
 	var accent := Palette.accent(user["id"])
 	var progress := clampf(inverse_lerp(_run_at(0.0), _run_at(1.0), at), 0.0, 1.0)
@@ -214,13 +217,13 @@ func _paint_stand(at: float, user: Dictionary, stand_name: String, skill_id: Str
 
 func _stand_panel(user: Dictionary) -> PackedVector2Array:
 	if String(user["team"]) == "party":
-		return _panel(LEFT + USER_WIDTH + GUTTER, RIGHT)
-	return _panel(LEFT, RIGHT - USER_WIDTH + 90.0 - GUTTER)
+		return _panel(LEFT + USER_WIDTH + GUTTER, _right)
+	return _panel(LEFT, _right - USER_WIDTH + 90.0 - GUTTER)
 
 
 func critical(attacker: Dictionary, target: Dictionary, amount: int) -> void:
 	await _hold(CRITICAL_SECONDS, func():
-		var shape := _panel(LEFT, RIGHT)
+		var shape := _panel(LEFT, _right)
 		var accent := Palette.accent(attacker["id"])
 		Palette.fill(self, shape, accent)
 		Marks.draw(self, "critical", shape, Palette.INK, accent, _at)
@@ -233,7 +236,7 @@ func critical(attacker: Dictionary, target: Dictionary, amount: int) -> void:
 ## The panel of the one who fell breaks in two, and the halves drift apart.
 func down(fighter: Dictionary) -> void:
 	await _hold(DOWN_SECONDS, func():
-		var whole := _panel(LEFT + 120.0, RIGHT - 60.0)
+		var whole := _panel(LEFT + 120.0, _right - 60.0)
 		var apart := _landed(_at, 0.08, 0.2) + 0.35 * _at
 		for half in [[whole[0], whole[1], Vector2(whole[1].x - 20.0, 300), Vector2(whole[3].x + 60.0, 500), Vector2(-20, -6)],
 				[Vector2(whole[1].x - 20.0, 300), whole[2], whole[3], Vector2(whole[3].x + 60.0, 500), Vector2(20, 20)]]:
@@ -248,9 +251,9 @@ func down(fighter: Dictionary) -> void:
 ## Everyone who still stands on the winning side, each in their own colour. A draw has no winners.
 func result(text: String, winners: Array) -> void:
 	await _hold(RESULT_SECONDS, func():
-		var width := (RIGHT - LEFT + GUTTER) / maxi(winners.size(), 1)
+		var width := (_right - LEFT + GUTTER) / maxi(winners.size(), 1)
 		for i in winners.size():
-			var shape := _panel(LEFT + i * width, RIGHT if i == winners.size() - 1 else LEFT + (i + 1) * width - GUTTER)
+			var shape := _panel(LEFT + i * width, _right if i == winners.size() - 1 else LEFT + (i + 1) * width - GUTTER)
 			# The panels slide in by turns from below and from above, along their own lean.
 			var way := Vector2(-Palette.LEAN, 1.0) * (BOTTOM - TOP) * (1.0 if i % 2 else -1.0) * (1.0 - _landed(_at, i * 0.05, 0.12))
 			for corner in 4:
@@ -293,7 +296,7 @@ func _landed(at: float, start: float, share: float) -> float:
 # Upright at the two sides of the screen, with the lean of every gutter in between.
 func _panel(left: float, right: float) -> PackedVector2Array:
 	var edge := func(x: float) -> float:
-		return x if x <= LEFT or x >= RIGHT else x - (BOTTOM - TOP) * Palette.LEAN
+		return x if x <= LEFT or x >= _right else x - (BOTTOM - TOP) * Palette.LEAN
 	return PackedVector2Array([Vector2(left, TOP), Vector2(right, TOP), Vector2(edge.call(right), BOTTOM), Vector2(edge.call(left), BOTTOM)])
 
 

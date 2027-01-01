@@ -44,8 +44,9 @@ the browser as they do on the desktop.
 - [ ] The page works where people open it: in Chrome, Firefox and Safari on a computer, on an
   iPhone and on an Android phone. On each, one person plays from the link to a result, with
   sound, and then against Dio without the page reloading. CI only compares the events
-- [ ] On a phone every command is at least 24 CSS pixels tall. Now it is 19, with text of 7
-  to 10
+- [ ] On a phone every command is at least 24 CSS pixels tall and a description can be read
+  without zooming. A simulated phone shows 24 to 27 pixels and descriptions of 12 to 14, and
+  nobody has tried it on a real one
 - [ ] A macOS app that opens with a double click. The macOS archive of a release is a
   library and its content, not a game
 - [ ] The last battle saved as a replay that plays back the same on every platform

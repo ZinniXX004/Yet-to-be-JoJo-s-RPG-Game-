@@ -23,6 +23,9 @@ with its archives. A section here without a tag is not a release.
 - **A browser's reduce-motion setting is read,** as it already was on Windows and macOS.
 - **A finger can play.** The first tap on an encounter or a command shows what it is, and the
   second one confirms. A phone held upright is asked to turn.
+- **The screen fits a phone.** Play fills the screen there and turns it sideways where the
+  browser allows that. No bars are left at the sides then, and everything is 25% larger. A wide
+  monitor and a maximised window gain from it too.
 - **The game builds for the browser.** CI exports the page, plays all seven battles in Chrome,
   Firefox and Safari and on the desktop, and fails unless every event is the same. The page is
   a download of 14 MB, because its engine leaves out 3D and other parts the game never uses.

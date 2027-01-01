@@ -3,7 +3,7 @@ extends Control
 ## Never copy a core formula: every number comes from an event or the state snapshot.
 ## Never assume an action succeeded: check `ok` and show `error`.
 ##
-## The look follows docs/DESIGN.md, on a fixed 1280 x 720 canvas.
+## The look follows docs/DESIGN.md. Places are for a canvas 720 high; on a lower one the stage gives way.
 ## Parsed numbers arrive as floats; the bridge turns them into integers, so do not round them here.
 ## A new event kind needs a case below. The smoke test fails on the warning until it has one.
 ## The turn order is the core's forecast, as if everyone took a full turn.
@@ -69,8 +69,6 @@ const FLOAT_TILT := deg_to_rad(-7.0)
 
 const STAGE_LEFT := 16.0
 const STAGE_RIGHT := 1264.0
-const STAGE_TOP := 74.0
-const STAGE_BOTTOM := 452.0
 const GUTTER := 12.0
 const PARTY_REST_WIDTH := 196.0
 const FOE_REST_WIDTH := 234.0
@@ -78,6 +76,8 @@ const FOE_REST_WIDTH := 234.0
 const ACTING_SHARE := 0.515
 # Panels shorter than this have no room for a figure.
 const TALL_PANEL := 200.0
+# And those shorter than this have none for a line of their own for the SP.
+const SHORT_PANEL := 100.0
 
 const MENU_TOP := 470.0
 const MENU_BOTTOM := 704.0
@@ -87,6 +87,14 @@ const DETAIL_LEFT := 752.0
 
 # More than fit beside the caption, whoever is in them.
 const TURNS_AHEAD := 14
+
+# How much the canvas lacks, see palette.gd.
+var _missing: float:
+	get: return Palette.HEIGHT - size.y
+var _stage_top: float:
+	get: return 74.0 - _missing / 8.0
+var _stage_bottom: float:
+	get: return 452.0 - _missing
 
 var chosen_encounter: String = ""
 var sound: Sound
@@ -478,13 +486,16 @@ func _open_menu(menu: Menu) -> void:
 	_hint.visible = menu != Menu.NONE
 	_settings_button.visible = _hint.visible
 	_hint.text = "Arrows choose, Enter confirms" + ("" if menu == Menu.COMMAND else ", Esc goes back")
+	if Palette.by_finger:
+		_hint.text = "Tap once to look, twice to use"
 
 
 func _add_row(label: String, cost: String, on_pressed: Callable, on_focus: Callable) -> Button:
 	var row := Button.new()
 	row.text = label
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	row.custom_minimum_size = Vector2(0, 40)
+	# On the lowest canvas this is 24 CSS pixels in a browser that leaves a phone 340 of them.
+	row.custom_minimum_size = Vector2(0, 41)
 	var cost_label := Label.new()
 	cost_label.text = cost
 	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -753,7 +764,7 @@ func _lay_out() -> void:
 	var foe_acts := _actor >= 0 and _team(_actor) == "foe"
 	var shared := STAGE_RIGHT - STAGE_LEFT - GUTTER - party_rest - foe_rest
 	# The outer edge is upright and the inner one leans, hence half the lean.
-	var party_width := shared * (1.0 - ACTING_SHARE if foe_acts else ACTING_SHARE) + _lean(STAGE_BOTTOM) / 2.0
+	var party_width := shared * (1.0 - ACTING_SHARE if foe_acts else ACTING_SHARE) + _lean(_stage_bottom) / 2.0
 
 	var x := STAGE_LEFT
 	_add_column([_lead["party"]], x, x + party_width)
@@ -775,16 +786,16 @@ func _lay_out() -> void:
 
 
 func _add_column(members: Array, left: float, right: float) -> void:
-	var height := (STAGE_BOTTOM - STAGE_TOP - GUTTER * (members.size() - 1)) / maxi(members.size(), 1)
+	var height := (_stage_bottom - _stage_top - GUTTER * (members.size() - 1)) / maxi(members.size(), 1)
 	for slot in members.size():
 		if members[slot] < 0:
 			continue
-		var top := STAGE_TOP + slot * (height + GUTTER)
+		var top := _stage_top + slot * (height + GUTTER)
 		_panels[members[slot]] = {"left": left, "right": right, "top": top, "bottom": top + height}
 
 
 func _lean(y: float) -> float:
-	return (y - STAGE_TOP) * Palette.LEAN
+	return (y - _stage_top) * Palette.LEAN
 
 
 # Where a panel edge is at height y. The stage's own two sides are upright.
@@ -802,8 +813,9 @@ func _shape(left: float, right: float, top: float, bottom: float) -> PackedVecto
 func _draw_stage() -> void:
 	_stage.draw_rect(Rect2(Vector2.ZERO, _stage.size), Palette.INK)
 	var turn_color := Palette.PAPER if _actor < 0 else Palette.accent(String(_fighters[_actor].get("id", "")))
-	Palette.fill(_stage, PackedVector2Array(TURN_PANEL), turn_color)
-	Palette.fill(_stage, PackedVector2Array(COMMAND_PANEL), Palette.PAPER)
+	var up := Transform2D(0.0, Vector2(0, -_missing))
+	Palette.fill(_stage, up * PackedVector2Array(TURN_PANEL), turn_color)
+	Palette.fill(_stage, up * PackedVector2Array(COMMAND_PANEL), Palette.PAPER)
 	_draw_turn_order()
 	for index in _panels:
 		_draw_fighter(index, _panels[index])
@@ -933,17 +945,25 @@ func _draw_small_text(index: int, panel: Dictionary, ground: Color) -> void:
 	var fighter: Dictionary = _fighters[index]
 	var top: float = panel["top"]
 	var x := _edge(panel["left"], top) + 8.0
-	_text(Palette.DISPLAY, 20, Vector2(x, top + 6), _name(index), Palette.INK, ground)
-	_text(Palette.NUMBERS, 17, Vector2(x, top + 30), _points(fighter, "hp"), Palette.INK, ground)
-	if _team(index) == "party":
-		_text(Palette.NUMBERS, 17, Vector2(x, top + 51), _points(fighter, "sp"), Palette.INK, ground)
-	_text(Palette.NUMBERS, 15, Vector2(x, top + 73), _fit(_conditions(fighter, false), 168.0), Palette.INK, ground)
-	_draw_hp_bar(Vector2(_edge(panel["left"], top + 98.0) + 8.0, top + 98.0), 125.0, fighter, Palette.INK, Palette.PAPER)
+	var height: float = panel["bottom"] - top
+	var short := height < SHORT_PANEL
+	# The name, two lines of points, the conditions and the bar, closer together in a lower panel.
+	var lines: Array = [1.0, 22.0, 22.0, 41.0, 63.0] if short else [6.0, 30.0, 51.0, 73.0, 98.0].map(func(y): return y * minf(height / 118.0, 1.0))
+	var points := _points(fighter, "hp")
+	if short:
+		points = "%d HP" % int(fighter["hp"]) + (", %d SP" % int(fighter["sp"]) if _team(index) == "party" else "")
+	_text(Palette.DISPLAY, 20, Vector2(x, top + lines[0]), _name(index), Palette.INK, ground)
+	_text(Palette.NUMBERS, 17, Vector2(x, top + lines[1]), points, Palette.INK, ground)
+	if _team(index) == "party" and not short:
+		_text(Palette.NUMBERS, 17, Vector2(x, top + lines[2]), _points(fighter, "sp"), Palette.INK, ground)
+	_text(Palette.NUMBERS, 15, Vector2(x, top + lines[3]), _fit(_conditions(fighter, false), 168.0), Palette.INK, ground)
+	_draw_hp_bar(Vector2(_edge(panel["left"], top + lines[4]) + 8.0, top + lines[4]), 125.0, fighter, Palette.INK, Palette.PAPER)
 	var role := _role(index)
+	var first := 6.0 if short else 32.0
 	if role:
-		_draw_tag(Vector2(_edge(panel["right"], top + 54.0) - 8.0 - _tag_width(15, role), top + 32.0), 15, role)
+		_draw_tag(Vector2(_edge(panel["right"], top + first + 22.0) - 8.0 - _tag_width(15, role), top + first), 15, role)
 	if _is_low(index):
-		var under: float = top + (58.0 if role else 32.0)
+		var under: float = top + first + (26.0 if role else 0.0)
 		_draw_tag(Vector2(_edge(panel["right"], under + 22.0) - 8.0 - _tag_width(15, "Low HP"), under), 15, "Low HP")
 
 
@@ -1145,12 +1165,13 @@ func _build_ui() -> void:
 	_last_event = _make_label(turn_box, Palette.STRONG, 18)
 
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(308, 487)
-	scroll.size = Vector2(404, 204)
+	scroll.position = Vector2(308, 486)
+	scroll.size = Vector2(404, 206)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	_style_scroll_bar(scroll.get_v_scroll_bar())
 	add_child(scroll)
+	Palette.tie_to_bottom(scroll)
 	# The focused row leans past its own rectangle, and the scroll area clips.
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1181,13 +1202,16 @@ func _build_ui() -> void:
 	_log.add_theme_color_override("default_color", Palette.INK)
 	_style_scroll_bar(_log.get_v_scroll_bar())
 	add_child(_log)
+	Palette.tie_to_bottom(_log)
 
 	_hint = Label.new()
 	_hint.position = Vector2(DETAIL_LEFT, 664)
 	Palette.style(_hint, Palette.TEXT, 17)
 	add_child(_hint)
+	Palette.tie_to_bottom(_hint)
 	_settings_button = settings.make_button(660.0)
 	add_child(_settings_button)
+	Palette.tie_to_bottom(_settings_button)
 
 	# Late, so numbers draw above everything. It ignores the mouse, so it never takes a click.
 	_float_layer = Control.new()
@@ -1198,6 +1222,7 @@ func _build_ui() -> void:
 	_moment.sound = sound
 	add_child(_moment)
 	_open_menu(Menu.NONE)
+	resized.connect(_lay_out)
 
 
 func _style_scroll_bar(bar: ScrollBar) -> void:
@@ -1214,6 +1239,7 @@ func _place_box(rect: Rect2, separation: int) -> VBoxContainer:
 	box.size = rect.size
 	box.add_theme_constant_override("separation", separation)
 	add_child(box)
+	Palette.tie_to_bottom(box)
 	return box
 
 

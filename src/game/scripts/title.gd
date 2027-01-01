@@ -11,22 +11,21 @@ const Marks := preload("res://scripts/marks.gd")
 const BATTLE_SCENE := preload("res://scenes/battle_view.tscn")
 const DATA_DIR := "res://data"
 
-# For the project's fixed 1280 x 720 canvas. Every gutter leans the same, as docs/DESIGN.md asks.
-const HERO_PANEL := [Vector2(700, 16), Vector2(996, 16), Vector2(894, 704), Vector2(598, 704)]
-const RIVAL_PANEL := [Vector2(1008, 16), Vector2(1264, 16), Vector2(1264, 704), Vector2(906, 704)]
-const LIST_PANEL := [Vector2(16, 96), Vector2(716, 96), Vector2(626, 704), Vector2(16, 704)]
-const PARTY_PANEL := [Vector2(732, 96), Vector2(1000, 96), Vector2(940, 500), Vector2(672, 500)]
-const FOE_PANEL := [Vector2(1016, 96), Vector2(1264, 96), Vector2(1264, 500), Vector2(956, 500)]
-const DESCRIPTION_PANEL := [Vector2(670, 516), Vector2(1264, 516), Vector2(1264, 624), Vector2(654, 624)]
-const HINT_PANEL := [Vector2(652, 640), Vector2(1264, 640), Vector2(1264, 704), Vector2(642, 704)]
+const LEFT := 16.0
+const RIGHT := 1264.0
+# Where the list begins. Every gutter leans the same, as docs/DESIGN.md asks, so one place at this height gives
+# all of it.
+const TOP := 96.0
 
 var _front: Control
 var _front_rows: VBoxContainer
+var _game_name: Label
 var _menu: Control
 var _list: VBoxContainer
 var _party_label: Label
 var _foe_label: Label
 var _description_label: Label
+var _hint: Label
 var _battle: Control = null
 var _sound := Sound.new()
 var _settings := Settings.new()
@@ -38,6 +37,8 @@ var _selected: int = 0
 
 
 func _ready() -> void:
+	Palette.fit_canvas(get_window())
+	get_window().size_changed.connect(Palette.fit_canvas.bind(get_window()))
 	add_child(_sound)
 	_settings.sound = _sound
 	add_child(_settings)
@@ -45,6 +46,8 @@ func _ready() -> void:
 	_build_front()
 	_build_menu()
 	_load_encounters()
+	resized.connect(_lay_out)
+	_lay_out()
 	if OS.get_cmdline_user_args().is_empty():
 		_show_front()
 	else:
@@ -91,7 +94,7 @@ func _make_row(rows: VBoxContainer, label: String) -> Button:
 	row.text = label
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	row.custom_minimum_size = Vector2(0, 68)
+	row.custom_minimum_size.y = 68
 	Palette.paint_row(row, false)
 	row.focus_entered.connect(Palette.paint_row.bind(row, true))
 	row.focus_exited.connect(Palette.paint_row.bind(row, false))
@@ -171,35 +174,57 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_show_front()
 
 
+# What depends on the height of the canvas. Less height also moves the gutter to the right.
+func _lay_out() -> void:
+	var missing := Palette.HEIGHT - size.y
+	var gutter := missing * Palette.LEAN
+	_game_name.position.y = 40.0 - missing / 8.0
+	_front_rows.position.y = 296.0 - missing / 3.0
+	for row in _front_rows.get_children():
+		row.custom_minimum_size.y = 68.0 - missing / 14.0
+	_description_label.position = Vector2(684.0 + gutter, 524.0 - missing)
+	_description_label.size = Vector2(560.0 - gutter, 92.0)
+	_hint.position = Vector2(668.0 + gutter, 640.0 - missing)
+	var space := 14.0 - missing / 18.0
+	_list.add_theme_constant_override("separation", int(space))
+	for row in _list.get_children():
+		row.custom_minimum_size.y = minf((size.y - 144.0 + space) / maxi(_matchups.size(), 1) - space, 68.0)
+	_list.size.y = size.y - 144.0
+
+
 func _build_front() -> void:
 	_front = _make_screen(_draw_front)
-	var game_name := _place_label(_front, Rect2(32, 40, 620, 190), Palette.DISPLAY, 82, Palette.PAPER)
+	_game_name = _place_label(_front, Rect2(32, 40, 620, 190), Palette.DISPLAY, 82, Palette.PAPER)
 	# Breaks after "Yet-to-be", so the name stands in two lines.
-	game_name.text = String(ProjectSettings.get_setting("application/config/name")).replace(" JoJo", "\nJoJo")
+	_game_name.text = String(ProjectSettings.get_setting("application/config/name")).replace(" JoJo", "\nJoJo")
 	_front_rows = VBoxContainer.new()
 	_front_rows.position = Vector2(32, 296)
 	_front_rows.size = Vector2(480, 0)
 	_front_rows.add_theme_constant_override("separation", 14)
 	_front.add_child(_front_rows)
-	_make_row(_front_rows, "Play").pressed.connect(_show_menu)
+	var play := _make_row(_front_rows, "Play")
+	play.pressed.connect(_settings.fill_phone)
+	play.pressed.connect(_show_menu)
 	_make_row(_front_rows, "Settings").pressed.connect(_settings.open)
 	if not OS.has_feature("web"):
 		_make_row(_front_rows, "Quit").pressed.connect(get_tree().quit)
 	var note := _place_label(_front, Rect2(32, 640, 400, 50), Palette.TEXT, 17, Palette.PAPER)
 	note.text = "An unofficial, non-commercial fan project, not affiliated with Hirohiko Araki or Shueisha."
+	Palette.tie_to_bottom(note)
 
 
 func _draw_front() -> void:
 	_front.draw_rect(Rect2(Vector2.ZERO, _front.size), Palette.INK)
+	var top := _front_rows.position.y - 16.0
 	var bottom := _front_rows.position.y + _front_rows.size.y + 16.0
-	_draw_panel(_front, [Vector2(16, 280), Vector2(580, 280), Vector2(580 - (bottom - 280) * Palette.LEAN, bottom), Vector2(16, bottom)], Palette.PAPER)
+	Palette.fill(_front, _shape(LEFT, 580.0 + (top - TOP) * Palette.LEAN, top, bottom), Palette.PAPER)
 	# The two who can stop time, each with the pattern of their own stop.
-	for side in [["pc.jotaro", "skill.tempo_halt", HERO_PANEL], ["npc.dio", "skill.time_stop", RIVAL_PANEL]]:
-		var shape := PackedVector2Array(side[2])
+	for side in [["pc.jotaro", "skill.tempo_halt", 688.0, 984.0], ["npc.dio", "skill.time_stop", 996.0, RIGHT]]:
+		var shape := _shape(side[2], side[3], LEFT, size.y - LEFT)
 		var accent := Palette.accent(side[0])
 		Palette.fill(_front, shape, accent)
 		Marks.draw(_front, side[1], shape, Palette.INK, accent, 1.0)
-		_art.fighter(_front, shape, side[0], Vector2((shape[2].x + shape[3].x) / 2.0 + 24.0, 860), 560.0)
+		_art.fighter(_front, shape, side[0], Vector2((shape[2].x + shape[3].x) / 2.0 + 24.0, size.y * 1.19), size.y * 0.78)
 		Palette.outline(_front, shape, Palette.PAPER, 4.0)
 
 
@@ -219,28 +244,31 @@ func _build_menu() -> void:
 	_foe_label = _place_label(_menu, Rect2(1032, 138, 228, 300), Palette.DISPLAY, 28)
 	_description_label = _place_label(_menu, Rect2(684, 524, 560, 92), Palette.TEXT, 21)
 	_description_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var hint := _place_label(_menu, Rect2(668, 640, 400, 64), Palette.TEXT, 17)
-	hint.text = "Arrows choose, Enter starts the fight"
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_menu.add_child(_settings.make_button(656.0))
+	_hint = _place_label(_menu, Rect2(668, 640, 400, 64), Palette.TEXT, 17)
+	_hint.text = "Tap once to look, twice to fight" if Palette.by_finger else "Arrows choose, Enter starts the fight"
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var settings_button := _settings.make_button(656.0)
+	_menu.add_child(settings_button)
+	Palette.tie_to_bottom(settings_button)
 	var back := Palette.corner_button(656.0)
 	# Between the hint and the settings, whose text is longer while the sound is off.
 	back.position.x = 940.0
 	back.size.x = 120.0
-	back.text = "Main menu (Esc)"
+	back.text = Palette.with_key("Main menu", "Esc")
 	back.focus_mode = Control.FOCUS_NONE
 	back.pressed.connect(_show_front)
 	_menu.add_child(back)
+	Palette.tie_to_bottom(back)
 
 
 func _draw_menu() -> void:
 	_menu.draw_rect(Rect2(Vector2.ZERO, _menu.size), Palette.INK)
-	_draw_panel(_menu, LIST_PANEL, Palette.PAPER)
-	_draw_panel(_menu, HINT_PANEL, Palette.PAPER)
-	_draw_panel(_menu, DESCRIPTION_PANEL, Palette.PAPER)
+	Palette.fill(_menu, _shape(LEFT, 716.0, TOP, size.y - 16.0), Palette.PAPER)
+	Palette.fill(_menu, _shape(732.0, RIGHT, size.y - 80.0, size.y - 16.0), Palette.PAPER)
+	Palette.fill(_menu, _shape(732.0, RIGHT, size.y - 204.0, size.y - 96.0), Palette.PAPER)
 	if _selected < _matchups.size():
-		_draw_panel(_menu, PARTY_PANEL, _lead_accent("party"))
-		_draw_panel(_menu, FOE_PANEL, _lead_accent("foes"))
+		Palette.fill(_menu, _shape(732.0, 1000.0, TOP, size.y - 220.0), _lead_accent("party"))
+		Palette.fill(_menu, _shape(1016.0, RIGHT, TOP, size.y - 220.0), _lead_accent("foes"))
 
 
 func _make_screen(draw_screen: Callable) -> Control:
@@ -253,8 +281,12 @@ func _make_screen(draw_screen: Callable) -> Control:
 	return screen
 
 
-func _draw_panel(screen: Control, points: Array, color: Color) -> void:
-	Palette.fill(screen, PackedVector2Array(points), color)
+# A panel from one height to another. Its sides are where they would be at the top of the list, and the outer ones
+# are upright.
+func _shape(left: float, right: float, top: float, bottom: float) -> PackedVector2Array:
+	var edge := func(x: float, y: float) -> Vector2:
+		return Vector2(x if x <= LEFT or x >= RIGHT else x - (y - TOP) * Palette.LEAN, y)
+	return PackedVector2Array([edge.call(left, top), edge.call(right, top), edge.call(right, bottom), edge.call(left, bottom)])
 
 
 func _lead_accent(side: String) -> Color:
