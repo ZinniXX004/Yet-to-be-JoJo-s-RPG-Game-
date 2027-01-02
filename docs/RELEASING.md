@@ -247,11 +247,22 @@ jojo-rpg-v0.6.0-windows-x86_64.zip
 ```
 
 The Linux archive (`linux-x86_64.tar.gz`) holds `jojo-rpg.x86_64` and
-`librpg_bridge.so` instead. Both are exported from
-[`export_presets.cfg`](../src/game/export_presets.cfg), and nothing is published
-until every encounter has played to an outcome in both. The three files sit side
-by side: the game does not start without the other two. The builds are not
-signed, so Windows SmartScreen may warn before the first start.
+`librpg_bridge.so` instead. The three files sit side by side: the game does not start
+without the other two. The builds are not signed, so Windows SmartScreen may warn before
+the first start.
+
+The macOS archive (`macos-universal.zip`) holds `Yet-to-be JoJo's RPG.app` beside the same
+licences. One app runs on Apple Silicon from macOS 13 and on Intel from macOS 11, because
+[`build_macos.sh`](../tools/build_macos.sh) joins a library for each. Apple Silicon
+starts no app without a signature, so Godot signs it, without a certificate. Apple has not
+notarised it, which takes a paid developer account. So macOS blocks a downloaded copy the first
+time, and the player allows it in *System Settings*, *Privacy & Security*, as
+[Apple describes](https://support.apple.com/en-us/102445).
+
+All three are exported on Linux from [`export_presets.cfg`](../src/game/export_presets.cfg).
+Nothing is published until every encounter has played to an outcome in each, on its own
+system. The app plays on both kinds of Mac, where [`check_macos.sh`](../tools/check_macos.sh)
+also opens it in a window.
 
 `jojo-rpg-v0.7.0-windows-x86_64-installer.exe` holds the same files as the Windows
 archive. [`installer.nsi`](../tools/installer/installer.nsi) installs them for one user in
@@ -263,12 +274,7 @@ The Windows library links the C runtime statically (`crt-static`). The default
 needs `VCRUNTIME140.dll`, which a clean Windows does not have, and the workflow
 fails if that import comes back.
 
-The macOS archive (`aarch64-apple-darwin`) is still a library and its content.
-Its `bin/` and `data/` go into `src/game/` of a checkout of the same tag. There
-is no Intel macOS build. The library is not signed with a Developer ID or
-notarised, so macOS may refuse a copy downloaded through a browser until its
-quarantine flag is cleared with `xattr -dr com.apple.quarantine bin`; the release
-notes say so. Each download has a SHA-256 checksum file beside it.
+Each download has a SHA-256 checksum file beside it.
 
 The page is the same game in a browser, on GitHub Pages. Nothing is published until every
 encounter has ended in Chrome as it does on the desktop

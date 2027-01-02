@@ -32,8 +32,8 @@ checked against each other.
 - [ ] On a phone every command is at least 24 CSS pixels tall and a description can be read
   without zooming. A simulated phone shows 24 to 27 pixels and descriptions of 12 to 14, and
   nobody has tried it on a real one
-- [ ] A macOS app that opens with a double click. The macOS archive of a release is a
-  library and its content, not a game
+- [x] A macOS app that opens with a double click, for Apple Silicon and Intel. Apple has not
+  notarised it, so macOS blocks a download once, and the release notes say how to allow it
 - [x] The last battle saved as a replay that plays back the same on every platform
 - [ ] One page that explains every key in `data/*.json`, and a test that fails when
   a key is missing from it
