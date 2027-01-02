@@ -19,6 +19,10 @@ with the pre-1.0 reading spelled out so it is not ambiguous:
 | `1.0.0` | Reserved for a playable game with sound and a stable content schema |
 | `-rc.N` suffix | Published as a GitHub pre-release automatically |
 
+From `1.0.0` on the first number changes when content written for an earlier version no longer
+loads or means something else. [CONTENT.md](CONTENT.md#what-may-change) has the list. The Rust
+API and the FFI methods are internal and are no reason for a version of their own.
+
 Milestone mapping, from [ROADMAP.md](ROADMAP.md):
 
 | Milestone | Version | Fixation criterion | State |

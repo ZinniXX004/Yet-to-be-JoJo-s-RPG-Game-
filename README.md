@@ -57,7 +57,7 @@ Choose Play, then a battle. On your turn, choose a command, then a target.
 | [`src/core`](src/core) | Every rule: turn order, damage, statuses, the AI and the seeded random numbers |
 | [`src/bridge`](src/bridge) | The link between Rust and Godot. JSON goes in and out, and it holds no rules |
 | [`src/game`](src/game) | The Godot project: screens, input and animation |
-| [`data`](data) | Skills, Stands, combatants and encounters as JSON. A new skill needs no code |
+| [`data`](data) | Skills, Stands, combatants and encounters as JSON. A new skill needs no code, and [CONTENT.md](docs/CONTENT.md) explains every key |
 
 [ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the layers, and
 [ENGINE-DECISION.md](docs/ENGINE-DECISION.md) says why Godot and Rust.
