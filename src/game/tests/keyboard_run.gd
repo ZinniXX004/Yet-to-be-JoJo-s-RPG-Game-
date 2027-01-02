@@ -354,6 +354,7 @@ func _play_by_touch() -> void:
 		return
 	var battle: Control = _title._battle
 	_check_room(battle)
+	await _check_log(battle)
 	await _check_moments(id)
 	battle._show_command_menu(0)
 	await _tap(battle._settings_button)
@@ -377,6 +378,30 @@ func _check_room(battle: Control) -> void:
 		_check(_title.get_global_rect().encloses(control.get_global_rect()), "%s is not on the screen of a phone" % control)
 	_check(battle._detail.get_global_rect().end.y <= battle._hint.get_global_rect().position.y, "the hint covers a description")
 	_check("Tap" in battle._hint.text, "a phone is told about keys")
+
+
+# A finger touches the log while the battle goes on, and the last line has to stay in sight.
+func _check_log(battle: Control) -> void:
+	Input.emulate_touch_from_mouse = true
+	battle._open_menu(battle.Menu.NONE)
+	var at: Vector2 = root.get_final_transform() * battle._log.get_global_rect().get_center()
+	for event in [InputEventMouseButton.new(), InputEventMouseMotion.new(), InputEventMouseButton.new()]:
+		for i in 20:
+			battle._log_line("Jotaro waits.")
+		await _frames(2)
+		event.position = at
+		if event is InputEventMouseMotion:
+			event.relative = Vector2(0, 1)
+		else:
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		Input.parse_input_event(event)
+	battle._log_line("Victory!")
+	battle._open_menu(battle.Menu.END)
+	await _frames(2)
+	var bar: VScrollBar = battle._log.get_v_scroll_bar()
+	_check(bar.value + bar.page >= bar.max_value - 1.0, "the log stops %d pixels above its end" % (bar.max_value - bar.page - bar.value))
+	Input.emulate_touch_from_mouse = false
 
 
 # The rules refuse Restore on its user, so the menu must not offer him.

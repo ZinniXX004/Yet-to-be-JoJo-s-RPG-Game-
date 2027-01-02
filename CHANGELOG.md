@@ -28,6 +28,13 @@ with its archives. A section here without a tag is not a release.
 - **The digest at the end of a battle covers events only.** It had also counted how often the
   screen asked for the order of turns. So a digest of `0.7.0` says nothing about a later version.
 
+### Fixed
+
+- **On a phone the battle log could miss the end of a battle.** A finger that moved a little while
+  events played stopped the log from following them, and the result screen then showed lines from
+  before "Victory!". The log now takes no touch until the events have played.
+- **On a phone the HP bars ran into the lower edge of their panels.** They have a gap below them now.
+
 ## [0.7.0] - 2027-01-02
 
 Sound and browser. Every battle plays
