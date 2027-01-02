@@ -96,9 +96,9 @@ anyway produces a confident, wrong conclusion. Say which side of the boundary
 your numbers come from.
 
 Remember what the harness is and is not. It plays worse than a competent player,
-and twelve seeds resolve to 8.3 percentage points, so 67% and 75% are the same
-reading. A finding that depends on a difference smaller than the resolution is
-not a finding.
+and 300 seeds leave about 6 percentage points of noise either way, so 44% and 48%
+are the same reading. A finding that depends on a smaller difference is not a
+finding.
 
 ---
 
@@ -203,61 +203,3 @@ of things that can be closed.
 To change a form, edit the YAML and open a PR like any other change. The forms
 are not link-checked (lychee reads Markdown only) and not spellchecked as prose,
 so a broken relative path inside a form will not fail CI; check those by hand.
-
----
-
-## 9. The `0.4.0` backlog
-
-The milestone is eleven issues. Create a GitHub milestone named `0.4.0` first,
-then file them in this order and assign each to it. The order is not
-preference: **steps 1 to 3 change the rules, which voids every win rate measured
-before them**, so anything that measures must come after them, and anything that
-authors content must come after the measurement is trustworthy again.
-
-| # | Title | Form | Labels beyond `type:` | Depends on |
-| --- | --- | --- | --- | --- |
-| 1 | `task: report miss% per action, not per target` | Task | `area: core` | n/a |
-| 2 | `task: make every skill reachable by the AI` | Task | `area: core` | 1 |
-| 3 | `task: apply elemental resistance in damage resolution` | Task | `area: core` | 2 |
-| 4 | `task: give Event::Healed an actor and report healing done` | Task | `area: core` | 3 |
-| 5 | `task: re-measure all three bands after the rules changes` | Task | `area: content` | 3, 4 |
-| 6 | `task: widen the seed list to 24 in an isolated commit` | Task | `area: content` | 5 |
-| 7 | `task: re-sweep the response curve under the new rules` | Task | `area: content` | 6 |
-| 8 | `task: third playable character, authored in data/ only` | Task | `area: content` | 7 |
-| 9 | `task: three more enemies, each in a declared encounter` | Task | `area: content` | 7 |
-| 10 | `task: second boss fight with its own band` | Task | `area: content` | 8, 9 |
-| 11 | `task: floating damage numbers, status icons, legible tempo readout` | Task | `area: godot` | n/a |
-
-Why item 1 comes before the work it seems unrelated to: `miss%` currently counts
-one miss per target and one action per skill, so the moment area attacks become
-reachable in item 2, every miss rate in every report becomes wrong. Fixing the
-accounting after the fact means re-reading a milestone's worth of reports that
-quietly lied.
-
-Item 11 is independent of all of it. It touches no rule and no number, so it can
-be worked at any point, and it is the only item on the list that CI cannot
-verify: it closes on a recorded playthrough with a clean console, the way M1
-did.
-
-### What each of these owes before it closes
-
-- **Items 1 to 4** owe a unit test that fails without the change. A rules change
-  with no test is a rules change nobody can defend in six months.
-- **Items 5 to 10** owe a [BALANCE-LOG.md](BALANCE-LOG.md) entry with the
-  prediction written **before** the run, and a passing `balance_bounds`. If a
-  band has to move, the entry argues why the old band was wrong, not why the
-  new number is inconvenient.
-- **Item 11** owes a playthrough: the console output, and what you saw.
-
-### Issues that will arrive on their own
-
-The risk register in [ROADMAP.md](ROADMAP.md) lists what is expected to break,
-each with the symptom it will produce. Two are near-certain and should be filed
-as they happen rather than pre-emptively:
-
-- `balance_bounds` failing on encounters nobody touched, right after items 2
-  and 3. That is `type: balance`, not `type: bug`; the gate is correct and the
-  content is stale.
-- `BALANCE-CURVE.md` ceasing to reproduce. Same class. Mark the old table as
-  describing pre-`0.4.0` rules rather than deleting it; a retracted
-  measurement is still evidence, and this project has already retracted one.

@@ -29,7 +29,7 @@ document assumes it.
 | --- | --- | --- | --- |
 | Rust toolchain | **1.94.1** (pinned) | Simulation and GDExtension library. `godot` 0.5 sets the floor at 1.94.0 | [rustup.rs](https://rustup.rs) |
 | MSVC Build Tools | 2022, workload *Desktop development with C++* | Rust on Windows uses `link.exe`. Without it, every build fails at link time | [Visual Studio downloads](https://visualstudio.microsoft.com/downloads/) |
-| Godot | **4.7** (tested on 4.7.1), standard build (not .NET) | Runs the project and the GDExtension. `project.godot` declares the 4.7 feature, CI tests 4.7.1 only, and the release notes say to open the project in 4.7. godot-rust compiles against the Godot 4.6 API, so 4.6 is the floor of the extension (`compatibility_minimum`), not of the project. The .NET build is unnecessary here and only adds weight | [godotengine.org/download](https://godotengine.org/download) |
+| Godot | **4.7** (tested on 4.7.1), standard build (not .NET) | Runs the project and the GDExtension. `project.godot` declares the 4.7 feature, and CI tests 4.7.1 only. godot-rust compiles against the Godot 4.6 API, so 4.6 is the floor of the extension (`compatibility_minimum`), not of the project. The .NET build is unnecessary here and only adds weight | [godotengine.org/download](https://godotengine.org/download) |
 | Python | 3.11+ | Content validator in CI and locally | [python.org](https://www.python.org/downloads/) |
 | Git | any recent | Version control | [git-scm.com](https://git-scm.com/downloads) |
 | Git LFS | any recent | `.gitattributes` routes binary assets to LFS. **Install before your first asset commit** | [git-lfs.com](https://git-lfs.com) |
@@ -223,7 +223,9 @@ battle only (CMD shown; PowerShell needs `&` before the quoted path):
 The game records every battle a person plays, and keeps the last one in
 `last_battle.json`. On Windows it is in
 `%APPDATA%\Godot\app_userdata\Yet-to-be JoJo's RPG`, on Linux in
-`~/.local/share/godot/app_userdata/Yet-to-be JoJo's RPG`. The page does not write it.
+`~/.local/share/godot/app_userdata/Yet-to-be JoJo's RPG`, and on macOS in
+`~/Library/Application Support/Godot/app_userdata/Yet-to-be JoJo's RPG`. The page does
+not write it.
 
 ### 3.2 Headless smoke test
 
@@ -245,11 +247,11 @@ It fails on an audio file without an entry in `src/game/audio/SOURCES.md`, a
 non-zero exit, a battle that never reaches an outcome, or any
 `ERROR` or `WARNING` on the Godot console, and an event kind
 `battle_view.gd` has no case for is pushed as a warning. This is the `godot`
-CI job. `tools/check.*` run it as well when `GODOT` points at a Godot binary:
+CI job. `tools/check.*` run it as well when `GODOT` points at a Godot binary. Set that
+once, and every terminal opened afterwards knows it:
 
 ```bat
-set GODOT=C:\Tools\Godot\Godot_v4.7.1-stable_win64_console.exe
-powershell -ExecutionPolicy Bypass -File tools\check.ps1
+setx GODOT C:\Tools\Godot\Godot_v4.7.1-stable_win64_console.exe
 ```
 
 Use the `_console.exe` build, or let the script find it next to the windowed
@@ -483,8 +485,8 @@ bypassed; the full gate stays a deliberate step before a pull request.
 also carries the Git LFS hooks that `git lfs install` normally writes there.
 Do not delete those files: LFS would stop working without any error.
 
-Three CI jobs cannot be reproduced locally without extra tooling: `web` and `safari` (section
-3.5) and the Markdown link check. The link check resolves every URL in every `.md` file over
+Some CI jobs cannot be reproduced locally without extra tooling: `web` and `safari` (section
+3.5), `macOS app`, which needs a Mac, and the Markdown link check. The link check resolves every URL in every `.md` file over
 the network, so it fails for reasons that have nothing to do with your change: a slow academic host, a
 rate-limited CDN, or a link to a Git tag that does not exist yet. Exclusions live
 in [`.lycheeignore`](../.lycheeignore), one regex per line, each with the reason

@@ -18,7 +18,7 @@ what the library decided and computes nothing itself. The same seed and the same
 commands always replay the same battle.
 
 <div align="center">
-  <img src="docs/assets/battle-dio-boss.png" width="88%" alt="The battle screen in the middle of a boss fight: turn order at the top, the party of four on the left, two foes on the right, the damage on the foe just hit, and the battle log">
+  <img src="docs/assets/battle-dio-boss.png" width="88%" alt="The battle screen in the middle of a boss fight. Jotaro has just hit Dio for 196 damage. The other three of his party are frozen, with their panels in negative, and the second foe is down. The turn order is at the top and the battle log below">
 </div>
 
 Half a minute from two boss fights, with sound. Jotaro stops time, Dio answers with a stop of

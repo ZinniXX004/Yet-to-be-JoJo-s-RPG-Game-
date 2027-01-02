@@ -136,6 +136,8 @@ happened in the largest type on the screen. Enter or a click ends it early.
   there Enter twice leads into a battle: **a new player is never more than two keys away
   from the first command.**
 - The list describes the encounter in focus. Esc or its button goes back to the main menu.
+- A result leads on to Fight again, Watch it again or Back to the list. While a battle is
+  watched again, the line at the top right starts with "Replay:".
 - The settings slide in from the right over any screen, and the battle stands still behind
   them. `S` or the button at the lower right opens them, and so does Esc in a battle while no
   target is being chosen. There a battle can also be left before it is over.
@@ -176,7 +178,7 @@ happened in the largest type on the screen. Enter or a click ends it early.
   long would sound like a fault, because a player can take a minute over those turns. When
   time is erased only the break is heard, and the music goes on six seconds further along.
   In a browser it goes on as far along as the break was long.
-- Music is quiet on the title screen and after a result, and rises over three seconds when
+- Music is quiet in the menus and after a result, and rises over three seconds when
   a battle starts. Both bosses have their own theme; the other fights share two.
 - Every effect stands clear of the music, which dips while one plays. In a battle each is
   at least 15 dB above the loudest theme. A step through a menu causes no dip and is at
@@ -195,7 +197,6 @@ happened in the largest type on the screen. Enter or a click ends it early.
 - A menu always opens with an item focused. Arrows move, Enter confirms, Esc
   goes back. The mouse does everything the keyboard does.
 - The focused command shows its one-sentence description, target and SP left.
-
 - What a key does, a click does. A volume can be dragged.
 - A finger cannot rest on a row to read it. So its first tap on an encounter, a command or a
   target only puts it in focus, and the second one confirms.

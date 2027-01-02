@@ -29,8 +29,8 @@ The body should explain *why* a change happened; the diff already shows
 
 Run the local checks listed in
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#4-checks-to-run-before-pushing). CI
-runs the same set on Linux and Windows and clippy is `-D warnings`, so a warning
-is a failure.
+runs the same set, builds and tests on Linux, Windows and macOS, and clippy is
+`-D warnings`, so a warning is a failure.
 
 ## Non-negotiable design rules
 
