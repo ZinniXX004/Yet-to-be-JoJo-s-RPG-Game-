@@ -26,6 +26,9 @@ with its archives. A section here without a tag is not a release.
   and Intel. It was a library to copy into the source code. Apple has not notarised the app, so
   macOS blocks it the first time, and the release notes say how to allow it. CI plays every
   battle in it on both kinds of Mac.
+- **Every key of `data/*.json` is explained on one page**, [CONTENT.md](docs/CONTENT.md), with an
+  example that adds a foe and with the changes that wait for a new first number once `1.0.0` is
+  out. A test reads the keys from the loader and fails when the page misses one.
 
 ### Changed
 

@@ -35,8 +35,8 @@ checked against each other.
 - [x] A macOS app that opens with a double click, for Apple Silicon and Intel. Apple has not
   notarised it, so macOS blocks a download once, and the release notes say how to allow it
 - [x] The last battle saved as a replay that plays back the same on every platform
-- [ ] One page that explains every key in `data/*.json`, and a test that fails when
-  a key is missing from it
+- [x] [One page](CONTENT.md) that explains every key in `data/*.json`, and a test that fails
+  when a key is missing from it
 - [ ] Write-up of the determinism design, with the replay as its demo
 - [ ] A drawn figure for each of the twelve fighters. Their Stands have a slot each too,
   and `1.0.0` does not wait for those

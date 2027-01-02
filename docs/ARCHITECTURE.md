@@ -10,7 +10,8 @@
 3. `rpg-bridge` contains no game rules. It only serializes, deserializes, and
    forwards.
 4. `src/game` contains no game rules. It renders events and collects input.
-5. No content in code. Numbers, names, and text live in `data/*.json`.
+5. No content in code. Numbers, names, and text live in `data/*.json`, which
+   [CONTENT.md](CONTENT.md) explains key by key.
 
 ## Simulation model
 
