@@ -545,6 +545,8 @@ func _open_menu(menu: Menu) -> void:
 	var choosing := menu == Menu.COMMAND or menu == Menu.TARGET
 	_detail.visible = choosing
 	_log.visible = not choosing
+	# While events play it takes no touch. The slightest drag would stop it from following the last line.
+	_log.mouse_filter = MOUSE_FILTER_IGNORE if menu == Menu.NONE else MOUSE_FILTER_STOP
 	_log.position.x = 334.0 if menu == Menu.NONE else DETAIL_LEFT
 	# Whole lines of 22 pixels, so the oldest visible one is not cut in half.
 	_log.size = Vector2(1240.0 - _log.position.x, 198.0 if menu == Menu.NONE else 154.0)
@@ -1013,7 +1015,7 @@ func _draw_small_text(index: int, panel: Dictionary, ground: Color) -> void:
 	var height: float = panel["bottom"] - top
 	var short := height < SHORT_PANEL
 	# The name, two lines of points, the conditions and the bar, closer together in a lower panel.
-	var lines: Array = [1.0, 22.0, 22.0, 41.0, 63.0] if short else [6.0, 30.0, 51.0, 73.0, 98.0].map(func(y): return y * minf(height / 118.0, 1.0))
+	var lines: Array = [0.0, 20.0, 20.0, 38.0, 57.0] if short else [6.0, 30.0, 51.0, 73.0, 98.0].map(func(y): return y * minf(height / 118.0, 1.0))
 	var points := _points(fighter, "hp")
 	if short:
 		points = "%d HP" % int(fighter["hp"]) + (", %d SP" % int(fighter["sp"]) if _team(index) == "party" else "")
