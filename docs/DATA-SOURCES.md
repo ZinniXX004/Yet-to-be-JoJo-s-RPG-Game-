@@ -9,8 +9,8 @@ worth more than the data itself.
 
 ## 1. Current status: no scraped data, no external datasets
 
-**As of `v0.2.0`, nothing in `data/*.json` is scraped, imported or derived from a
-third-party dataset.** Every stat, skill and cost is hand-authored for balance
+**Nothing in `data/*.json` is scraped, imported or derived from a third-party
+dataset.** Every stat, skill and cost is hand-authored for balance
 purposes in this repository.
 
 That is a deliberate choice, not an omission:
@@ -114,6 +114,8 @@ grades to integers via an explicit, auditable table checked into this file.
 - **Sounds and music** are CC0 and unrelated to the series.
   [`SOURCES.md`](../src/game/audio/SOURCES.md) names the author and the page of
   every file.
+- **Fonts** are under the SIL Open Font License 1.1. The licences are beside them
+  in [`src/game/fonts`](../src/game/fonts).
 - The engine is deliberately **IP-agnostic**: `rpg-core` contains no character
   names, so replacing `data/*.json` yields an original game with zero code
   changes. That is both a design property and the mitigation if a takedown ever
@@ -130,6 +132,8 @@ Everything the project depends on that is not a Rust crate. Crates are listed in
 | --- | --- | --- |
 | [Godot Engine](https://godotengine.org) | Presentation layer | MIT |
 | [godot-rust (gdext)](https://github.com/godot-rust/gdext) | GDExtension bindings | MPL-2.0 |
+| [Emscripten](https://github.com/emscripten-core/emscripten) | Builds the game for the browser | MIT / NCSA |
+| [NSIS](https://github.com/NSIS-Dev/nsis) | Builds the Windows installer, which contains a part of it | zlib/libpng, CPL-1.0 for the LZMA part |
 | [GitHub Actions](https://docs.github.com/actions) | CI/CD | GitHub ToS |
 | [Swatinem/rust-cache](https://github.com/Swatinem/rust-cache) | Build cache | LGPL-3.0 |
 | [EmbarkStudios/cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | Supply-chain audit | MIT / Apache-2.0 |

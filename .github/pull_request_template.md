@@ -22,8 +22,8 @@ the move is beyond the base interval.
 
 - [ ] `tools/check.ps1` (or `sh tools/check.sh`) passes in full, not only `-Fast`
 
-It runs every CI job except the markdown link check, including the probe mirror
-check and `typos` that the old hand-written list here left out.
+It runs what CI runs, except the Markdown link check, the page in three browsers and
+the macOS app.
 
 ## Rules boundary
 

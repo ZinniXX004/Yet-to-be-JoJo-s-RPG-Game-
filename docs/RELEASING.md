@@ -118,7 +118,7 @@ git switch -c chore/release-0.6.0 origin/development
 
    ```bat
    git merge --no-ff origin/main -m "chore(release): bring main's release merges back into development"
-   git diff --stat HEAD~1 HEAD
+   git --no-pager diff --stat HEAD~1 HEAD
    ```
 
    The second command must print nothing. `main` only ever receives

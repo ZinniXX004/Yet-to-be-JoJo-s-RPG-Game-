@@ -53,8 +53,11 @@ no decision recorded. That ambiguity is itself the problem this ADR resolves.
 - Anything cosmetic (animation timing, camera shake, VFX) must live in Godot. If
   cosmetic logic starts leaking into `rpg-core`, the architecture has failed.
 
-## Verification needed
+## Since then
 
-The exact `godot` crate version and the `compatibility_minimum` in
-`src/game/rpg.gdextension` must be pinned against the actual Godot build used
-locally. The godot-rust API is pre-1.0 and still makes breaking changes.
+- The boundary has six functions now, and still only JSON strings cross it.
+- Both versions are pinned: the `godot` crate in `src/bridge/Cargo.toml`, and
+  `compatibility_minimum` in `src/game/rpg.gdextension`. The godot-rust API is
+  pre-1.0 and still makes breaking changes.
+- The same core runs in a browser as WebAssembly. CI plays every encounter there
+  and on the desktop, and every event has to be the same.
