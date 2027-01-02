@@ -238,9 +238,21 @@ jobs:
         run: cargo clippy -p rpg-bridge --all-targets -- -D warnings
       - name: Build cdylib
         run: cargo build -p rpg-bridge
+      - name: Build for both kinds of Mac
+        if: runner.os == 'macOS'
+        run: sh ../tools/build_macos.sh
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'macOS'
+        with:
+          name: library-macos
+          path: src/target/universal-apple-darwin/release/librpg_bridge.dylib
+          retention-days: 7
+          if-no-files-found: error
 
   godot:
     name: godot smoke (headless)
+    # For the macOS library.
+    needs: bridge
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -271,6 +283,38 @@ jobs:
           mkdir -p "$RUNNER_TEMP/export"
           "$GODOT" --headless --path src/game --export-release Linux "$RUNNER_TEMP/export/jojo-rpg.x86_64"
           python tools/godot_smoke.py --exported "$RUNNER_TEMP/export/jojo-rpg.x86_64"
+      - uses: actions/download-artifact@v8
+        with:
+          name: library-macos
+          path: src/game/bin
+      - name: Export the macOS app
+        run: |
+          "$GODOT" --headless --path src/game --export-release macOS "$RUNNER_TEMP/export/macos.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-app
+          path: ${{ runner.temp }}/export/macos.zip
+          retention-days: 7
+          if-no-files-found: error
+
+  macos:
+    name: macOS app (${{ matrix.os }})
+    needs: godot
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Apple Silicon, and Intel with an older macOS.
+        os: [macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-app
+          path: dist
+      - name: Every encounter plays in the macOS app, and it opens in a window
+        run: sh tools/check_macos.sh dist/macos.zip
 
   web:
     name: web (Chrome, Firefox)
@@ -390,7 +434,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [format, content, core, balance, bridge, godot, web, safari, audit, spelling, links]
+    needs: [format, content, core, balance, bridge, godot, macos, web, safari, audit, spelling, links]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

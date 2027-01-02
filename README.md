@@ -35,8 +35,9 @@ To install it, get the
 [latest release](https://github.com/ZinniXX004/Yet-to-be-JoJo-s-RPG-Game-/releases/latest).
 On Windows, run the installer, or extract all of the archive and start `jojo-rpg.exe`. On
 Linux, extract the archive and start `./jojo-rpg.x86_64`. The builds are not signed, so
-Windows may ask first: choose *More info*, then *Run anyway*. On macOS, play the page or
-[build it](#how-to-build-it).
+Windows may ask first: choose *More info*, then *Run anyway*. On a Mac, play the page, or
+from `1.0.0` on start the app in the macOS archive. macOS blocks it once: allow it in
+*System Settings*, under *Privacy & Security*.
 
 Choose Play, then a battle. On your turn, choose a command, then a target.
 

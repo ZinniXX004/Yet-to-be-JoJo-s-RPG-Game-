@@ -1,5 +1,5 @@
-# Pushing a tag such as v0.3.0 releases it: playable Windows and Linux builds, an installer for
-# Windows, the macOS library with its content, a .sha256 file for each, and notes from CHANGELOG.md.
+# Pushing a tag such as v0.3.0 releases it: playable Windows, Linux and macOS builds, an installer
+# for Windows, a .sha256 file for each, and notes from CHANGELOG.md.
 # The browser build goes to GitHub Pages, where it replaces the one before it.
 #
 # Nothing is published from a branch. Tags are cut from main, see docs/RELEASING.md section 2.
@@ -83,7 +83,7 @@ jobs:
             target: x86_64-unknown-linux-gnu
             artifact: librpg_bridge.so
           - os: macos-latest
-            target: aarch64-apple-darwin
+            target: universal-apple-darwin
             artifact: librpg_bridge.dylib
     steps:
       - uses: actions/checkout@v7
@@ -95,6 +95,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libclang-dev
 
       - name: Add target
+        if: runner.os != 'macOS'
         run: rustup target add ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
@@ -104,10 +105,15 @@ jobs:
 
       # crt-static: the default DLL needs VCRUNTIME140.dll, which a clean Windows lacks.
       - name: Build release library
+        if: runner.os != 'macOS'
         working-directory: src
         env:
           RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo build -p rpg-bridge --release --target ${{ matrix.target }}
+
+      - name: Build release library for both kinds of Mac
+        if: runner.os == 'macOS'
+        run: sh tools/build_macos.sh
 
       # The runner has the Visual C++ runtime installed, so no later step would notice.
       - name: The Windows library must not need the Visual C++ runtime
@@ -124,31 +130,9 @@ jobs:
         run: cargo test -p rpg-core --release
 
       - uses: actions/upload-artifact@v7
-        if: runner.os != 'macOS'
         with:
           name: library-${{ matrix.target }}
           path: src/target/${{ matrix.target }}/release/${{ matrix.artifact }}
-          if-no-files-found: error
-
-      - name: Package the macOS library
-        if: runner.os == 'macOS'
-        run: |
-          name="jojo-rpg-${RELEASE_TAG}-${{ matrix.target }}"
-          mkdir -p "dist/$name/bin" "dist/$name/data"
-          cp "src/target/${{ matrix.target }}/release/${{ matrix.artifact }}" "dist/$name/bin/"
-          cp data/*.json "dist/$name/data/"
-          cp src/game/rpg.gdextension LICENSE README.md CHANGELOG.md "dist/$name/"
-          cd dist
-          tar czf "$name.tar.gz" "$name"
-          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
-
-      - uses: actions/upload-artifact@v7
-        if: runner.os == 'macOS'
-        with:
-          name: package-${{ matrix.target }}
-          path: |
-            dist/*.tar.gz
-            dist/*.sha256
           if-no-files-found: error
 
   export:
@@ -170,6 +154,12 @@ jobs:
           merge-multiple: true
           path: src/game/bin
 
+      # Windows Explorer and Finder show this number, and macOS allows no suffix such as -rc.1 in it.
+      - name: Give the builds their version
+        run: |
+          version="${RELEASE_TAG#v}"
+          sed -i "/^config\/name=/a config/version=\"${version%%-*}\"" src/game/project.godot
+
       # The first import can abort after it has finished; tools/godot_smoke.py explains.
       - name: Import the project
         run: |
@@ -180,9 +170,11 @@ jobs:
         run: |
           windows="dist/jojo-rpg-${RELEASE_TAG}-windows-x86_64"
           linux="dist/jojo-rpg-${RELEASE_TAG}-linux-x86_64"
-          mkdir -p "$windows" "$linux"
+          macos="dist/jojo-rpg-${RELEASE_TAG}-macos-universal"
+          mkdir -p "$windows" "$linux" "$macos"
           "$GODOT" --headless --path src/game --export-release Windows "$PWD/$windows/jojo-rpg.exe"
           "$GODOT" --headless --path src/game --export-release Linux "$PWD/$linux/jojo-rpg.x86_64"
+          "$GODOT" --headless --path src/game --export-release macOS "$PWD/$macos/Yet-to-be JoJo's RPG.app"
 
       - name: Every encounter plays in the Linux build
         run: python3 tools/godot_smoke.py --exported "dist/jojo-rpg-${RELEASE_TAG}-linux-x86_64/jojo-rpg.x86_64"
@@ -210,7 +202,9 @@ jobs:
           makensis -V2 -WX -DVERSION="$RELEASE_TAG" -DICON="$PWD/../jojo-rpg.ico" \
             -DFROM="$PWD/jojo-rpg-${RELEASE_TAG}-windows-x86_64" \
             -DSETUP="$PWD/jojo-rpg-${RELEASE_TAG}-windows-x86_64-installer.exe" ../tools/installer/installer.nsi
-          zip -qr "jojo-rpg-${RELEASE_TAG}-windows-x86_64.zip" "jojo-rpg-${RELEASE_TAG}-windows-x86_64"
+          for build in windows-x86_64 macos-universal; do
+            zip -qr "jojo-rpg-${RELEASE_TAG}-$build.zip" "jojo-rpg-${RELEASE_TAG}-$build"
+          done
           tar czf "jojo-rpg-${RELEASE_TAG}-linux-x86_64.tar.gz" "jojo-rpg-${RELEASE_TAG}-linux-x86_64"
           for file in *.exe *.zip *.tar.gz; do
             sha256sum "$file" > "$file.sha256"
@@ -270,6 +264,26 @@ jobs:
           Start-Process -Wait "$game\uninstall.exe" /S
           @($game) + $traces | Where-Object { Test-Path $_ } | ForEach-Object { throw "left behind: $_" }
 
+  macos:
+    name: play the macOS build (${{ matrix.os }})
+    needs: export
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Apple Silicon, and Intel with an older macOS.
+        os: [macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-playable
+          path: dist
+      - name: Every encounter plays in the macOS app, and it opens in a window
+        run: sh tools/check_macos.sh "dist/jojo-rpg-${RELEASE_TAG}-macos-universal.zip"
+
   page:
     name: build the page
     needs: verify
@@ -325,7 +339,7 @@ jobs:
 
   publish:
     name: publish release
-    needs: [build, export, windows, page]
+    needs: [build, export, windows, macos, page]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -366,12 +380,10 @@ jobs:
           **To play on Linux**, extract the Linux archive and run
           `./jojo-rpg.x86_64`.
 
-          The macOS archive (Apple Silicon) is a library and its content, not a
-          game to double-click. Take `src/game/` from this tag's source code,
-          copy the archive's `bin/` and `data/` folders into it, and open
-          `project.godot` in Godot 4.7. The library is not signed or notarised;
-          if macOS refuses to load it, run this inside `src/game/`:
-          `xattr -dr com.apple.quarantine bin`
+          **To play on a Mac**, Apple Silicon or Intel, open the macOS archive and
+          start the game in it. Apple has not checked it, so macOS blocks it the
+          first time. Then open *System Settings*, *Privacy & Security*, scroll
+          down and choose *Open Anyway*. This is needed only once.
 
           The `.sha256` file beside a download is its checksum.
           EOF

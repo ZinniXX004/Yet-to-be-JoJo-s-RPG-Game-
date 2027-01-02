@@ -310,8 +310,9 @@ py -3 tools\godot_smoke.py --exported build\jojo-rpg.console.exe
 
 The export path is relative to `src\game`, not to the current folder. `build/` is
 gitignored. The second command plays every encounter in the exported build. CI
-does the same with the Linux build; the Windows build is exported and played by
-`release.yml` only.
+does the same with the Linux build and with the macOS app, which is an artifact of the
+`godot smoke` job for seven days; the Windows build is exported and played by `release.yml`
+only.
 
 ### 3.5 Building the page
 

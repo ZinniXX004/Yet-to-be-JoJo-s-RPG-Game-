@@ -22,6 +22,10 @@ with its archives. A section here without a tag is not a release.
   where it is.
 - **CI plays a recorded battle** on the desktop, in Chrome, Firefox and Safari, and fails unless
   every event is the same. A recording with one command changed has to be refused.
+- **A macOS app.** The macOS archive of a release is a game to double-click now, for Apple Silicon
+  and Intel. It was a library to copy into the source code. Apple has not notarised the app, so
+  macOS blocks it the first time, and the release notes say how to allow it. CI plays every
+  battle in it on both kinds of Mac.
 
 ### Changed
 
@@ -34,6 +38,8 @@ with its archives. A section here without a tag is not a release.
   events played stopped the log from following them, and the result screen then showed lines from
   before "Victory!". The log now takes no touch until the events have played.
 - **On a phone the HP bars ran into the lower edge of their panels.** They have a gap below them now.
+- **The Windows build said that it was version 1.0.0.0** in the file's properties, whatever the
+  release. It names the release now.
 
 ## [0.7.0] - 2027-01-02
 
